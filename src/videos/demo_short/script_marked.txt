@@ -1,0 +1,5 @@
+[hook] Nara runs, with a letter for the strangest address in town.
+[address] It says: to the one who never says thank you.
+[tomo] Tomo reads the letter twice. But he always says thank you.
+[reveal] The letter is for the orange cat.
+[end] He takes the strangest letter in town, and says nothing.

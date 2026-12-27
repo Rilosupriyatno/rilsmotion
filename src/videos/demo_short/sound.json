@@ -1,0 +1,4 @@
+{"key": "G", "bpm": 108, "music_db": -14, "sfx_db": -6,
+ "mood": {"hook": "chaos", "address": "mystery", "tomo": "calm", "reveal": "reveal", "end": "win"},
+ "breaks": [["reveal", "The", 1]],
+ "sfx": [["hook", "letter", 1, "pop", -8, 0], ["reveal", "orange", 1, "sting_hi", -8, 0], ["end", "takes", 1, "plink", -8, 0.2]]}
