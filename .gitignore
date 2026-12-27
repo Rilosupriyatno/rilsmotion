@@ -1,0 +1,13 @@
+node_modules/
+out/
+.DS_Store
+__pycache__/
+# audio and video are generated per project
+public/**
+!public/.gitkeep
+*.mp4
+*.wav
+*.mp3
+# secrets never belong in the repo
+.env
+*.env

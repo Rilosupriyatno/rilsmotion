@@ -1,0 +1,174 @@
+{
+ "_doc": "Recorded-style SFX for sound.json kind 'file:<name>' (public/sfx/<name>.wav, git-ignored). Made offline with earshot (catalogue = synthesis + CC0 recordings: free, safe to monetise). Rebuild: python3 src/engine/tools/sound.py --sfx-lib",
+ "knock": [
+  "door/knock"
+ ],
+ "pour": [
+  "drink/pour",
+  1.6
+ ],
+ "clank": [
+  "hit/metal"
+ ],
+ "rattle": [
+  "chain/rattle",
+  0.9
+ ],
+ "bong": [
+  "gong/hit",
+  1.8
+ ],
+ "drip": [
+  "receive/cork"
+ ],
+ "slurp": [
+  "straw/bubbles",
+  1.2
+ ],
+ "bell": [
+  "bicycle_bell/ring",
+  1.3
+ ],
+ "slam": [
+  "boom/door"
+ ],
+ "snore": [
+  "snore/person"
+ ],
+ "creak": [
+  "door/creak"
+ ],
+ "step": [
+  "step/floorboard"
+ ],
+ "ping": [
+  "notify/single"
+ ],
+ "ice": [
+  "ice/cubes"
+ ],
+ "explode": [
+  "explosion/far"
+ ],
+ "boom": [
+  "boom/heavy"
+ ],
+ "laughs": [
+  "laugh/crowd"
+ ],
+ "gasp": [
+  "gasp/breath"
+ ],
+ "hail": [
+  "hail/roof",
+  6
+ ],
+ "waves": [
+  "waves/pebbles",
+  6
+ ],
+ "wind": [
+  "wind/mountain",
+  6
+ ],
+ "lid": [
+  "bin/lid"
+ ],
+ "pot": [
+  "pot/clang"
+ ],
+ "boil": [
+  "kettle/boil",
+  4
+ ],
+ "cheer": [
+  "crowd/cheer"
+ ],
+ "thunder": [
+  "thunder/roll",
+  5
+ ],
+ "gravel": [
+  "step/pebbles"
+ ],
+ "fwoosh": [
+  "fire/whoosh"
+ ],
+ "spin": [
+  "whoosh/spin"
+ ],
+ "meow": [
+  "cat/meow"
+ ],
+ "purr": [
+  "cat/purr"
+ ],
+ "hiss": [
+  "cat/hiss"
+ ],
+ "sneeze": [
+  "sneeze/person"
+ ],
+ "trainhorn": [
+  "train/horn"
+ ],
+ "trainpass": [
+  "train/pass"
+ ],
+ "motorbike": [
+  "motorcycle/pass"
+ ],
+ "crowdlaugh": [
+  "laugh/crowd"
+ ],
+ "garage": [
+  "garage_door/open"
+ ],
+ "pagerustle": [
+  "next/page"
+ ],
+ "whistle2": [
+  "whistle/person"
+ ],
+ "mosquito": [
+  "mosquito/buzz",
+  1.0,
+  "cut"
+ ],
+ "snowstep": [
+  "step/snow"
+ ],
+ "dooropen": [
+  "door/open"
+ ],
+ "lockkey": [
+  "lock/key"
+ ],
+ "curtain": [
+  "curtain/draw",
+  1.6,
+  "cut"
+ ],
+ "fridgeopen": [
+  "microwave/open"
+ ],
+ "boing1": ["jump/spring", {"rate": 0.8}],
+ "boing2": ["jump/spring"],
+ "boing3": ["jump/spring", {"rate": 1.25}],
+ "boing4": ["jump/spring", {"rate": 1.55}],
+ "bonk": ["knock/hollow", {"rate": 0.75}],
+ "tarp": ["whoosh/cloth"],
+ "thud": ["land/dirt"],
+ "kickstand": ["metal/drop", {"rate": 1.4}],
+ "pencil": ["pencil/write", 1.7],
+ "dingsoft": ["coin/soft"],
+ "dingsoft2": ["coin/soft", {"rate": 1.19}],
+ "dingsoft3": ["coin/soft", {"rate": 1.335}],
+ "teeth": ["teeth/chatter", 2.4, "cut"],
+ "ratchet": ["ratchet/wrench", 1.6],
+ "ropetight": ["floor/creak", {"rate": 1.5}],
+ "latch": ["lock/latch"],
+ "gulp": ["water/drop", {"rate": 0.45}],
+ "swishsoft": ["swipe/cloth", {"rate": 0.7}],
+ "cardsting": ["level_up/fanfare"]
+}

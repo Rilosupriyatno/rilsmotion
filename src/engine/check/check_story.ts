@@ -1,0 +1,224 @@
+// ENGINE story gates, run by gates.ts:
+//   ACTION   a narrated action ("Nara points at the cat") is played by that character in the act the lexicon expects,
+//            within -0.3 s .. +1.5 s of the word (lexicon.ts VERBS)
+//   SCRIPT   a narrated thing / person ("cat", "letter", "Tomo") is on screen within 2 s of the word
+//            (lexicon.ts NOUNS)
+//   SAFE     moving things never pass through each other: people, cats, the motorbike, cars (>= 4 frames)
+//   MOTION   things in contact move together: a person walking on while a touching cat stays put (it slides through him)
+//   FLICKER  a pose/expression that flips A -> B -> A within 4 frames, a person or cat that jumps > 0.4 m in one frame
+//            inside a shot, a set layer (0..1) that jumps > 0.5 in one frame (pops instead of animating)
+//   FLOAT    a prop that hangs in the air: it must rest on the floor, on a kit support ('top' / 'seat', kotaSupports), against a
+//            'wall', sit in a hand (a person within reach), or hang from the balloon line
+//   SEAT     a sitting person whose hips are not on a seat top (sinks into / floats above the sofa)
+//   HANG     a person in the air (lift 'air') while the camera frames them but not what holds them up (the balloon) (>= 15 frames)
+//            FLIGHT: a story whose people fly on purpose declares it in solids.ts:
+//            FLIGHT = [{who, shots, why}]. Only that person in those shots is excused, and only if staged as a flyer (rig `float`:
+//            legs hanging, framed at his own height). A declared flight is then held to its own rules: it must happen (a stale or
+//            blanket entry fails), it may not jump > 0.4 m up or down in one frame, and flyers may not pass through each other.
+//   CROWD    a scene still drawing flat 2D crowd cards for its extras (kotaCrowdCards > 0): use rig extras (kotaExtras)
+//   PULSE    the retention method, measured: a new camera key / beat at least every 12 s (Pattern interrupt), the
+//            hook sentence done within 6 s (Urgency), a pause before the reveal - a music break in sound.json or >= 0.6 s
+//            of silence in the voice (Layered pacing), the reveal at 60-88 % of the runtime and the last sentence echoing
+//            the first (End-payoff). The story names its reveal shot: solids.ts PULSE = {reveal: '<shot>'}.
+import {TOTAL, shotAt} from '../core/clock';
+import {stage} from '../core/staging';
+import {oldF, camAt, applyCam, ASPECT} from '../camera/camera';
+import * as THREE from 'three';
+import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
+import {NAMES, VERBS, NOUNS, phraseAt} from './lexicon';
+import {kotaSupports, kotaCrowdCards} from '../kits/kota/kota';
+import {SIT_HIP} from '../core/seat';
+import {LOOKS} from '../chars/charparts';
+import {TAKES} from '../camera/camera';
+import * as SOL from '@story/solids';
+declare const require: any;   // node at check time (no @types/node in this project)
+const fs = require('fs');
+
+type Issue = {kind: string; key: string; f: number; msg: string};
+type Ent = {id: string; x: number; y: number; z: number; r: number; who?: string};
+const norm = (w: string) => w.toLowerCase().replace(/[^a-z0-9-]/g, '');
+const shots = Object.entries(SHOT_REAL as Record<string, number>).sort((a, b) => a[1] - b[1]);
+const shotOf = (t: number) => { let n = shots[0][0]; for (const [k, v] of shots) if (v <= t + 1e-6) n = k; return n; };
+
+export function storyIssues(): Issue[] {
+  const out: Issue[] = [];
+  const S: any[] = [], F = TOTAL;
+  for (let fr = 0; fr < F; fr++) S.push(stage(oldF(fr / 30)));
+  const W = (WORDS_REAL as [string, number, number][]).map(([w, s, e]) => ({w: norm(w), raw: w, s, e}));
+  const words = W.map((x) => x.w);
+  const frames = (t0: number, t1: number) => { const a = Math.max(0, Math.floor(t0 * 30)), b = Math.min(F - 1, Math.ceil(t1 * 30)); const r: number[] = []; for (let i = a; i <= b; i++) r.push(i); return r; };
+
+  // ---- ACTION: the subject of each narrated verb = the last named character in the same sentence (else the previous one)
+  let subject: string | undefined, skipTo = 0;
+  for (let i = 0; i < W.length; i++) {
+    if (i > 0 && /[.!?]["']?$/.test(W[i - 1].raw)) subject = undefined;   // a new sentence: the doer must be named in it
+    if (i >= skipTo) {   // the longest name wins ("Tomo's sister" = the sister, not Tomo), and its inner words are not names again
+      let best = 0; for (const [name, who] of NAMES) { const n = phraseAt(words, i, name); if (n > best) { best = n; subject = who; } }
+      if (best) skipTo = i + best;
+    }
+    for (const v of VERBS) {
+      const n = phraseAt(words, i, v.say); if (!n || !subject) continue;
+      if (i > 0 && ['tidak', 'bukan', 'belum', 'jangan', 'tak'].includes(words[i - 1]) || i > 1 && ['tidak', 'bukan', 'belum', 'jangan'].includes(words[i - 2])) continue;   // negated: nothing to act
+      const t0 = W[i].s - 0.3, t1 = W[i + n - 1].e + 1.5, who = subject;
+      const seen = frames(t0, t1).filter((fr) => S[fr].people?.some((p: any) => p.who === who));
+      if (!seen.length) { out.push({kind: 'SCRIPT', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${v.say}": ${who} is not on stage while it is said`}); continue; }
+      const ok = seen.some((fr) => S[fr].people.some((p: any) => p.who === who && (v.acts.includes(p.act) || (v.expr ?? []).includes(p.expr)) && (!v.tool || p.tool === v.tool)));
+      if (!ok) out.push({kind: 'ACTION', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}": ${who} should ${v.acts.join('/')}${v.tool ? ' with a ' + v.tool : ''}`});
+    }
+    if (/[.!?]["']?$/.test(W[i].raw)) { /* sentence end: the subject carries over to the next sentence ("Dia ...") */ }
+  }
+
+  // ---- SCRIPT: narrated things on screen (outside dialogue)
+  const inQuote: boolean[] = []; { let q = false; for (const x of W) { const opens = /^["“]/.test(x.raw), closes = /["”][.,!?]*$/.test(x.raw); if (opens) q = true; inQuote.push(q); if (closes) q = false; } }
+  for (let i = 0; i < W.length; i++) {
+   if (inQuote[i]) continue;   // a thing a character talks about (dialogue) need not be on screen; the narrator's words must
+   const longest = Math.max(0, ...NOUNS.map((x) => phraseAt(words, i, x.say)));   // 'stasiun cuaca' beats 'stasiun'
+   for (const nn of NOUNS) {
+    const n = phraseAt(words, i, nn.say); if (!n || n < longest) continue;
+    if (nn.kit === 'kota' && !S[Math.min(F - 1, Math.round(W[i].s * 30))]?.kota) continue;   // the word means something else outside that kit
+    const ok = frames(W[i].s - 0.3, W[i + n - 1].e + 2.0).some((fr) => nn.need(S[fr]));
+    if (!ok) out.push({kind: 'SCRIPT', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}" is said but ${nn.what} is not on screen`});
+  }
+  }
+
+  // ---- SAFE / MOTION / FLICKER over the frames
+  const ents = (st: any): Ent[] => {
+    const e: Ent[] = [];
+    for (const p of st.people ?? []) if (!p.inCar && p.lift !== 'air') e.push({id: p.who, who: p.who, x: p.p[0], y: p.p[1], z: p.p[2], r: 0.22});
+    (st.kota?.cats ?? []).forEach((c: any, i: number) => e.push({id: 'cat' + i, x: c.p[0], y: c.p[1], z: c.p[2], r: 0.15 * (c.s ?? 1)}));
+    if (st.kota?.motor) e.push({id: 'motor', x: st.kota.motor.p[0], y: st.kota.motor.p[1], z: st.kota.motor.p[2], r: 0.45});
+    return e;
+  };
+  const E = S.map(ents);
+  const safeHits = new Map<string, number[]>(), slide = new Map<string, number>();
+  for (let fr = 0; fr < F; fr++) {
+    const es = E[fr], shot = shotOf(fr / 30);
+    for (let a = 0; a < es.length; a++) for (let b = a + 1; b < es.length; b++) {
+      const A = es[a], B = es[b];
+      if (A.who && B.who) continue;                                   // person-person: LOGIC already checks it
+      if (A.id.startsWith('cat') && B.id.startsWith('cat')) continue; // cat crowds may brush each other
+      if (Math.abs(A.y - B.y) > 0.5) continue;                        // a cat on a seat above a floor
+      const d = Math.hypot(A.x - B.x, A.z - B.z), pair = `${shot}|${A.id}~${B.id}`;
+      if (d < (A.r + B.r) * 0.75) { if (!safeHits.has(pair)) safeHits.set(pair, []); safeHits.get(pair)!.push(fr); }
+      // MOTION: touching, and one of them moves on while the other stays (> 0.2 m/s apart along the contact)
+      if (fr > 0 && d < A.r + B.r + 0.05) {
+        const pa = E[fr - 1].find((x) => x.id === A.id), pb = E[fr - 1].find((x) => x.id === B.id);
+        if (pa && pb) {
+          const va = Math.hypot(A.x - pa.x, A.z - pa.z) * 30, vb = Math.hypot(B.x - pb.x, B.z - pb.z) * 30;
+          const rel = Math.hypot((A.x - pa.x) - (B.x - pb.x), (A.z - pa.z) - (B.z - pb.z)) * 30;
+          if (rel > 0.2 && Math.max(va, vb) > 0.2) slide.set(pair, (slide.get(pair) ?? 0) + 1);
+        }
+      }
+    }
+  }
+  for (const [pair, l] of safeHits) if (l.length >= 4) { const [shot, ids] = pair.split('|'); out.push({kind: 'SAFE', key: shot, f: l[0], msg: `${ids.replace('~', ' passes through ')} (${l.length} frames)`}); }
+  for (const [pair, n] of slide) if (n >= 10) { const [shot, ids] = pair.split('|'); const [a, b] = ids.split('~'); out.push({kind: 'MOTION', key: shot, f: 0, msg: `${a} and ${b} touch but do not move together (${n} frames): one slides past / through the other`}); }
+
+  const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80);
+  const onScreen = (fr: number, p: number[]) => { applyCam(cam, camAt(fr / 30)); cam.updateMatrixWorld(); const v = new THREE.Vector3(p[0], p[1] + 0.8, p[2]).project(cam); return v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; };   // a jump nobody sees is no flicker
+  const KEYS = Array.from({length: F}, (_, fr) => camAt(fr / 30).key.replace('~', ''));
+  const keyAt = (fr: number) => KEYS[Math.max(0, Math.min(F - 1, fr))];
+  for (let fr = 1; fr < F; fr++) {
+    if ([-2, -1, 0, 1, 2].some((d) => keyAt(fr + d - 1) !== keyAt(fr + d))) continue;   // a camera cut may hide a move
+    const sn = (x: number) => shotAt(oldF(Math.max(0, Math.min(F - 1, x)) / 30)).name, shot = sn(fr);   // the staging clock (warped acts differ from real time)
+    if ([-3, -2, -1, 1, 2].some((d) => sn(fr + d) !== shot)) continue;   // a cut (±2 frames of a beat edge) may move anything
+    // people: A->B->A flips and one-frame jumps
+    for (const p of S[fr].people ?? []) {
+      const q = S[fr - 1].people?.find((x: any) => x.who === p.who); if (!q) continue;
+      if (Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]) > 0.4 && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} jumps ${Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]).toFixed(2)} m in one frame`});
+      for (let k = 2; k <= 4 && fr - k >= 0; k++) {
+        const r = S[fr - k].people?.find((x: any) => x.who === p.who); if (!r) continue;
+        const mid = S[fr - 1].people.find((x: any) => x.who === p.who);
+        if (r.act === p.act && mid.act !== p.act && r.expr === p.expr) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} act flips ${p.act} -> ${mid.act} -> ${p.act} within ${k} frames`});
+      }
+    }
+    // cats (same list length = same cats): one-frame jumps
+    const c1 = S[fr].kota?.cats ?? [], c0 = S[fr - 1].kota?.cats ?? [];
+    if (c1.length === c0.length) c1.forEach((c: any, i: number) => { const d = Math.hypot(c.p[0] - c0[i].p[0], c.p[2] - c0[i].p[2]); if (d > 0.4) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `cat ${i} jumps ${d.toFixed(2)} m in one frame`}); });
+  }
+
+  // ---- FLOAT / SEAT / HANG (kota kit props and sitters)
+  const floatHits = new Map<string, number[]>(), seatHits = new Map<string, number[]>(), hangHits = new Map<string, number[]>();
+  const FLIGHT: {who: string; shots: string[]; why: string}[] = (SOL as any).FLIGHT ?? [];
+  const declared = (shot: string, who: string) => FLIGHT.some((x) => x.who === who && x.shots.includes(shot));
+  const hit = (m: Map<string, number[]>, k: string, fr: number) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(fr); };
+  for (let fr = 0; fr < F; fr += 2) {
+    const st = S[fr], kk = st.kota; if (!kk) continue;
+    const sup = kotaSupports(kk), shot = shotOf(fr / 30), people = st.people ?? [];
+    const onFloorOrSupport = (x: number, z: number, bottom: number) => Math.abs(bottom) < 0.05 ||
+      sup.some((u) => u.kind !== 'wall' && x >= u.x[0] && x <= u.x[1] && z >= u.z[0] && z <= u.z[1] && Math.abs(bottom - u.y) < 0.05) ||
+      sup.some((u) => u.kind === 'wall' && x >= u.x[0] && x <= u.x[1] && z >= u.z[0] - 0.15 && z <= u.z[1] + 0.15 && bottom >= u.y - 0.05 && bottom <= (u.y1 ?? 9));
+    const held = (x: number, y: number, z: number) => people.some((p: any) => { const sc = (LOOKS as any)[p.who]?.scale ?? 1; return Math.hypot(p.p[0] - x, p.p[2] - z) < 0.3 + 0.5 * sc && y > p.p[1] + 0.4 * sc && y < p.p[1] + 1.45 * sc; });   // within arm's reach (arm + prop size), at hand height
+    const tethered = (x: number, z: number) => !!kk.balloon && Math.hypot(kk.balloon.p[0] - x, kk.balloon.p[2] - z) < 1.3;
+    const props: [string, number[] | undefined, number, number][] = [   // name, p, bottom offset below p, visible scale
+      ['nastar', kk.nastar?.p, 0.08 * (kk.nastar?.k ?? 1), kk.nastar?.k ?? 1],
+      ['thermos', kk.thermos?.p, 0, 1],
+      ['thermometer', kk.thermo?.p, 0.55 * (kk.thermo?.s ?? 1), kk.thermo?.s ?? 1],
+      ['ice pellet', kk.pellet?.p, 0.06, 1],
+      ['letter', kk.letter?.p, 0.26 * (kk.letter?.k ?? 1), kk.letter?.k ?? 1],
+      ['notebook', kk.note?.p, 0.15 * (kk.note?.k ?? 1), kk.note?.k ?? 1],
+      ['card', kk.card?.p, 0.2 * (kk.card?.k ?? 1) * 0.35, kk.card?.k ?? 1],
+      ['calendar', kk.calendar?.p, 0.4 * (kk.calendar?.s ?? 1), 1],
+    ];
+    const prevK = fr >= 2 ? S[fr - 2].kota : undefined;
+    for (const [name, p, off, vis] of props) {
+      if (!p || vis < 0.3) continue;
+      const pp: any = prevK && (({nastar: prevK.nastar, thermos: prevK.thermos, thermometer: prevK.thermo, 'ice pellet': prevK.pellet, letter: prevK.letter, notebook: prevK.note, card: prevK.card, calendar: prevK.calendar} as any)[name]);
+      if (pp?.p && pp.p[1] - p[1] > 0.01) continue;   // falling (it dropped since 2 frames ago): in the air on purpose
+      const bottom = p[1] - off;
+      if (!onFloorOrSupport(p[0], p[2], bottom) && !held(p[0], p[1], p[2]) && !(name === 'thermometer' && tethered(p[0], p[2]))) hit(floatHits, `${shot}|${name}`, fr);
+    }
+    for (const p of people) {
+      if (p.sit) {
+        const hip = p.p[1] + SIT_HIP * ((LOOKS as any)[p.who]?.scale ?? 1);
+        const ok = sup.some((u) => u.kind === 'seat' && p.p[0] >= u.x[0] && p.p[0] <= u.x[1] && p.p[2] >= u.z[0] && p.p[2] <= u.z[1] + 0.3 && Math.abs(hip - u.y) < 0.06);
+        if (!ok) hit(seatHits, `${shot}|${p.who}`, fr);
+      }
+      if (p.lift === 'air' && !kk.balloon && !kk.umbrella && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
+    }
+  }
+  { const seen = new Set<string>(); for (let fr = 0; fr < F; fr += 30) { const kk = S[fr].kota; if (kk && kotaCrowdCards(kk) > 0 && !seen.has(kk.scene)) { seen.add(kk.scene); out.push({kind: 'CROWD', key: shotOf(fr / 30), f: fr, msg: `scene '${kk.scene}' draws ${kotaCrowdCards(kk)} flat crowd cards: use rig extras`}); } } }
+  for (const [k, l] of floatHits) if (l.length >= 5) { const [shot, name] = k.split('|'); out.push({kind: 'FLOAT', key: shot, f: l[0], msg: `${name} floats (not on the floor, a support, a wall or in a hand) for ${l.length * 2} frames`}); }
+  for (const [k, l] of seatHits) if (l.length >= 5) { const [shot, who] = k.split('|'); out.push({kind: 'SEAT', key: shot, f: l[0], msg: `${who} sits but the hips are not on a seat (sinks in / floats) for ${l.length * 2} frames: use sitY()`}); }
+  for (const [k, l] of hangHits) if (l.length >= 8) { const [shot, who] = k.split('|'); out.push({kind: 'HANG', key: shot, f: l[0], msg: `${who} is in the air with nothing holding them up for ${l.length * 2} frames`}); }
+
+  // ---- FLIGHT: what a declared flight must still obey (reported as HANG)
+  for (const x of FLIGHT) for (const shot of x.shots) {
+    let air = 0, jump = -1; for (let fr = 0; fr < F; fr++) { if (shotOf(fr / 30) !== shot) continue;
+      const p = S[fr].people?.find((q: any) => q.who === x.who && q.lift === 'air'); if (!p) continue; air++;
+      const q = fr > 0 && S[fr - 1].people?.find((r: any) => r.who === x.who);
+      if (jump < 0 && q && Math.abs(q.p[1] - p.p[1]) > 0.4 && ![-2, -1, 0, 1, 2].some((d) => keyAt(fr + d - 1) !== keyAt(fr + d)) && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) jump = fr; }
+    if (air < 8) out.push({kind: 'HANG', key: shot, f: 0, msg: `FLIGHT declares ${x.who} here but he is airborne for ${air} frames: remove the entry`});
+    if (!x.why) out.push({kind: 'HANG', key: shot, f: 0, msg: `FLIGHT of ${x.who} has no reason (why)`});
+    if (jump >= 0) out.push({kind: 'HANG', key: shot, f: jump, msg: `${x.who} jumps > 0.4 m up or down in one frame`});
+  }
+  if (FLIGHT.length) { const near = new Map<string, number[]>(); for (let fr = 0; fr < F; fr += 2) { const A = (S[fr].people ?? []).filter((p: any) => !p.inCar);
+    A.forEach((a: any, i: number) => A.slice(i + 1).forEach((b: any) => { if (a.lift !== 'air' && b.lift !== 'air') return; if (Math.hypot(a.p[0] - b.p[0], a.p[2] - b.p[2]) < 0.4 && Math.abs(a.p[1] - b.p[1]) < 1.1) hit(near, `${shotOf(fr / 30)}|${a.who} and ${b.who}`, fr); })); }
+    for (const [k, l] of near) if (l.length >= 3) { const [shot, who] = k.split('|'); out.push({kind: 'HANG', key: shot, f: l[0], msg: `${who} pass through each other in the air (${l.length * 2} frames)`}); } }
+
+  // ---- PULSE
+  const pulse = (SOL as any).PULSE as {reveal?: string} | undefined;
+  if (pulse) {
+    const end = W[W.length - 1].e;
+    const cuts = TAKES.flatMap((t: any) => t.keys.map((k: any) => k.at)).sort((a: number, b: number) => a - b);
+    cuts.push(end);
+    for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > 12) out.push({kind: 'PULSE', key: shotOf(cuts[i - 1]), f: Math.round(cuts[i - 1] * 30), msg: `P: ${(cuts[i] - cuts[i - 1]).toFixed(1)} s without a new camera key or beat (max 12)`});
+    const firstEnd = W.findIndex((x) => /[.!?]["']?$/.test(x.raw));
+    if (firstEnd >= 0 && W[firstEnd].e > 6) out.push({kind: 'PULSE', key: shots[0][0], f: 0, msg: `U: the hook sentence ends at ${W[firstEnd].e.toFixed(1)} s (max 6)`});
+    if (pulse.reveal && (SHOT_REAL as any)[pulse.reveal] !== undefined) {
+      const tr = (SHOT_REAL as any)[pulse.reveal], frac = tr / end;
+      if (frac < 0.6 || frac > 0.88) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `E: the reveal starts at ${Math.round(frac * 100)} % of the runtime (60-88 %)`});
+      let brk = false;
+      try { const sj = JSON.parse(fs.readFileSync(`src/videos/${([process.argv.join(' '), process.env.TSX_TSCONFIG_PATH ?? ''].join(' ').match(/videos\/([^/ ]+)\/tsconfig/) ?? [])[1] ?? process.env.VIDEO ?? ''}/sound.json`, 'utf8')); brk = (sj.breaks ?? []).some((b: any) => b[0] === pulse.reveal); } catch { /* no sound.json yet */ }
+      const wi = W.findIndex((x) => x.s >= tr - 0.01), gap = wi > 0 ? W[wi].s - W[wi - 1].e : 0;
+      if (!brk && gap < 0.6) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: no pause before the reveal (music break in sound.json, or >= 0.6 s of silence; gap ${gap.toFixed(2)} s)`});
+    } else out.push({kind: 'PULSE', key: 'all', f: 0, msg: `E: solids.ts PULSE.reveal names no shot`});
+    const lastStart = (() => { for (let i = W.length - 2; i >= 0; i--) if (/[.!?]["']?$/.test(W[i].raw)) return i + 1; return 0; })();
+    const stop = new Set(['the', 'and', 'that', 'this', 'for', 'with', 'one', 'has', 'was', 'are', 'his', 'her', 'dan', 'di', 'ini', 'itu', 'yang', 'ke', 'dari', 'dengan', 'untuk', 'satu', 'dalam', 'lalu', 'tapi', 'karena', 'tanpa', 'tadi', 'dia', 'kata']);
+    const key = (a: typeof W) => new Set(a.map((x) => x.w).filter((x) => x.length > 2 && !stop.has(x)));
+    const A = key(W.slice(0, firstEnd + 1)), B = key(W.slice(lastStart));
+    const shared = [...A].filter((x) => B.has(x));
+    if (shared.length < 2) out.push({kind: 'PULSE', key: shots[shots.length - 1][0], f: Math.round(W[lastStart].s * 30), msg: `E: the last sentence does not echo the first (shared key words: ${shared.join(', ') || 'none'})`});
+  }
+  return out;
+}
