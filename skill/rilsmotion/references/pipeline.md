@@ -1,0 +1,55 @@
+# Pipeline commands
+
+Run from the project root. `<id>` = act id, `<work>` = the video's folder. Needs ffmpeg / ffprobe and python3 with numpy and Pillow.
+
+## Step 2: narration
+```bash
+export GEMINI_KEY_FILE=<path of a file with a line GEMINI_API_KEY=...>          # or export GEMINI_API_KEY; never commit or print it
+python3 src/engine/tools/tts.py <work>/voice_raw.wav <work>/script/<code>.txt --voice <voice>        # the whole video in ONE call
+python3 src/engine/tools/fw_transcribe.py <work>/voice_raw.wav <work>/voice.json --lang <code> [--device cpu --model small]
+python3 src/engine/tools/episode.py words <work>/voice.json <work>/words.json
+python3 src/engine/tools/episode.py fix <work>/words.json <work>/script/<code>.txt                     # whisper's mishearings -> the script's words
+mkdir -p public/<id> && ffmpeg -y -i <work>/voice_raw.wav -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 public/<id>/voice.wav
+python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/words.json public/<id>/voice.wav src/videos/<id>/timeline.ts --tail 4
+```
+- Any TTS works as long as you end with one wav; `tts.py` is the Gemini example. Send only the script text to it.
+- If the voice speaks the style instruction first, trim it and shift every word time by the same amount.
+- Whisper mishears names and writes digits: `episode.py fix` puts the script's words back (the script is right, whisper gives the times). Check its output before `timeline.py`.
+- Long: `episode.py split <voice.wav> <words.json> <outdir> <B1_marked.txt> ... <B5_marked.txt>`, then normalise and build a timeline per act; `--tail 4` on the last.
+
+## Step 5: checks and render (local, the default)
+```bash
+VIDEO=<id> npm run types && VIDEO=<id> npm run gates
+python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py compare out/golden references/golden_frames   # after engine / kit / style changes
+python3 src/engine/tools/sound.py <id> out/<id>_sound                                                   # writes ..._mix.wav
+VIDEO=<id> REMOTION_LOOK=full npx remotion render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=2
+ffmpeg -y -i out/<id>_hd.mp4 -i out/<id>_sound_mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest out/<id>_mux.mp4
+python3 src/engine/tools/sheet.py out/<id>_mux.mp4 out/sheet_<id>
+python3 src/engine/tools/flicker.py out/<id>_mux.mp4
+python3 src/engine/tools/look_check.py out/<id>_mux.mp4 src/style/look_ref.json
+```
+Open several sheets. `REMOTION_LOOK=full` is the finished look; without it you get the faster lite look. Long: `episode.py join <final.mp4> <act muxes...>`,
+then `episode.py srt` and `episode.py chapters` from the offsets file it writes. Set your own LOOK reference from a video the user approved:
+`look_check.py --ref <video.mp4> src/style/look_ref.json`.
+
+Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0`.
+
+## Optional: a remote render host
+Describe the host in AGENTS.md (its name in your ssh config, the workspace path, how to start a job). Generic pattern:
+1. Sync: `tar czf - src public/<id> package.json remotion.config.ts tsconfig.json | ssh <host> "tar xzf - -C <workspace>"`.
+2. On Windows a render started over ssh does not reach the GPU. Write a batch file and start it from a scheduled task in the desktop session:
+   ```
+   @echo off
+   cd /d <workspace>
+   set REMOTION_LOOK=full
+   set VIDEO=<id>
+   call npx remotion render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=3
+   echo JOBDONE
+   ```
+   Let the task run `job.cmd > job.log 2>&1`; wait for JOBDONE, then search the log for `Error` before you use the file. `golden.py jobcmd` prints such a batch.
+3. Write the file with a heredoc or an editor: `printf` eats `\t` and `\f` in Windows paths. Compare golden frames on the machine that rendered the reference.
+
+## Step 6: subtitles and publishing (optional)
+`episode.py srt <out.srt> <offsets.json> <words.json>` (a Short: offsets `{"off": [0.0], "dur": [<secs>]}`). Translate cue by cue, same timings.
+Publishing is by hand unless the profile names a tool. ⏸ Ask first, disclose the AI voice where the platform asks, set the audience setting the user chose, and
+read the result back from the platform. Never type the user's credentials.

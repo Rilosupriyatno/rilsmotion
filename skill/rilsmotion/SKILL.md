@@ -1,0 +1,57 @@
+---
+name: rilsmotion
+description: Make animated story videos (9:16 Shorts and long 16:9 episodes) with your own 2.5D cut-out characters in 3D sets, using the rilsmotion engine (Remotion + three.js) and its locked production recipe - script, cast, sets, acts, automatic gates, render checks. Use it whenever the user wants to plan, script, build, check or render an animated Short or episode on rilsmotion, create their own character / rig / drawing style for it, or start a new rilsmotion project, even if they don't name the skill.
+---
+
+# rilsmotion: the production recipe
+
+One method, any channel. What changes per project is the **profile** (hero, voice, languages, house rules), the **cast**
+(`src/cast/cast.ts`) and the **style** (`src/style/style.ts`). Talk to the user in the profile's `report_language`; code and
+engine docs stay in English. `<skill>` below = this folder; the engine is two levels up from it when the skill is a symlink.
+
+## Step 0: project, profile, hero
+1. **Project.** Ready when the root has `src/engine/`, `src/cast/cast.ts` and `AGENTS.md`. If not:
+   `bash <skill>/scripts/new_project.sh <dir>` (engine + placeholder cast + rules file; `--with-demo` adds the demo act and its cast).
+2. **Profile.** Look for `video-profile.md` in the root. Missing or still full of `<…>`: ask the user and fill it
+   (`profiles/TEMPLATE.md`), then get their OK. Never invent a hero for them and never borrow the demo cast.
+3. **Own hero?** If `cast.ts` still holds the placeholder or the demo cast, the first job is the user's character, rig and style:
+   `references/new-hero.md`, up to the approved lineup, the style lock and the first golden frames. A script may be written before
+   the rig exists; no act is built before it.
+4. Read the project's `AGENTS.md` (its rules win over this skill) and `references/fix-up-front.md`.
+
+## The pipeline
+The *director* is a strong subagent (Opus) that writes and builds; the *producer* is you: briefs, voice, renders, checks, delivery.
+
+| # | Who | Long episode (16:9, 8-10 min, 5 acts) | Short (9:16, up to ~170 s, 1 act) | Done when |
+|---|---|---|---|---|
+| 1 | director | `briefs/long_01_design_script.md` | `briefs/short_01_design_script.md` | ⏸ user approves script + design |
+| 2 | producer | one TTS call, whisper, align, split per act, timeline | one TTS call, whisper, align, timeline `--tail 4` | timeline.ts written |
+| 3 | director | `briefs/long_02_cast_sets_props.md` -> ASSETS.md | (inside step 4) | ⏸ lineup + set stills approved |
+| 4 | director | `briefs/long_03_act.md` x5, in parallel | `briefs/short_02_build.md` | `GATES: PASS hard=0`, stills looked at |
+| 5 | producer | golden, mix, HD render, mux, sheet, flicker, LOOK; join; srt + chapters; thumbnail | same, one act | all PASS, sheets opened |
+| 6 | producer | ⏸ user reviews, then publish / schedule | same | read back from the platform |
+
+Commands: `references/pipeline.md`. Rules of the craft: `references/craft.md`. Gates: `references/gates.md`.
+
+**Filling a brief:** `python3 <skill>/scripts/fill_brief.py <brief> video-profile.md KEY=VALUE ... > briefs/<code>_<brief>.md`. It fails on
+any key left open, so a half-filled brief is never sent. Start the subagent with "Read and carry out your full brief at <path>
+exactly as written, then return its report." Keys on top of the profile:
+- `short_01`: `user_words` (verbatim), `video_folder`, `short_code`, `air_date`, `not_repeat`, `avoid_paths`
+- `short_02`: `act_id`, `video_folder`, `short_code`, `voice_secs`, `shot_count`
+- `long_01`: `user_words`, `video_folder`, `air_date`, `not_repeat`, `avoid_paths`
+- `long_02`: `video_folder`, `act_prefix`, `act_durations`, `kit_name`
+- `long_03` (per act): `act_n`, `act_id`, `video_folder`, `act_job`, `golden_act`
+
+## Why it works (keep these)
+- The user's own words go into brief 1 verbatim, with the bar to match and the recent plots NOT to repeat.
+- One director carries script, art direction and acts. ASSETS.md gives parallel act builders one API sheet.
+- Each builder copies an approved act with the same story job, passes the gates and looks at its own stills.
+- The producer reviews every report; flaws go back to the same agent instead of being shipped.
+
+## Approval points (⏸): stop and wait
+Profile / new hero, design or idea, script (before TTS), lineup + set stills, the finished video before publishing. Never without an
+explicit OK: publish, schedule or delete posts; spend paid credits; delete the user's data; change machine settings; stop
+processes you did not start; waive a gate; `--approve` a style change; approve golden frames.
+
+## Done means proof
+Report the gate line, the GOLDEN / FLICKER / LOOK lines, loudness, and which contact sheets you opened. Name what is still open.

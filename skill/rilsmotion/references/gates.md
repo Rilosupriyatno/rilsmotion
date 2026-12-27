@@ -1,0 +1,26 @@
+# Gates
+
+`VIDEO=<id> npm run gates` must end `GATES: PASS hard=0` before any HD render. A waiver (`GATE_WAIVERS` in solids.ts) needs the user's OK and a reason.
+
+| Gate | Fails when |
+|---|---|
+| LOGIC / SAFE / MOTION | people or things pass through each other; touching things don't move together |
+| FLOOR / FLOAT / SEAT / HANG | feet off the floor, a prop on nothing, hips not on a seat, somebody in the air with nothing holding them |
+| CAMIN / CAMFACE | camera inside geometry or < 0.5 m from a face |
+| CROP / OCCL / FGBLOCK | the subject's face cut, hidden, or covered by somebody in front |
+| STILL / STIFF | one hold > 20 s; > 30 % of framed time in holds > 8 s |
+| TINY / PROP | subject under 15 % (9:16) / 10 % (16:9) of the frame height for 1 s; a KEY_PROP that never reads |
+| CARD / DEPTH / CROWD | the flat rig seen too steeply; 2D cards near the lens; flat crowds |
+| ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names in `cast.ts`) |
+| FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
+| PULSE | no change for 12 s, hook > 6 s, no pause before the reveal, reveal outside 60-88 %, no echo at the end |
+| LIVELOOK | set.tsx lacks `GROUND_AT`, `DOF_MIN` >= 15 or `MOTION_BLUR` |
+| STYLE | a region you locked has changed (empty lock = passes) |
+
+Warnings (EDGE and others) don't fail, but look at them. When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
+
+After the render: `flicker.py` (z-fighting, strobing), `look_check.py` (contrast, colour, detail, flat area against `src/style/look_ref.json`), `golden.py compare`.
+
+## Review checklist (gates are necessary, not sufficient)
+Open the contact sheets: hook, every gag, reveal, signature insert, ending. Is the story clear with the sound off? Is every head whole? Does each prop
+read as what it is? Do hands hold things? Is any set empty or flat? Does the last shot mirror the first? Fix known flaws before showing the user.

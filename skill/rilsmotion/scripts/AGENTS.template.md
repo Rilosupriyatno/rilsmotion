@@ -1,0 +1,28 @@
+# AGENTS.md: <channel>
+
+Read this before working here; it holds for every model and tool. Order of truth: the user's words, this file, `video-profile.md`, the skill
+(`skill/rilsmotion/SKILL.md`), the code.
+
+## Rules
+- Approval points (stop and wait): profile / new hero, idea + design, script before TTS, lineup + set stills, the finished video before publishing.
+- Never without explicit permission: publish, schedule or delete posts; spend paid credits; delete the user's data; change machine settings; stop
+  processes you did not start; waive a gate; approve a style change or golden frames.
+- Secrets: never print, log, commit or send keys. The TTS key is read from GEMINI_API_KEY or GEMINI_KEY_FILE.
+- Gates pass before a render. "Done" means proof: gate line, render checks, contact sheets opened.
+- The engine (`src/engine/`) holds no character and no channel names: cast in `src/cast/`, style in `src/style/`.
+
+## Map
+| Path | What |
+|---|---|
+| `video-profile.md` | hero, voice, languages, house rules |
+| `src/cast/cast.ts`, `src/style/style.ts` | who appears; how it is drawn and lit |
+| `src/videos/<id>/` | one Short or one act (`_template` to copy, `_lineup` to review the cast) |
+| `src/engine/` | rig, camera, look, labs, kits, gates, tools |
+| `videos/<title>/` | design, script, metadata, review stills per video |
+| `briefs/` | every filled brief that was sent |
+| `references/` | style lock, golden frames |
+
+## Machines and publishing
+<fill in: "render locally, publish by hand", or the render host and publishing tool>
+
+## Lessons (add one after every review)
