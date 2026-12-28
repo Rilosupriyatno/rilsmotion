@@ -32,9 +32,14 @@ def frames(path):
         if len(b) < n: break
         yield np.frombuffer(b, np.uint8).astype(np.float32).reshape(h, w, 3)
 
-def flat_blocks(y):
-    h, w = y.shape
-    return y[:h // 32 * 32, :w // 32 * 32].reshape(h // 32, 32, w // 32, 32).std(axis=(1, 3)) < 4
+def flat_blocks(y, step=8):
+    """32x32 windows without detail, slid by 8 px. (A fixed grid has only 50 blocks in a portrait frame: one block = 2 %, so the same picture
+    passed at 4 % and failed at 6 % by a hair. The reference numbers keep their meaning: same window, same threshold, finer count.)"""
+    h, w = y.shape; r, c = np.arange(0, h - 31, step), np.arange(0, w - 31, step)
+    def total(a):
+        t = np.pad(a.astype(np.float64).cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+        return t[np.ix_(r + 32, c + 32)] - t[np.ix_(r, c + 32)] - t[np.ix_(r + 32, c)] + t[np.ix_(r, c)]
+    return total(y.astype(np.float64) ** 2) / 1024 - (total(y) / 1024) ** 2 < 16
 
 def metrics(img):
     r, g, b = img[..., 0], img[..., 1], img[..., 2]
@@ -82,7 +87,7 @@ def main():
     bad = []
     for k in ('contrast', 'colour', 'detail'):
         if v[k] < 0.85 * ref[k]: bad.append(f'{k} {v[k]:.3g} < 85 % of the reference {ref[k]:.3g}')
-    if v['flat'] > 1.15 * ref['flat'] + 0.02: bad.append(f'flat area {v["flat"]:.0%} > reference {ref["flat"]:.0%}')
+    if v['flat'] > 1.15 * ref['flat'] + 0.02: bad.append(f'flat area {v["flat"]:.1%} > limit {1.15 * ref["flat"] + 0.02:.1%} (reference {ref["flat"]:.1%})')
     print(' '.join(f'{k}={v[k]:.3g}' for k in ('contrast', 'colour', 'detail', 'flat')), '| ref', ' '.join(f'{k}={ref[k]:.3g}' for k in ('contrast', 'colour', 'detail', 'flat')))
     for b in bad: print('LOOK', b)
     if v['flat'] > 1.15 * ref['flat'] + 0.02: explain_flat(diag, 1.15 * ref['flat'] + 0.02)

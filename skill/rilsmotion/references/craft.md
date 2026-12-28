@@ -62,6 +62,7 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
 - One continuous take per beat, a new key every 2-4 s, each with a reason. Push in (MCU, `push` 1.08-1.1) on accusations and punchlines.
 - `whip` changes sides, `dolly` goes to one subject, `pullpush` reveals a pair, `arc` stays within one side. Short inserts: a hard cut
   `{smooth: 0, lead: 0, dur: 0}`.
+- A thing your set draws itself (kit creature, wheel, thrown prop) is invisible to the motion blur until stage() returns it: `movers: [{p, rx?, ry?, rz?, r?}]`, same order every frame, r = pivot to rim in metres. People, `floaters` and `float.roll` are counted already. Blurred frames of a fast spin draw up to 12 pictures, so they render slower.
 - The rig is flat: see people from between +28 and -26 degrees. Check the head of EVERY character against the frame edge, not only the subject's.
 - 9:16: no WS; two people within ~1.5 m or staged in depth; nothing between lens and cast; look down 26-44 degrees into cut-away sets.
 

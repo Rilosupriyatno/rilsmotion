@@ -285,6 +285,27 @@ export const frameSpeed = (f: number, rt: number): number => {
   return v;
 };
 
+/** a thing the act's set draws itself (a kit creature, a wheel, a thrown prop). The engine cannot see how it moves, so stage() lists it as
+ *  `movers` (same order every frame): p = pivot, rx / ry / rz = turn (rad), r = pivot to rim in metres (0.5 if not given) */
+export type Mover = {p: V3; rx?: number; ry?: number; rz?: number; r?: number};
+/** speed of the fastest rim in metres per frame: movers, and the body roll of a flying person (`float.roll`). A spin on the spot counts.
+ *  Both half frames must agree: a jump, a snap to a new pose or a cut is not a move and gives 0 */
+export const rimSpeed = (f: number): number => {
+  if (f < 0.5 || f >= TOTAL - 1 || shotAt(f - 0.5).name !== shotAt(f + 0.5).name) return 0;
+  const at = (t: number) => { const s = stage(t); return new Map<string, Mover>([...((s as {movers?: Mover[]}).movers ?? []).map((m, i): [string, Mover] => [`#${i}`, m]),
+    ...s.people.filter((q) => q.float?.roll !== undefined).map((q): [string, Mover] => [q.who, {p: q.p, rz: q.float!.roll! * q.float!.k, r: 1.1}])]); };
+  const B = at(f); if (!B.size) return 0;
+  const A = at(f - 0.5), C = at(f + 0.5), turn = (a = 0, b = 0) => Math.atan2(Math.sin(b - a), Math.cos(b - a));   // -2 pi -> 0 is no turn
+  const half = (a: Mover, b: Mover) => Math.hypot(b.p[0] - a.p[0], b.p[1] - a.p[1], b.p[2] - a.p[2]) + Math.hypot(turn(a.rx, b.rx), turn(a.ry, b.ry), turn(a.rz, b.rz)) * (b.r ?? 0.5);
+  let v = 0;
+  for (const [id, b] of B) { const a = A.get(id), c = C.get(id); if (!a || !c) return 0;
+    const x = half(a, b), y = half(b, c); if (Math.max(x, y) > 0.05 + 3 * Math.min(x, y)) return 0; v = Math.max(v, x + y); }
+  return v;
+};
+/** pictures and shutter for a rim that fast: the pictures stay GAP metres apart, or thin parts (arms, spokes) show as separate copies */
+const GAP = 0.01, MAX_PICS = 12;
+export const rimShutter = (v: number, n: number, sh: number): [number, number] => { const m = Math.max(n, Math.min(MAX_PICS, Math.ceil(v * sh / GAP) + 1)); return [m, Math.min(sh, GAP * (m - 1) / v)]; };
+
 /** somebody appears, leaves or is re-placed (> 0.3 m) inside the shutter: a cut in the staging. The camera key changes at the exact word time,
  *  the staging on the next whole frame, so the key test alone let one frame average the old and the new picture */
 export const stagePops = (f0: number, f1: number): boolean => { const A = stage(Math.max(0, f0)).people, B = stage(f1).people;
@@ -300,9 +321,11 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
   // never average across a cut or a camera jump
   const cutInShutter = (() => { if (!MB) return false; const h = (MB.shutter ?? 0.5) / 2, a = camAt(Math.max(0, rt - h / 30)), b = camAt(rt + h / 30);
     return a.key.replace('~', '') !== b.key.replace('~', '') && a.p.distanceTo(b.p) > 0.15 || shotAt(Math.max(0, f - h)).name !== shotAt(f + h).name || a.p.distanceTo(b.p) > 0.3 || stagePops(f - h, f + h); })();
-  const fast = !!MB && !cutInShutter && (frameSpeed(f, rt) > (MB.speed ?? 0.05) || !!LAB?.fast(st.people));
-  const sh = LAB?.shutter && fast ? LAB.shutter(st.people, MB?.shutter ?? 0.5, frameSpeed(f, rt)) : MB?.shutter ?? 0.5;
-  const subs = fast ? Array.from({length: n}, (_, i) => { const o = (i / (n - 1) - 0.5) * sh; return {f: Math.max(0, f + o), rt: Math.max(0, rt + o / 30)}; }) : undefined;
+  const rim = MB && !cutInShutter ? rimSpeed(f) : 0, spin = rim > (MB?.speed ?? 0.05);
+  const fast = !!MB && !cutInShutter && (spin || frameSpeed(f, rt) > (MB.speed ?? 0.05) || !!LAB?.fast(st.people));
+  const sh1 = LAB?.shutter && fast ? LAB.shutter(st.people, MB?.shutter ?? 0.5, frameSpeed(f, rt)) : MB?.shutter ?? 0.5;
+  const [pics, sh] = spin ? rimShutter(rim, n, sh1) : [n, sh1];
+  const subs = fast ? Array.from({length: pics}, (_, i) => { const o = (i / (pics - 1) - 0.5) * sh; return {f: Math.max(0, f + o), rt: Math.max(0, rt + o / 30)}; }) : undefined;
   return (
     <AbsoluteFill style={{backgroundColor: '#000'}}>
       {voice && AUDIO.voice && <Audio src={staticFile(AUDIO.voice)} />}
