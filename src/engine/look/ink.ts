@@ -208,7 +208,6 @@ export class InkPass extends Pass {
   private cam: THREE.PerspectiveCamera;
   private rt: THREE.WebGLRenderTarget;
   private maskRT: THREE.WebGLRenderTarget;
-  private tmpRT: THREE.WebGLRenderTarget;
   private normalMat: THREE.ShaderMaterial;
   private maskMat: THREE.ShaderMaterial;
   private compMat: THREE.ShaderMaterial;
@@ -234,10 +233,6 @@ export class InkPass extends Pass {
     });
     this.maskRT = new THREE.WebGLRenderTarget(1, 1, {
       type: THREE.UnsignedByteType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter,
-      generateMipmaps: false, depthBuffer: false,
-    });
-    this.tmpRT = new THREE.WebGLRenderTarget(1, 1, {
-      type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter,
       generateMipmaps: false, depthBuffer: false,
     });
 
@@ -273,7 +268,7 @@ export class InkPass extends Pass {
       texel: { value: texel }, inkColor: { value: new THREE.Color(o.color) }, debug: { value: 0 },
       fogColor: { value: new THREE.Color() }, fogInk: { value: 0.3 },
     });
-    this.copyMat = fs(COPY_FRAG, { tSrc: { value: this.tmpRT.texture } });
+    this.copyMat = fs(COPY_FRAG, { tSrc: { value: null } });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.maskMat);
     this.quad.frustumCulled = false;
     this.fsScene.add(this.quad);
@@ -299,12 +294,12 @@ export class InkPass extends Pass {
   override setSize(width: number, height: number) {
     this.rt.setSize(width, height);
     this.maskRT.setSize(width, height);
-    this.tmpRT.setSize(width, height);
     (this.maskMat.uniforms.texel.value as THREE.Vector2).set(1 / width, 1 / height);
     this.maskMat.uniforms.pxScale.value = height / 1920; // widths are specified at 1080x1920
   }
 
-  override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget) {
+  /** `tmp` = the composer's other buffer: this pass does not swap, so it is free scratch (same size and format as the picture) */
+  override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget, tmp: THREE.WebGLRenderTarget) {
     const scene = this.world, cam = this.cam;
     const autoClear = renderer.autoClear, shadowAuto = renderer.shadowMap.autoUpdate;
     const mask = cam.layers.mask, override = scene.overrideMaterial, background = scene.background;
@@ -338,12 +333,13 @@ export class InkPass extends Pass {
     renderer.setRenderTarget(this.maskRT);
     renderer.render(this.fsScene, this.fsCam);
 
-    // 3) composite into a temp target, 4) copy back into the input buffer (colour only; depth untouched)
+    // 3) composite into the scratch buffer, 4) copy back into the input buffer (colour only; depth untouched)
     this.compMat.uniforms.inputBuffer.value = inputBuffer.texture;
     this.compMat.uniforms.debug.value = this.debug;
     this.quad.material = this.compMat;
-    renderer.setRenderTarget(this.tmpRT);
+    renderer.setRenderTarget(tmp);
     renderer.render(this.fsScene, this.fsCam);
+    this.copyMat.uniforms.tSrc.value = tmp.texture;
     this.quad.material = this.copyMat;
     renderer.setRenderTarget(this.renderToScreen ? null : inputBuffer);
     renderer.render(this.fsScene, this.fsCam);
@@ -353,7 +349,7 @@ export class InkPass extends Pass {
 
   override dispose() {
     this.rt.depthTexture?.dispose();
-    this.rt.dispose(); this.maskRT.dispose(); this.tmpRT.dispose();
+    this.rt.dispose(); this.maskRT.dispose();
     this.normalMat.dispose(); this.maskMat.dispose(); this.compMat.dispose(); this.copyMat.dispose();
     this.quad.geometry.dispose();
   }
