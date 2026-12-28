@@ -13,7 +13,7 @@ Run whisper on the act and look at the first words; if the prompt was spoken, re
 import base64, json, os, sys, time, urllib.request, urllib.error
 
 # English and short: a long or non-English instruction gets read aloud; this one is not.
-STYLE = 'Read aloud in a warm, witty storyteller tone at a relaxed pace:'
+STYLE = 'Read aloud in a warm, witty storyteller tone at a natural, lively pace:'
 
 def key():
     if os.environ.get('GEMINI_API_KEY'): return os.environ['GEMINI_API_KEY']
