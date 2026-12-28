@@ -34,12 +34,18 @@ const LAB: MotionLab | undefined = ML === false || !labOn() ? undefined : ML ?? 
 /** LOOK LAB (engine/lab/look): ON by default with the config in src/style/style.ts. An act may export its own LOOK_LAB, or `false`; --props='{"looklab":false}' = off for one render */
 const LL = (STORY_SET as {LOOK_LAB?: LookLabConf | false}).LOOK_LAB;
 const LK = resolveLookLab(LL === false ? undefined : LL ?? LOOK_LAB_DEFAULT);
+/** EFFECT LAB (engine/lab/effect): only for an act whose stage.ts exports EFFECTS; --props='{"effectlab":false}' = off for one render */
+const EF = effectOn() ? (STORY_STAGE as {EFFECTS?: Cue[]}).EFFECTS : undefined;
 const groundAt = (x: number, z: number) => SX.GROUND_AT ? SX.GROUND_AT(x, z) : 0;
 import {FORMAT} from '@story/format';
 import {LookLab, labPostDispose, labPostFrame, labPostInit, labTone, resolveLookLab, type LookLabConf} from '../lab/look';
 import {motionLab} from '../lab/motion/LabCharacter';
 import {labOn} from '../lab/motion/flag';
 import {rampShutter} from '../lab/camera/shutter';
+import {EffectLabPass} from '../lab/effect/pass';
+import {effectOn} from '../lab/effect/flag';
+import type {Cue} from '../lab/effect/cues';
+import * as STORY_STAGE from '@story/stage';
 import {LOOK_LAB as LOOK_LAB_DEFAULT} from '@style/style';
 import {MOOD as moodAt} from '@story/look';
 export {TOTAL};
@@ -155,7 +161,7 @@ class GrainEffect extends Effect {
   }
   set rt(t: number) { this.uniforms.get('seed')!.value = t % 60; }
 }
-const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<typeof todAt>; anchor: THREE.Vector3; rt: number}> = ({k, focus, cInf, tod, anchor, rt}) => {
+const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<typeof todAt>; anchor: THREE.Vector3; rt: number; f: number}> = ({k, focus, cInf, tod, anchor, rt, f}) => {
   const {camera, scene} = useThree();
   const fx = useMemo(() => {
     const b = new BloomEffect({blendFunction: BlendFunction.ADD, intensity: LOOK_BLOOM.intensity, luminanceThreshold: LOOK_BLOOM.threshold, luminanceSmoothing: LOOK_BLOOM.smoothing, mipmapBlur: true, levels: 6, radius: LOOK_BLOOM.radius});   // LOOK
@@ -164,7 +170,7 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
     const tm = X('agx') ? ToneMappingMode.AGX : X('aces') ? ToneMappingMode.ACES_FILMIC : X('reinhard') ? ToneMappingMode.REINHARD2 : ToneMappingMode.NEUTRAL;
     const A = LOOK_PREM.ao, ao = new AOPass(camera as THREE.PerspectiveCamera, {radius: XV('aor', A.radius), strength: XV('ao', A.strength), bias: 0.004, color: A.color, scale: A.scale, gain: XV('aog', A.gain)});
     const cv = LOOK_COLOUR ? new ColourEffect(LOOK_COLOUR.day) : null;   // COLOUR v2 hue-aware vibrance (null = v5)
-    return {ao, ink: new InkPass(scene, camera as THREE.PerspectiveCamera), bloom: b, tone: (LK && labTone(LK)) ?? new ToneMappingEffect({mode: tm}), grade: g, noise: n, lens: new LensBlur({maxCoC: 18, nearScale: 1.1}), cv, lab: LK ? labPostInit(LK, camera as THREE.PerspectiveCamera) : null};
+    return {ao, ink: new InkPass(scene, camera as THREE.PerspectiveCamera), bloom: b, tone: (LK && labTone(LK)) ?? new ToneMappingEffect({mode: tm}), grade: g, noise: n, lens: new LensBlur({maxCoC: 18, nearScale: 1.1}), cv, lab: LK ? labPostInit(LK, camera as THREE.PerspectiveCamera) : null, magic: EF?.length ? new EffectLabPass(camera as THREE.PerspectiveCamera, EF) : null};
   }, [camera, scene]);
   fx.noise.rt = rt;
   fx.lens.focus = Math.max(0.3, focus); fx.lens.cInf = cInf * LOOK_DOF.cInfScale; fx.lens.farDim = 0.08;
@@ -179,12 +185,13 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
   fx.ink.set(P.ink);
   if (fx.cv && LOOK_COLOUR) fx.cv.set(LOOK_COLOUR[tod]);
   if (LK && fx.lab) labPostFrame(LK, fx, tod);
+  fx.magic?.set(f);
   if (X('nograde')) fx.grade.amount = 0; if (X('nolens')) fx.lens.cInf = 0; if (X('nonoise')) fx.noise.blendMode.opacity.value = 0; if (X('nobloom')) fx.bloom.intensity = 0;
-  useEffect(() => () => { for (const o of [fx.ink, fx.lens, fx.ao] as any[]) { try { o?.dispose?.(); } catch { /* a locked pass (ink.ts LensBlur) cannot dispose itself; motion-blur layers mount and unmount */ } } labPostDispose(fx.lab); }, [fx]);
+  useEffect(() => () => { for (const o of [fx.ink, fx.lens, fx.ao, fx.magic] as any[]) { try { o?.dispose?.(); } catch { /* a locked pass (ink.ts LensBlur) cannot dispose itself; motion-blur layers mount and unmount */ } } labPostDispose(fx.lab); }, [fx]);
   return useMemo(() => (
     <EffectComposer multisampling={4}>
       <primitive object={fx.ao} dispose={null} />{fx.lab?.ao && <primitive object={fx.lab.ao} dispose={null} />}<primitive object={fx.bloom} dispose={null} />{!X('noink') && <primitive object={fx.ink} dispose={null} />}
-      <primitive object={fx.lens.pre} dispose={null} /><primitive object={fx.lens.main} dispose={null} />
+      <primitive object={fx.lens.pre} dispose={null} /><primitive object={fx.lens.main} dispose={null} />{fx.magic && <primitive object={fx.magic} dispose={null} />}
       {!X('notone') && <primitive object={fx.tone} dispose={null} />}{fx.cv && !X('nocolour') && <primitive object={fx.cv} dispose={null} />}<primitive object={fx.grade} dispose={null} /><primitive object={fx.noise} dispose={null} />
     </EffectComposer>), [fx]);
 };
@@ -241,7 +248,7 @@ const Scene: React.FC<{f: number; rt: number; width: number; height: number; vel
         <SetAfter d={d} f={f} st={st} cam={cam} vel={vel} tod={tod} />
         <FX f={f} people={st.people} carts={st.carts} cam={cam} />
         {LK && <LookLab c={LK} f={f} tod={tod} k={k} width={width} height={height} />}
-        <Post k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} rt={rt} />
+        <Post k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} rt={rt} f={velAt ?? f} />
         </>}
       </ThreeCanvas>
       </div>

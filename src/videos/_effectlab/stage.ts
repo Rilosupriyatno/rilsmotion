@@ -1,0 +1,76 @@
+// EFFECT LAB showcase staging: one beat per effect (engine/lab/effect/README.md), then all nine in one power move.
+import {TOTAL, shotAt} from '../../engine/core/clock';
+import {autoGaze} from '../../engine/core/staging';
+import {type PersonP, seq} from '../../engine/chars/rig';
+import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
+import type {CartP} from '../../engine/kits/grocery/store';
+import type {KotaProps} from '../../engine/kits/kota/kota';
+import {type Cue, windUp} from '../../engine/lab/effect/cues';
+import {SHOT_START as S} from './timeline';
+import {SLAB} from './solids';
+export {TOTAL, shotAt};
+export type Stage = {people: PersonP[]; carts: CartP[]; extra: string[]; cars: CarP[]; meters: MeterP[]; things: Things; kota: KotaProps; clock: number; nStoryCars: number};
+type V = [number, number, number];
+const BLUE = '#3f9dff', VIOLET = '#a45cff', FIRE = '#ff7a1f', ICE = '#9fd8ff';
+/** release frames: the wind-up ends and the power goes off here */
+export const GO = {antic: S.antic + 76, shock: S.shock + 24, flip: S.flip + 14, burn: S.burn + 16, bolt: S.bolt + 16, all: S.all + 66};
+const orb = (f: number): V => { const a = (f - S.light) / 105 * Math.PI * 2.2 - 0.6; return [Math.sin(a) * 0.72, 1.0 + 0.45 * Math.sin(a * 1.7), 5 + Math.cos(a) * 0.7]; };
+export const EFFECTS: Cue[] = [
+  // 1 anticipation
+  {kind: 'dim', f0: S.antic + 8, f1: GO.antic + 4, at: [0, 0, 5], k: 0.75, attack: 40, release: 4},
+  {kind: 'charge', f0: S.antic + 12, f1: GO.antic, at: [0, 0.5, 5.35], color: BLUE, still: 9},
+  {kind: 'shock', f0: GO.antic, f1: GO.antic + 22, at: [0, 0.6, 5], color: BLUE, radius: 3, amp: 22},
+  {kind: 'light', f0: GO.antic, f1: GO.antic + 20, at: [0, 0.7, 5.5], color: BLUE, i: 2, attack: 1, release: 18},
+  // 2 shockwave
+  {kind: 'shock', f0: GO.shock, f1: GO.shock + 28, at: [0, 0.5, 5], color: VIOLET, radius: 4.5, amp: 40, impact: true},
+  {kind: 'light', f0: GO.shock, f1: GO.shock + 16, at: [0, 0.4, 5.4], color: VIOLET, i: 1.8, attack: 1, release: 14},
+  // 3 flipbook, on threes
+  {kind: 'sheet', f0: GO.flip, f1: GO.flip + 48, at: [0.25, 1.0, 4.5], color: FIRE, size: 2.1, on: 3},
+  // 4 dynamic light: one small orb carries all the light of the scene
+  {kind: 'dim', f0: S.light, f1: S.burn, at: [0, 0, 5], k: 0.95, attack: 8, release: 6},
+  {kind: 'light', f0: S.light, f1: S.burn, at: orb, color: FIRE, orb: 0.07, i: 1.9, range: 3.2, flicker: 0.12, attack: 6, release: 6},
+  // 5 burn decal
+  {kind: 'sheet', f0: GO.burn, f1: GO.burn + 24, at: [0.3, 0.6, 5.3], color: FIRE, size: 1.3},
+  {kind: 'burn', f0: GO.burn + 2, f1: S.bolt, at: [0.3, 0, 5.35], radius: 0.8, hot: 55, fade: 26, seed: 3},
+  // 6 branching bolts
+  {kind: 'dim', f0: S.bolt, f1: S.curl, at: [0, 0, 5], k: 0.8},
+  ...[0, 26, 40].map((d, i): Cue => ({kind: 'bolt', f0: GO.bolt + d, f1: GO.bolt + d + (i === 1 ? 9 : 18), at: [0.5 + 0.3 * i, 4.6, 4.2], to: [0.55 - 0.2 * i, 0, 4.7], color: VIOLET, seed: 2 + i, branches: 6})),
+  {kind: 'burn', f0: GO.bolt + 2, f1: S.curl, at: [0.55, 0, 4.7], radius: 0.5, hot: 50, color: VIOLET, seed: 5},
+  // 7 curl noise: aura, then free ribbons
+  {kind: 'dim', f0: S.curl, f1: S.haze, at: [0, 0, 5], k: 0.6},
+  {kind: 'aura', f0: S.curl + 8, f1: S.haze, at: [0, 0, 5], color: BLUE},
+  {kind: 'flow', f0: S.curl + 40, f1: S.haze, at: [0, 0.1, 5], color: VIOLET, n: 12, radius: 1.1},
+  // 8 refraction
+  {kind: 'haze', f0: S.haze + 10, f1: S.frost, at: [0, 1.0, 4.6], radius: 1.3, amp: 46},
+  // 9 frost spread, ground and slab
+  {kind: 'frost', f0: S.frost + 14, f1: S.all, at: [0.1, 0, 5.35], radius: 1.5, grow: 60, fade: 1},
+  {kind: 'frost', f0: S.frost + 40, f1: S.all, at: [SLAB.x, 0.35, SLAB.z + SLAB.d / 2], n: [0, 0, 1], radius: 1.2, grow: 60, fade: 1, seed: 2},
+  // together
+  {kind: 'dim', f0: S.all + 6, f1: S.all + 140, at: [0, 0, 5], k: 0.75, attack: 40, release: 20},
+  {kind: 'charge', f0: S.all + 8, f1: GO.all, at: [0, 0.5, 5.35], color: BLUE, still: 9},
+  {kind: 'haze', f0: S.all + 20, f1: S.all + 140, at: [0, 0.9, 4.7], radius: 1.1, amp: 34},
+  {kind: 'shock', f0: GO.all, f1: GO.all + 26, at: [0, 0.5, 5], color: BLUE, radius: 4.5, amp: 40, impact: true},
+  {kind: 'aura', f0: GO.all, f1: S.all + 140, at: [0, 0, 5], color: BLUE, w: 1.9, h: 2.6, attack: 3, strands: 7},
+  ...[0, 14, 30].map((d, i): Cue => ({kind: 'bolt', f0: GO.all + 4 + d, f1: GO.all + 16 + d, at: [[-1.2, 1.4, -0.4][i], 4.8, 4], to: [[-1.1, 1.15, -0.75][i], 0, 4.6], color: BLUE, seed: 11 + i})),
+  {kind: 'sheet', f0: GO.all + 4, f1: GO.all + 36, at: [0.85, 0.6, 4.5], color: BLUE, size: 1.2, seed: 4},
+  {kind: 'burn', f0: GO.all + 4, f1: S.all + 150, at: [0.85, 0, 4.6], radius: 0.5, color: BLUE, seed: 8},
+  {kind: 'frost', f0: GO.all + 8, f1: S.all + 150, at: [0, 0, 5.2], radius: 1.9, grow: 50, fade: 24, color: ICE},
+];
+export function stage(f: number): Stage {
+  const s = shotAt(f), lf = s.lf, P: PersonP[] = [], kota: KotaProps = {scene: 'gang'}, C: V = [0, 0, 5];
+  const power = (who: PersonP['who'], go: number, from: number, p: V = C): PersonP => ({who, p, ...seq(lf, [[0, 'idle', 'neutral'], [Math.max(1, from), 'flex', 'worried'], [go - f + lf, 'cheer', 'happy']]), gaze: 'cam', over: windUp(f, f - lf + from, go)} as PersonP);
+  switch (s.name) {
+    case 'antic': P.push(power('nara', GO.antic, 12)); break;
+    case 'shock': P.push(power('nara', GO.shock, 2)); break;
+    case 'flip': P.push({who: 'nara', p: [-0.75, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [16, 'lookSide', 'worried']])}); break;
+    case 'light': P.push({who: 'nara', p: [-0.42, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [40, 'idle', 'happy']])}, {who: 'tomo', p: [0.42, 0, 4.9], ...seq(lf, [[0, 'idle', 'neutral'], [55, 'lookSide', 'happy']])}); break;
+    case 'burn': P.push({who: 'nara', p: [-0.7, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [18, 'lookSide', 'worried'], [70, 'shrug', 'worried']])}); break;
+    case 'bolt': P.push({who: 'nara', p: [-0.55, 0, 5.2], ...seq(lf, [[0, 'idle', 'neutral'], [17, 'lookSide', 'worried']])}); break;
+    case 'curl': P.push({who: 'nara', p: C, ...seq(lf, [[0, 'idle', 'neutral'], [12, 'flex', 'neutral'], [60, 'proud', 'happy']]), gaze: 'cam'}); break;
+    case 'haze': P.push({who: 'nara', p: C, ...seq(lf, [[0, 'idle', 'neutral'], [45, 'tired', 'worried']]), gaze: 'cam'}); break;
+    case 'frost': P.push({who: 'nara', p: [-0.4, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [30, 'lookSide', 'worried'], [80, 'shrug', 'worried']])}); break;
+    default: P.push(power('nara', GO.all, 8));
+  }
+  autoGaze(P, []);
+  return {people: P, carts: [], extra: [], cars: [], meters: [], things: {}, kota, clock: 9, nStoryCars: 0};
+}

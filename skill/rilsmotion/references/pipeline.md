@@ -34,7 +34,7 @@ Open several sheets. `REMOTION_LOOK=full` is the finished look; without it you g
 then `episode.py srt` and `episode.py chapters` from the offsets file it writes. Set your own LOOK reference from a video the user approved:
 `look_check.py --ref <video.mp4> src/style/look_ref.json`.
 
-Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0` (checks the camera without the landing kicks). Camera lab: `--props='{"camlab":false}'`; gates `CAMLAB=0` (off) or `CAMLAB=full` (with shake and handheld).
+Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0` (checks the camera without the landing kicks). Camera lab: `--props='{"camlab":false}'`; gates `CAMLAB=0` (off) or `CAMLAB=full` (with shake and handheld). Effect lab: `--props='{"effectlab":false}'`; gates `EFFECTLAB=0`.
 
 `Timeout (30000ms) exceeded rendering the component at frame N` with no open `delayRender()` handle: first check whether the computer slept during the render (macOS: `pmset -g log | grep "Entering Sleep"`), then render again. `caffeinate -i npm run render` stops idle sleep; closing the lid on battery still sleeps.
 
