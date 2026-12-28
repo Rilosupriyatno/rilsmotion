@@ -51,7 +51,8 @@ Open several sheets. `REMOTION_LOOK=full` is the finished look; without it you g
 then `episode.py srt` and `episode.py chapters` from the offsets file it writes. Set your own LOOK reference from a video the user approved:
 `look_check.py --ref <video.mp4> src/style/look_ref.json`.
 
-Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0` (checks the camera without the landing kicks).
+Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0` (checks the camera without the landing kicks). Camera lab: `--props='{"camlab":false}'`; gates `CAMLAB=0` (off) or `CAMLAB=full` (with shake and handheld).
+
 
 **Sound library.** `sound.json` knows built-in kinds (synthesised, no files) and `file:<name>` = `public/sfx/<name>.wav`. Those files are media, so they are not in git and neither a new project,
 a migration nor an update carries them; the update and the migration print `SFX: public/sfx has N of M` when some are missing or outdated. Make them once per project and machine:

@@ -19,6 +19,7 @@
 //   CARD      a framed person seen from > 28 deg above or > 26 deg below their head (>= 15 frames): the flat 2D rig shows
 //; a deliberate far reveal sets tinyOk on the setup
 //   EXTRA     extras without a story reason, too many, too big, in front of the cast (check_extras.ts)
+//   CAMLAB    experimental camera options: a rack focus that cannot read, a ramp off a whip, a shake that loses the head
 //   STYLE     locked look/motion code (ink, skeleton, hero, expressions, part painters, poses + acts, look pipeline, 2D layer)
 //             differs from references/style_lock.json
 //   DEPTH     a 2D card (kit KOTA_CARDS) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
@@ -40,10 +41,11 @@ import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
 import {liveLookIssues} from './check_livelook';
 import {extraIssues} from './check_extras';
+import {camLabIssues} from './check_camlab';
 import {KOTA_CARDS, kotaSupports} from '../kits/kota/kota';
 import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
 
-const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'MISS'];
+const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'CAMLAB', 'MISS'];
 type G = {kind: string; key: string; f: number; msg: string};
 const out: G[] = [];
 
@@ -139,6 +141,7 @@ for (const kp of KEY_PROPS) if ((propSeen.get(kp.name) ?? 0) < 15)
 for (const i of storyIssues()) out.push(i);
 for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, background blur, motion blur (check_livelook.ts)
 for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
+for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera options (check_camlab.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
 
 // ---- framing (every 2nd real frame) ----
