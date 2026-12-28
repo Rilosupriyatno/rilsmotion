@@ -12,7 +12,7 @@ import {LOOK_LIGHT, LOOK_FOG, LOOK_CHAR_TINT, LOOK_HALO, LOOK_GRADE, LOOK_BLACK,
 import {AOPass, PREM, ColourEffect} from '../look/premium';
 import {TOTAL, shotAt, type V3, warp} from '../core/clock';
 import {stage, velocities} from '../core/staging';
-import {camAt, applyCam, flashAt, Cam} from '../camera/camera';
+import {camAt, applyCam, flashAt, storyF, storySpeed, Cam} from '../camera/camera';
 import {Character, setCharTint} from '../chars/rig';
 import {setFaceLight, sunOffset} from '../chars/faceLight';   // engine v2: face light (no-op in the lite tier)
 import {WORDS, CAPS} from '@story/timeline';
@@ -263,7 +263,9 @@ export const frameSpeed = (f: number, rt: number): number => {
 export const stagePops = (f0: number, f1: number): boolean => { const A = stage(Math.max(0, f0)).people, B = stage(f1).people;
   return A.length !== B.length || A.some((p) => { const q = B.find((x) => x.who === p.who); return !q || Math.hypot(q.p[0] - p.p[0], q.p[1] - p.p[1], q.p[2] - p.p[2]) > 0.3; }); };
 
-const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = ({f, rt, width, height}) => {
+const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = ({f: f0, rt, width, height}) => {
+  // f0 = the voice clock (captions), f = the story frame shown: the same number, except inside a speed ramp (engine/lab/camera)
+  const f = storyF(rt, f0), speed = storySpeed(rt);
   const st = stage(f), fl = flashAt(rt);
   const voice = (getInputProps() as any).voice !== false;
   const ip = getInputProps() as any, captions = ip.captions ?? FORMAT === '9x16';   // long-form: CC .srt instead of burned-in captions   // --props='{"captions":false}' for clean stills (thumbnails, channel art)
@@ -274,8 +276,8 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
   const MB = SX.MOTION_BLUR && ip.motionblur !== false ? SX.MOTION_BLUR : undefined, n = MB ? Math.max(2, MB.samples ?? 4) : 1;
   // never average across a cut or a camera jump
   const cutInShutter = (() => { if (!MB) return false; const h = (MB.shutter ?? 0.5) / 2, a = camAt(Math.max(0, rt - h / 30)), b = camAt(rt + h / 30);
-    return a.key.replace('~', '') !== b.key.replace('~', '') && a.p.distanceTo(b.p) > 0.15 || shotAt(Math.max(0, f - h)).name !== shotAt(f + h).name || a.p.distanceTo(b.p) > 0.3 || stagePops(f - h, f + h); })();
-  const fast = !!MB && !cutInShutter && (frameSpeed(f, rt) > (MB.speed ?? 0.05) || !!LAB?.fast(st.people));
+    return a.key.replace('~', '') !== b.key.replace('~', '') && a.p.distanceTo(b.p) > 0.15 || shotAt(Math.max(0, f - h)).name !== shotAt(f + h).name || a.p.distanceTo(b.p) > 0.3 || speed !== 1 && a.blur + b.blur > 1 || stagePops(f - h, f + h); })();
+  const fast = !!MB && !cutInShutter && (frameSpeed(f, rt) * speed > (MB.speed ?? 0.05) || !!LAB?.fast(st.people));
   const sh = LAB?.shutter && fast ? LAB.shutter(st.people, MB?.shutter ?? 0.5, frameSpeed(f, rt)) : MB?.shutter ?? 0.5;
   return (
     <AbsoluteFill style={{backgroundColor: '#000'}}>
@@ -284,11 +286,11 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
       {n === 1 ? <Scene f={f} rt={rt} width={width} height={height} /> :
         Array.from({length: n}, (_, i) => { const o = fast ? (i / (n - 1) - 0.5) * sh : 0;
           return <AbsoluteFill key={i} style={{opacity: i === 0 ? 1 : fast ? 1 / (i + 1) : 0}}>
-            <Scene f={Math.max(0, f + o)} rt={Math.max(0, rt + o / 30)} width={width} height={height} velAt={f} /></AbsoluteFill>; })}
+            <Scene f={Math.max(0, f + o * speed)} rt={Math.max(0, rt + o / 30)} width={width} height={height} velAt={f} /></AbsoluteFill>; })}
       {fl > 0 && <AbsoluteFill style={{backgroundColor: '#fff', opacity: fl}} />}
       {(st as {hud?: HudP}).hud && <Hud h={(st as {hud?: HudP}).hud!} f={f} width={width} height={height} />}
       {SUI && (st as {ui?: ShortsUIP}).ui && <Pills ui={(st as {ui?: ShortsUIP}).ui!} width={width} height={height} />}
-      {captions && (SUI ? <PopCaption f={f} width={width} height={height} words={WORDS} caps={CAPS} conf={SUI} /> : <Caption f={f} width={width} height={height} />)}
+      {captions && (SUI ? <PopCaption f={f0} width={width} height={height} words={WORDS} caps={CAPS} conf={SUI} /> : <Caption f={f0} width={width} height={height} />)}
     </AbsoluteFill>
   );
 };

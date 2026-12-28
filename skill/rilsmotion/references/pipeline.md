@@ -32,7 +32,7 @@ Open several sheets. `REMOTION_LOOK=full` is the finished look; without it you g
 then `episode.py srt` and `episode.py chapters` from the offsets file it writes. Set your own LOOK reference from a video the user approved:
 `look_check.py --ref <video.mp4> src/style/look_ref.json`.
 
-Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0` (checks the camera without the landing kicks).
+Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0` (checks the camera without the landing kicks). Camera lab: `--props='{"camlab":false}'`; gates `CAMLAB=0` (off) or `CAMLAB=full` (with shake and handheld).
 
 ## Optional: a remote render host
 Describe the host in AGENTS.md (its name in your ssh config, the workspace path, how to start a job). Generic pattern:

@@ -20,6 +20,9 @@ import {SK, LOOKS, CART_K} from '../chars/charparts';
 import {hatSize} from '../chars/hats';
 import {TAKES, PROPS, KICKS, WHIPS, FLASHES} from '@story/takes';
 import type {Size, Setup, Move, Take} from './takes_api';
+import {camLab} from '../lab/camera/flag';
+import {labSetup, operatorAt, rackFocus, rampSpeed, rampTime, type RampAt} from '../lab/camera/moves';
+import {list} from '../lab/camera/options';
 export type {Size, Setup, Move, Take};
 export {TAKES, PROPS, KICKS, WHIPS, FLASHES, oldF, realOf, span, shotEndReal, T};
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -168,6 +171,19 @@ export function solveFit(pts: THREE.Vector3[], anchor: THREE.Vector3, B: Basis, 
   return {C, d};
 }
 
+// ---------------- camera lab (engine/lab/camera): nothing below changes for a key without lab options ----------------
+const LAB = camLab();
+let RAMPS: RampAt[] | null = null;
+/** speed ramps around whip keys (renders only: a checker's staging runs on the plain clock). A ramp never leaves its staging beat */
+const ramps = (): RampAt[] => { if (RAMPS) return RAMPS; const R: RampAt[] = [];
+  if (LAB === 'full' && typeof window !== 'undefined') for (const t of TK) for (const k of t.ks) { if (!k.s.ramp || k.s.move !== 'whip') continue;
+    const r = k.s.ramp === true ? {} : k.s.ramp, c = (k.ts + k.te) / 2, [a, b] = span(shotAt(oldF(c)).name), q = R[R.length - 1];
+    const h = Math.min((r.span ?? 1.4) / 2, c - a, b - c, q ? c - q.c - q.h : 9); if (h > 0.1) R.push({c, h, peak: Math.min(2.7, Math.max(1, r.peak ?? 2.4))}); }
+  return RAMPS = R; };
+/** story frame shown at real time rt; `plain` (what the caller would use without a ramp) comes back untouched outside ramps */
+export const storyF = (rt: number, plain = oldF(rt)) => { const R = ramps(); if (!R.length) return plain; const t = rampTime(R, rt); return t === rt ? plain : oldF(t); };
+export const storySpeed = (rt: number) => rampSpeed(ramps(), rt);
+
 // ---------------- setups ----------------
 export const CREEP = 2.5, ARC_DRIFT = 5;
 const WH = 3 / 30;
@@ -184,7 +200,7 @@ export type Cam = {p: THREE.Vector3; l: THREE.Vector3; fov: number; roll: number
 // ---- take timeline ----
 const t0Of = (t: Take) => (SHOT_REAL[t.name] !== undefined && Math.abs(SHOT_REAL[t.name] - t.keys[0].at) < 1e-6 ? span(t.name)[0] : t.keys[0].at);   // snap to the staging beat's first frame
 const TK = TAKES.map((t, i) => ({...t, t0: t0Of(t), t1: i + 1 < TAKES.length ? t0Of(TAKES[i + 1]) : END_REAL + 1 / 30,
-  ks: t.keys.map((k, j) => { const ts = j === 0 ? t0Of(t) : k.at - (k.lead ?? 0.15); return {s: j === 0 ? k : {settle: [0, 0.01] as [number, number], ...k}, ts, te: j === 0 ? ts : ts + (k.dur ?? (k.move === 'whip' ? 0.3 : 0.8))}; })}));
+  ks: t.keys.map((k0, j) => { const k = labSetup(k0, LAB !== 'off'); const ts = j === 0 ? t0Of(t) : k.at - (k.lead ?? 0.15); return {s: j === 0 ? k : {settle: [0, 0.01] as [number, number], ...k}, ts, te: j === 0 ? ts : ts + (k.dur ?? (k.move === 'whip' ? 0.3 : 0.8))}; })}));
 const takeAt = (rt: number) => { let i = 0; while (i + 1 < TK.length && TK[i + 1].t0 <= rt + 1e-6) i++; return TK[i]; };
 /** where the camera is inside its take: hold on key j, or travelling from key j-1 to key j (u = move progress) */
 export function takeState(rt: number) {
@@ -205,7 +221,7 @@ function smoothed(s: Setup, rt: number, shot: string, cam: THREE.Vector3): Sampl
   const [a, b] = span(shot), h = Math.max(0, Math.round((s.track ?? 10) / 2)), W = Array.from({length: 2 * h + 1}, (_, j) => h + 1 - Math.abs(j - h)), need = s.sub.length;
   const ok = (q: Sample) => q.pts.length > 0 && q.nChar + countNon(q, s) >= 1;
   let out: Sample | null = null, ws = 0, n0 = -1;
-  W.forEach((w, j) => { const t = cl(rt + (j - h) * (2 / 30), a, b), q = sampleAt(s.sub, s.size, oldF(t), cam);
+  W.forEach((w, j) => { const t = cl(rt + (j - h) * (2 / 30), a, b), q = sampleAt(s.sub, s.size, storyF(t), cam);
     if (!ok(q)) return;
     if (!out) { out = {pts: q.pts.map((p) => p.clone().multiplyScalar(w)), anchor: q.anchor.clone().multiplyScalar(w), head: q.head, nChar: q.nChar}; n0 = q.pts.length; ws = w; return; }
     if (q.pts.length !== n0) return;
@@ -220,9 +236,9 @@ function frameAt(s: Setup, rt: number, u: number, lt: number, shot: string) {
   const e = easeF(s.ease, u);
   const az = s.az + (s.arc ?? (s.pan ? 0 : ARC_DRIFT * (Math.round(s.at * 7) % 2 ? 1 : -1))) * e, el = s.el + (s.crane ?? 0) * e, fov = s.fov + ((s.fov1 ?? s.fov) - s.fov) * e;
   const st = s.settle ?? [0.06, 0.45], ks = 1 - st[0] * (1 - easeF('out', lt / Math.max(0.01, st[1])));
-  const k = (1 + Math.min(0.2, ((s.push ?? 1.05) - 1) * (s.sub[0].startsWith('arms:') ? 1 : CREEP)) * e) * ks;   // gesture framings keep their padding
+  const k = (1 + (s.pushIn !== undefined ? s.pushIn - 1 : Math.min(0.2, ((s.push ?? 1.05) - 1) * (s.sub[0].startsWith('arms:') ? 1 : CREEP))) * e) * ks;   // gesture framings keep their padding
   const B = basis(az, el);
-  const smp0 = sampleAt(s.sub, s.size, oldF(rt), V(0, 0, 0)), guess0 = smp0.pts.length ? smp0.anchor : null;
+  const smp0 = sampleAt(s.sub, s.size, storyF(rt), V(0, 0, 0)), guess0 = smp0.pts.length ? smp0.anchor : null;
   const smp = smoothed(s, rt, shot, guess0 ? guess0.clone().addScaledVector(B.fwd, -3) : V(0, 1, 12));
   const arms = s.sub.length === 1 && s.sub[0].startsWith('arms:');
   const single = smp.nChar === 1 && s.sub.length === 1 && !arms;
@@ -245,6 +261,10 @@ function heldAt(tk: (typeof TK)[number], j: number, rt: number): Solved {
     p = F0.C.clone(); fwd = F.anchor.clone().add(look0.sub(F0.anchor)).sub(p).normalize();
     const dS = F.C.distanceTo(F.anchor), dP = p.distanceTo(F.anchor);
     F = {...F, fov: 2 * Math.atan(Math.tan(F.fov * D2R / 2) * dS / dP) / D2R};
+  }
+  if (s.truck) {   // camera lab: the camera travels sideways past the subject, so near things cross the frame faster than far ones
+    const x = s.truck * (easeF(s.ease, u) - 0.5), at = p.clone().addScaledVector(fwd, Math.max(0.3, F.anchor.clone().sub(p).dot(fwd))).addScaledVector(F.B.right, x * (1 - (s.lock ?? 0.85)));
+    p.addScaledVector(F.B.right, x); fwd = at.sub(p).normalize();
   }
   // aim point at the subject's depth (the camera looks along fwd through it)
   const aim = p.clone().addScaledVector(fwd, Math.max(0.3, F.anchor.clone().sub(p).dot(fwd)));
@@ -275,7 +295,14 @@ function solvedAt(rt: number): Solved & {u: number; moving: boolean; move?: Move
   const p = lerpV(A.p, B.p, ep), aim = lerpV(A.anchor, B.anchor, ea), fwd = aim.clone().sub(p).normalize();
   return {p, fwd, fov: A.fov + (B.fov - A.fov) * ep, anchor: aim, az: angLerp(A.az, B.az, ea), el: A.el + (B.el - A.el) * ea, u, moving, move: mv, j};
 }
-export function camAt(rt: number): Cam {
+/** focus distance of key j, incl. its rack focus (camera lab) */
+function focusOf(tk: (typeof TK)[number], j: number, rt: number, own: number, p: THREE.Vector3, fwd: THREE.Vector3) {
+  const s = tk.ks[j].s, rs = list(s.rack); if (!rs.length) return own;
+  const shot = shotAt(oldF(rt)).name;
+  return rackFocus(rs, rt, own, (sub) => Math.max(0.3, smoothed({...s, sub: [sub]}, rt, shot, p).anchor.sub(p).dot(fwd)));
+}
+/** operator = with the lab's shake and handheld (default: renders yes, checkers no, CAMLAB=full yes) */
+export function camAt(rt: number, operator = LAB === 'full'): Cam {
   const {tk, j, moving, u} = takeState(rt), s = tk.ks[j].s;
   const n = moving ? (s.smooth ?? 5) : Math.min(s.smooth ?? 5, (j + 1 < tk.ks.length && tk.ks[j + 1].s.move === 'whip') ? 2 : 5);
   let p = V(0, 0, 0), fwd = V(0, 0, 0), fovS = 0, anchor = V(0, 0, 0), ws = 0;
@@ -287,7 +314,7 @@ export function camAt(rt: number): Cam {
   p.multiplyScalar(1 / ws); fwd.normalize(); anchor.multiplyScalar(1 / ws);
   const F = {fov: fovS / ws, anchor};
   const l = p.clone().addScaledVector(fwd, 10);
-  const roll = ((s.roll ?? 0) + ((s.roll1 ?? s.roll ?? 0) - (s.roll ?? 0)) * easeF(s.ease, moving ? 0 : 1)) * D2R;
+  let roll = ((s.roll ?? 0) + ((s.roll1 ?? s.roll ?? 0) - (s.roll ?? 0)) * easeF(s.ease, moving ? 0 : 1)) * D2R;
   // micro drift (reference: no handheld jitter), kicks on hits only
   let yaw = 0.0009 * Math.sin(rt * 2 * Math.PI / 5.3), pitch = 0.0007 * Math.sin(rt * 2 * Math.PI / 6.1 + 1), fz = 1;
   const Tt = Math.tan(F.fov * D2R / 2);
@@ -295,7 +322,15 @@ export function camAt(rt: number): Cam {
     pitch += Math.sin(d * 2.3) * q.a * (8 / 960) * Tt * dec; yaw += Math.sin(d * 1.9 + 1) * q.a * (4 / 960) * Tt * dec; fz *= 1 - q.z * dec; }
   const w = whipAmt(rt); yaw += w.ang;
   const mb = moving && s.move === 'whip' ? (s.blur ?? 9) * Math.sin(Math.PI * u) ** 2 : 0;   // in-take whip pan: motion blur
-  const focus = Math.max(0.3, F.anchor.clone().sub(p).dot(fwd));
+  let focus = Math.max(0.3, F.anchor.clone().sub(p).dot(fwd));
+  if (s.rack || moving && tk.ks[j - 1].s.rack) {   // travelling between keys: from where the last pull ended to this key's own focus
+    const own = focus, b = focusOf(tk, j, rt, own, p, fwd); focus = moving ? 1 / (1 / focusOf(tk, j - 1, rt, own, p, fwd) * (1 - easeF('ref', u)) + easeF('ref', u) / b) : b; }
+  if (operator) {
+    const h1 = s.handheld ?? 0, h0 = moving ? tk.ks[j - 1].s.handheld ?? 0 : h1, op = operatorAt(tk.ks.map((k) => k.s), h0 + (h1 - h0) * easeF('ref', u), rt);
+    if (op) { const D = F.anchor.distanceTo(p), right = fwd.clone().cross(UPW).normalize(), at = p.clone().addScaledVector(fwd, D);
+      yaw += op.x / 960 * Tt; pitch += op.y / 960 * Tt; roll += op.roll * D2R;
+      p.addScaledVector(right, op.tx * D); p.y += op.ty * D; l.copy(at); }   // the body sways, the eye stays on the subject
+  }
   const prev = tk.ks[Math.max(0, j - 1)].s, cInf = moving ? (prev.dof ?? DOF[prev.size]) + ((s.dof ?? DOF[s.size]) - (prev.dof ?? DOF[prev.size])) * easeF('ref', u) : (s.dof ?? DOF[s.size]);
   return {p, l, fov: F.fov * fz, roll, yaw, pitch, blur: Math.max(w.blur, mb), key: tk.name + j + (moving ? '~' : ''), focus, cInf, setup: s, shot: tk.name, anchor: F.anchor};
 }

@@ -18,6 +18,7 @@
 //             (default 20 %) of the frame height for >= 15 frames (in its shot, if given): the signature element unseen
 //   CARD      a framed person seen from > 28 deg above or > 26 deg below their head (>= 15 frames): the flat 2D rig shows
 //; a deliberate far reveal sets tinyOk on the setup
+//   CAMLAB    experimental camera options: a rack focus that cannot read, a ramp off a whip, a shake that loses the head
 //   STYLE     locked look/motion code (ink, skeleton, hero, expressions, part painters, poses + acts, look pipeline, 2D layer)
 //             differs from references/style_lock.json
 //   DEPTH     a 2D card (kit KOTA_CARDS) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
@@ -38,9 +39,10 @@ import {bubble} from '../kits/layer2d/paint2d';
 import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
 import {liveLookIssues} from './check_livelook';
+import {camLabIssues} from './check_camlab';
 import {KOTA_CARDS} from '../kits/kota/kota';
 
-const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'DEPTH', 'STYLE', 'LIVELOOK', 'MISS'];
+const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'DEPTH', 'STYLE', 'LIVELOOK', 'CAMLAB', 'MISS'];
 type G = {kind: string; key: string; f: number; msg: string};
 const out: G[] = [];
 
@@ -132,6 +134,7 @@ for (const kp of KEY_PROPS) if ((propSeen.get(kp.name) ?? 0) < 15)
 // ---- story gates: ACTION SCRIPT SAFE MOTION FLICKER PULSE (check_story.ts) ----
 for (const i of storyIssues()) out.push(i);
 for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, background blur, motion blur (check_livelook.ts)
+for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera options (check_camlab.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
 
 // ---- framing (every 2nd real frame) ----

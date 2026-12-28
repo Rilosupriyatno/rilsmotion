@@ -1,0 +1,48 @@
+# Camera lab (experimental)
+
+Opt-in camera options, written on a key in `takes.ts`. A key without them runs exactly as before.
+Showcase: `VIDEO=_cameralab`. Same act without the lab: `--props='{"camlab":false}'`.
+
+```ts
+K(R.hit, 'nara', 'MS', 8, 3, 40, {shake: {t: T('hit', 'bang'), amp: 40}})                  // a hit
+K(R.walk, 'nara', 'MS', -10, 2, 40, {handheld: 0.6})                                       // operator noise
+K(R.yard, 'nara', 'FS', 0, 7, 40, {truck: 2.2, ease: 'io'})                                // parallax
+K(R.turn + 1.6, 'tomo', 'MS', -6, 3, 40, {move: 'whip', ramp: {peak: 2.5, span: 1.6}})     // whip + speed ramp
+K(R.oh, 'nara', 'MS', 6, 3, 36, {pushIn: 1.55, ease: 'io'})                                // push-in
+K(R.dread, 'nara', 'MS', 0, 4, 40, {dollyZoom: 'in', ease: 'io'})                          // vertigo
+K(R.secret, ['nara', 'tomo'], 'MS', 0, 5, 30, {arc: 0, rack: {from: 'nara', to: 'tomo', t: T('secret', 'him')}})
+```
+
+| Option | What it does | Start with | Notes |
+|---|---|---|---|
+| `shake` | a hit that dies away, or a rumble (`hold: true`) | hit `amp` 36-44 px, 0.6 s; rumble 12-16 px, `hz` 8 | px on the 1920-high frame. `KICKS` stays the choice for a small landing bump |
+| `handheld` | slow sway, aim correction, a little roll | 0.4-0.6 under dialogue, 1 = clearly hand-held | fades between keys of one take |
+| `truck` | travels sideways past the subject, in metres | 1.5-2.5 m over 3 s, `el` 5-8 | needs something near the lens; `lock` 1 pins the subject, 0 never re-aims |
+| `ramp` | story runs slow, fast through the whip, slow, and is back in sync | `peak` 2.4 (max 2.7), `span` 1.4-1.6 s | only on `move: 'whip'`; only visible if somebody moves |
+| `pushIn` | subject scale at the end of the key | 1.4-1.6 over 2.5-3 s | `push` stays capped at 1.2; from MS, 1.55 ends at about MCU |
+| `dollyZoom` | `'in'` = fov 22 to 64, `'out'` = the reverse, or `[from, to]` | 2.5-3.5 s | the solver holds the size; sets `push`, `arc` and `settle` itself |
+| `rack` | focus leaves at `t`, lands on `to`; a list for several pulls | `dur` 0.45-0.6 s, 2.5 m or more apart in depth | sets `dof` to 60 for the whole key unless given |
+
+## Rules
+- Time is absolute real seconds, as in the rest of `takes.ts`.
+- Noise is hashed from the frame clock: no `Math.random`, no `Date`.
+- A ramp stays inside its staging beat. Voice and captions keep real time, so do not ramp over a word that is acted on its frame.
+- Do not put anything near the lens in a `dollyZoom` or `whip` beat: it swells or sweeps over the picture.
+
+## Switch and gates
+| | plain | `truck` `pushIn` `dollyZoom` `rack` | `shake` `handheld` | `ramp` |
+|---|---|---|---|---|
+| render (default) | | on | on | on |
+| gates (default) | | on | off | off |
+| gates, `CAMLAB=full` | | on | on | off |
+| `camlab: false` / `CAMLAB=0` | all off | | | |
+
+Unlike the motion lab, the gates do measure the four deliberate moves: they decide what is in the frame, and a checker that skips them would
+pass a cropped face. Shake and handheld are left out because CROP and JITTER would report the effect itself; gate CAMLAB checks instead that
+they do not push a single framed head out of the picture. **The ramp is never gated**: the checkers read staging on the plain clock, so look at the ramped second yourself.
+
+CAMLAB also fails a rack whose ends are out of frame or too close in depth to read, and a `ramp` on a key that is not a whip. Racks to props are not checked.
+
+## Limits
+- Truck: the backdrop ring is curved and painted; keep to about 2.5 m.
+- Whip: motion blur is 4 samples, so the fastest frame shows separate copies of a face near the lens.
