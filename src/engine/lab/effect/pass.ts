@@ -117,7 +117,7 @@ type Kind = keyof typeof QUADS;
 export class EffectLabPass extends Pass {
   private world = new THREE.Scene(); private rib = new Ribbons(); private quads: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>[] = []; private used = 0; private plane = new THREE.PlaneGeometry(1, 1);
   private fsS = new THREE.Scene(); private fsC = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private quad: THREE.Mesh; private cc = new THREE.Color();
-  private fx = rt(4); private out = rt(); private g1 = rt(); private g2 = rt(); private w1 = rt(); private w2 = rt();
+  private fx = rt(4); private g1 = rt(); private g2 = rt(); private w1 = rt(); private w2 = rt();
   private depthU = {tDepth: {value: null as THREE.Texture | null}, texel: {value: new THREE.Vector2()}, nf: {value: new THREE.Vector2()}};
   private comp: THREE.ShaderMaterial; private blur: THREE.ShaderMaterial; private copy: THREE.ShaderMaterial; private ribMat: THREE.ShaderMaterial;
 
@@ -127,7 +127,7 @@ export class EffectLabPass extends Pass {
     const U = (value: unknown) => ({value});
     this.comp = fs(COMP, {...this.depthU, tBase: U(null), tFx: U(this.fx.texture), tGlow: U(this.g1.texture), tWide: U(this.w1.texture), tFrost: U(null), camW: U(new THREE.Matrix4()), proj: U(new THREE.Vector2()), px: U(1), asp: U(1), T: U(0), dim: U(0), dimCol: U(new THREE.Color('#5c5f9a')), impact: U(0), impCol: U(new THREE.Color()), impAt: U(new THREE.Vector2()),
       lP: U(v4(MAX.light)), lC: U(v4(MAX.light)), lS: U(Array.from({length: MAX.light}, () => new THREE.Vector3())), dP: U(v4(MAX.decal)), dQ: U(v4(MAX.decal)), dN: U(v4(MAX.decal)), dC: U(Array.from({length: MAX.decal}, () => new THREE.Color())), hP: U(v4(MAX.haze)), hQ: U(v4(MAX.haze)), rP: U(v4(MAX.ring))});
-    this.blur = fs(BLUR, {tSrc: U(null), dir: U(new THREE.Vector2()), cutAt: U(0)}); this.copy = fs(COPY, {tSrc: U(this.out.texture)});
+    this.blur = fs(BLUR, {tSrc: U(null), dir: U(new THREE.Vector2()), cutAt: U(0)}); this.copy = fs(COPY, {tSrc: U(null)});
     this.ribMat = new THREE.ShaderMaterial({vertexShader: R_VERT, fragmentShader: R_FRAG, uniforms: this.depthU, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false});
     const m = new THREE.Mesh(this.rib.geo, this.ribMat); m.frustumCulled = false; m.renderOrder = 50; this.world.add(m);
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.comp); this.quad.frustumCulled = false; this.fsS.add(this.quad);
@@ -182,18 +182,19 @@ export class EffectLabPass extends Pass {
   }
   override setDepthTexture(t: THREE.Texture) { this.depthU.tDepth.value = t ?? null; }
   override setSize(w: number, h: number) {
-    for (const t of [this.fx, this.out]) t.setSize(w, h); const s = (k: number) => [Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k))] as const; for (const t of [this.g1, this.g2]) t.setSize(...s(4)); for (const t of [this.w1, this.w2]) t.setSize(...s(12));
+    this.fx.setSize(w, h); const s = (k: number) => [Math.max(1, Math.round(w / k)), Math.max(1, Math.round(h / k))] as const; for (const t of [this.g1, this.g2]) t.setSize(...s(4)); for (const t of [this.w1, this.w2]) t.setSize(...s(12));
     this.depthU.texel.value.set(1 / w, 1 / h); this.comp.uniforms.px.value = h / 1920; this.comp.uniforms.asp.value = w / h;
   }
   private draw(r: THREE.WebGLRenderer, m: THREE.ShaderMaterial, to: THREE.WebGLRenderTarget | null) { this.quad.material = m; r.setRenderTarget(to); r.render(this.fsS, this.fsC); }
   private soften(r: THREE.WebGLRenderer, src: THREE.Texture, a: THREE.WebGLRenderTarget, b: THREE.WebGLRenderTarget, cutAt: number) { const u = this.blur.uniforms; u.tSrc.value = src; u.cutAt.value = cutAt; u.dir.value.set(1 / a.width, 0); this.draw(r, this.blur, b); u.tSrc.value = b.texture; u.cutAt.value = 0; u.dir.value.set(0, 1 / a.height); this.draw(r, this.blur, a); }
-  override render(r: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget) {
+  /** `tmp` = the composer's other buffer: this pass does not swap, so it is free scratch (same size and format as the picture) */
+  override render(r: THREE.WebGLRenderer, input: THREE.WebGLRenderTarget, tmp: THREE.WebGLRenderTarget) {
     const auto = r.autoClear, al = r.getClearAlpha(), e = this.cam.projectionMatrix.elements, u = this.comp.uniforms; r.getClearColor(this.cc); r.autoClear = false; this.depthU.nf.value.set(this.cam.near, this.cam.far);
     r.setRenderTarget(this.fx); r.setClearColor(0x000000, 0); r.clear(true, false, false); r.render(this.world, this.cam); r.setClearColor(this.cc, al);
     this.soften(r, this.fx.texture, this.g1, this.g2, 0.9); this.soften(r, this.g1.texture, this.w1, this.w2, 0);
-    u.tBase.value = input.texture; (u.camW.value as THREE.Matrix4).copy(this.cam.matrixWorld); u.proj.value.set(e[0], e[5]); this.draw(r, this.comp, this.out); this.draw(r, this.copy, this.renderToScreen ? null : input); r.autoClear = auto;
+    u.tBase.value = input.texture; (u.camW.value as THREE.Matrix4).copy(this.cam.matrixWorld); u.proj.value.set(e[0], e[5]); this.draw(r, this.comp, tmp); this.copy.uniforms.tSrc.value = tmp.texture; this.draw(r, this.copy, this.renderToScreen ? null : input); r.autoClear = auto;
   }
-  override dispose() { for (const t of [this.fx, this.out, this.g1, this.g2, this.w1, this.w2]) t.dispose(); for (const m of [this.comp, this.blur, this.copy, this.ribMat]) m.dispose(); for (const q of this.quads) q.material.dispose(); this.rib.geo.dispose(); this.plane.dispose(); this.quad.geometry.dispose(); }
+  override dispose() { for (const t of [this.fx, this.g1, this.g2, this.w1, this.w2]) t.dispose(); for (const m of [this.comp, this.blur, this.copy, this.ribMat]) m.dispose(); for (const q of this.quads) q.material.dispose(); this.rib.geo.dispose(); this.plane.dispose(); this.quad.geometry.dispose(); }
 }
 /** a ribbon in front of the upper body would cross the face: it goes faint there and stays bright at the sides, behind and below */
 const R0 = (r: Ribbons, P: V3[], w: number, col: THREE.Color, k: number, eye: THREE.Vector3, o: V3) => r.add(P, (x) => w * Math.sin(Math.PI * Math.min(1, 0.06 + x * 0.94)) * (0.35 + 0.65 * x), col, (q) => { const x = eye.x - o[0], z = eye.z - o[2], l = Math.hypot(x, z) || 1, side = Math.abs((q[0] - o[0]) * z - (q[2] - o[2]) * x) / l, near = ((q[0] - o[0]) * x + (q[2] - o[2]) * z) / l; return k * (near > -0.05 && q[1] - o[1] > 0.55 ? sm((side - 0.38) / 0.2) : 1); }, 0.45, eye);
