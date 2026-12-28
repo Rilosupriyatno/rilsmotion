@@ -21,7 +21,8 @@
 FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. In other sets the run prints `NOT CHECKED for this kit` with the shots:
 check those by eye.
 
-Warnings (EDGE and others) don't fail, but look at them. When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
+Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
+(numbers and reasons: craft.md, Pace). When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
 
 After the render: `flicker.py` (z-fighting, strobing), `look_check.py` (contrast, colour, detail, flat area against `src/style/look_ref.json`), `golden.py compare`.
 

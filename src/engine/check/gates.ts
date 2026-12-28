@@ -22,7 +22,7 @@
 //             differs from references/style_lock.json
 //   DEPTH     a 2D card (kit KOTA_CARDS) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
 //   ACTION SCRIPT SAFE MOTION FLICKER PULSE: see check_story.ts (narration <-> picture, collisions, flicker, PULSE)
-// Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT
+// Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, PACE (check_story.ts)
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';

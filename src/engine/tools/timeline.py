@@ -53,4 +53,5 @@ export const WARP: [number, number][] = [[0, 0], [{dur:.3f}, {dur:.3f}]];
 export const warp = (t: number) => t;
 export const TAIL = {TAIL:g};   // seconds of outro after the last word (0 = act ends with the voice)
 '''
-open(out, 'w').write(src); print('shots', len(shot_real), 'words', len(W), 'caps', len(caps), 'dur', round(dur, 2))
+open(out, 'w').write(src); print('shots', len(shot_real), 'words', len(W), 'caps', len(caps), 'dur', round(dur, 2),
+                              'words/s', round(len(W) / max(0.1, W[-1][2] - W[0][1]), 2), '(references/craft.md, Pace)')
