@@ -25,6 +25,7 @@ Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/
 (numbers and reasons: craft.md, Pace), and about the script (below). When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
 
 After the render: `flicker.py` (z-fighting, strobing), `look_check.py` (contrast, colour, detail, flat area against `src/style/look_ref.json`), `golden.py compare`.
+When flat fails, look_check says where: the screen band, the worst seconds, and how many of them are dark. Mostly normal brightness means an untextured surface in that band (texture the set); mostly dark means the dim or night is too strong or too long. Fix what it names; don't guess.
 
 **Script test** (`check_script.ts`; rules and command: `script.md`). Before the voice it runs on the marked script and FAILS on no question in the first 30 words, no script test table in DESIGN.md or half of
 the sentences without a tag. In `npm run gates` the same test reads the recorded words and only warns (PACE), because the script is approved by then: facts only for > 8 s (16:9: 25 s), a sentence that repeats
