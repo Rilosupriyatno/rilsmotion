@@ -23,7 +23,7 @@
 //            Required in every act (not in `_` folders); a long-form (16:9) act without the reveal says `PULSE = false`.
 import {TOTAL, shotAt} from '../core/clock';
 import {stage} from '../core/staging';
-import {oldF, camAt, applyCam, ASPECT} from '../camera/camera';
+import {storyF, storySpeed, camAt, applyCam, ASPECT} from '../camera/camera';
 import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
 import {NAMES, VERBS, NOUNS, phraseAt} from './lexicon';
@@ -46,7 +46,7 @@ const shotOf = (t: number) => { let n = shots[0][0]; for (const [k, v] of shots)
 export function storyIssues(): Issue[] {
   const out: Issue[] = [];
   const S: any[] = [], F = TOTAL;
-  for (let fr = 0; fr < F; fr++) S.push(stage(oldF(fr / 30)));
+  for (let fr = 0; fr < F; fr++) S.push(stage(storyF(fr / 30)));
   const W = (WORDS_REAL as [string, number, number][]).map(([w, s, e]) => ({w: norm(w), raw: w, s, e}));
   const words = W.map((x) => x.w);
   const frames = (t0: number, t1: number) => { const a = Math.max(0, Math.floor(t0 * 30)), b = Math.min(F - 1, Math.ceil(t1 * 30)); const r: number[] = []; for (let i = a; i <= b; i++) r.push(i); return r; };
@@ -125,12 +125,13 @@ export function storyIssues(): Issue[] {
   const keyAt = (fr: number) => KEYS[Math.max(0, Math.min(F - 1, fr))];
   for (let fr = 1; fr < F; fr++) {
     if ([-2, -1, 0, 1, 2].some((d) => keyAt(fr + d - 1) !== keyAt(fr + d))) continue;   // a camera cut may hide a move
-    const sn = (x: number) => shotAt(oldF(Math.max(0, Math.min(F - 1, x)) / 30)).name, shot = sn(fr);   // the staging clock (warped acts differ from real time)
+    const sn = (x: number) => shotAt(storyF(Math.max(0, Math.min(F - 1, x)) / 30)).name, shot = sn(fr);   // the staging clock (warped acts differ from real time)
     if ([-3, -2, -1, 1, 2].some((d) => sn(fr + d) !== shot)) continue;   // a cut (±2 frames of a beat edge) may move anything
+    const far = 0.4 * Math.max(1, storySpeed(fr / 30));   // a speed ramp plays more than one story frame per picture (engine/lab/camera)
     // people: A->B->A flips and one-frame jumps
     for (const p of S[fr].people ?? []) {
       const q = S[fr - 1].people?.find((x: any) => x.who === p.who); if (!q) continue;
-      if (Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]) > 0.4 && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} jumps ${Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]).toFixed(2)} m in one frame`});
+      if (Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]) > far && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} jumps ${Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]).toFixed(2)} m in one frame`});
       for (let k = 2; k <= 4 && fr - k >= 0; k++) {
         const r = S[fr - k].people?.find((x: any) => x.who === p.who); if (!r) continue;
         const mid = S[fr - 1].people.find((x: any) => x.who === p.who);
@@ -139,7 +140,7 @@ export function storyIssues(): Issue[] {
     }
     // cats (same list length = same cats): one-frame jumps
     const c1 = S[fr].kota?.cats ?? [], c0 = S[fr - 1].kota?.cats ?? [];
-    if (c1.length === c0.length) c1.forEach((c: any, i: number) => { const d = Math.hypot(c.p[0] - c0[i].p[0], c.p[2] - c0[i].p[2]); if (d > 0.4) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `cat ${i} jumps ${d.toFixed(2)} m in one frame`}); });
+    if (c1.length === c0.length) c1.forEach((c: any, i: number) => { const d = Math.hypot(c.p[0] - c0[i].p[0], c.p[2] - c0[i].p[2]); if (d > far) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `cat ${i} jumps ${d.toFixed(2)} m in one frame`}); });
   }
 
   // ---- FLOAT / SEAT / HANG (kota kit props and sitters)

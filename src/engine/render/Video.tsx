@@ -39,6 +39,7 @@ import {FORMAT} from '@story/format';
 import {LookLab, labPostDispose, labPostFrame, labPostInit, labTone, resolveLookLab, type LookLabConf} from '../lab/look';
 import {motionLab} from '../lab/motion/LabCharacter';
 import {labOn} from '../lab/motion/flag';
+import {rampShutter} from '../lab/camera/shutter';
 import {LOOK_LAB as LOOK_LAB_DEFAULT} from '@style/style';
 import {MOOD as moodAt} from '@story/look';
 export {TOTAL};
@@ -278,7 +279,8 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
   const cutInShutter = (() => { if (!MB) return false; const h = (MB.shutter ?? 0.5) / 2, a = camAt(Math.max(0, rt - h / 30)), b = camAt(rt + h / 30);
     return a.key.replace('~', '') !== b.key.replace('~', '') && a.p.distanceTo(b.p) > 0.15 || shotAt(Math.max(0, f - h)).name !== shotAt(f + h).name || a.p.distanceTo(b.p) > 0.3 || speed !== 1 && a.blur + b.blur > 1 || stagePops(f - h, f + h); })();
   const fast = !!MB && !cutInShutter && (frameSpeed(f, rt) * speed > (MB.speed ?? 0.05) || !!LAB?.fast(st.people));
-  const sh = LAB?.shutter && fast ? LAB.shutter(st.people, MB?.shutter ?? 0.5, frameSpeed(f, rt)) : MB?.shutter ?? 0.5;
+  const sh0 = LAB?.shutter && fast ? LAB.shutter(st.people, MB?.shutter ?? 0.5, frameSpeed(f, rt)) : MB?.shutter ?? 0.5;
+  const sh = fast && speed !== 1 ? rampShutter(rt, speed, sh0, n) : sh0;   // inside a speed ramp only
   return (
     <AbsoluteFill style={{backgroundColor: '#000'}}>
       {voice && AUDIO.voice && <Audio src={staticFile(AUDIO.voice)} />}

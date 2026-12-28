@@ -27,7 +27,7 @@
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
-import {camAt, applyCam, oldF, charPts, framedWho, ASPECT} from '../camera/camera';
+import {camAt, applyCam, storyF, charPts, framedWho, ASPECT} from '../camera/camera';
 import {check} from './check_framing';
 import {logic} from './check_logic';
 import {life} from './check_life';
@@ -63,7 +63,7 @@ const noKit = new Set<string>();   // shots staged without the kota kit: some ga
 const ndc = (v: THREE.Vector3) => v.clone().project(cam);
 const _r = new THREE.Vector3(), _u = new THREE.Vector3();
 for (let fr = 0; fr < TOTAL; fr++) {
-  const rt = fr / 30, f = oldF(rt), st = stage(f), vel = velocities(f, st), c = camAt(rt); applyCam(cam, c);
+  const rt = fr / 30, f = storyF(rt), st = stage(f), vel = velocities(f, st), c = camAt(rt); applyCam(cam, c);
   cam.updateMatrixWorld(); _r.setFromMatrixColumn(cam.matrixWorld, 0); _u.setFromMatrixColumn(cam.matrixWorld, 1);
   if (!(st as any).kota) noKit.add(c.shot);
   // DEPTH: 2D cards near the lens

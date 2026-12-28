@@ -7,7 +7,7 @@
 // Calibrated on an approved long video. Run alone for the numbers:
 //   npx tsx --tsconfig src/videos/<id>/tsconfig.json src/engine/check/check_life.ts
 import * as THREE from 'three';
-import {camAt, applyCam, oldF, ASPECT, setupAt, framedWho} from '../camera/camera';
+import {camAt, applyCam, storyF, ASPECT, setupAt, framedWho} from '../camera/camera';
 import {TOTAL, shotAt} from '../core/clock';
 import {stage} from '../core/staging';
 import type {PersonP} from '../chars/rig';
@@ -35,7 +35,7 @@ export function life() {
     hold.delete(who);
   };
   for (let fr = 0; fr < TOTAL; fr++) {
-    const rt = fr / 30, f = oldF(rt), st = stage(f), c = camAt(rt); applyCam(cam, c); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    const rt = fr / 30, f = storyF(rt), st = stage(f), c = camAt(rt); applyCam(cam, c); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
     const seen = new Set<string>(), sub = new Set(framedWho(setupAt(rt).s.sub));
     for (const p of st.people as PersonP[]) {
       if (p.bg || p.inCar || !sub.has(p.who)) continue;   // only who the camera is framing: listeners in the back may hold

@@ -25,7 +25,7 @@ export const KICKS: Kick[] = [...labKicks(HERO)];
 |---|---|---|
 | `gait(who, 'sneak', from, to, f0, f1)` | crouched tiptoe, each step moves then holds; one stop to listen and look back | `step`, `listen: [step numbers]` (`[]` = none), `expr2` |
 | `gait(who, 'walk', …)` | planted-foot walk | `step` |
-| `gait(who, 'run', …)` | wind-up 9 f, burst, lean, long stride, skid 11 f, overshoot 16 f | `start: false`, `stop: false`, `step` |
+| `gait(who, 'run', …)` | wind-up 9 f, burst, lean, long stride, skid 11 f, overshoot 16 f | `start: false` (at full speed from the first frame), `stop: false`, `step` |
 | `leap(who, from, to, apex, f0)` | crouch, spring, hang, fast fall, squash, small rebound | `antic`, `hang`, `hard` 0..1, `hold`, `exprAir`, `exprHit` |
 | `fall(who, at, y0, y1, f0)` | a beat of nothing, then gravity | `style: 'leaf'` + `frames`, `sway`, `swings`; `hard` |
 | `rise(who, at, y0, y1, f0, f1)` | dip, pop off the ground, slows into a bobbing hover | `bob`, `exprAir` |

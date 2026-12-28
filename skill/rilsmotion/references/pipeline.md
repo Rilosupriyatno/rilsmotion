@@ -34,6 +34,8 @@ then `episode.py srt` and `episode.py chapters` from the offsets file it writes.
 
 Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0` (checks the camera without the landing kicks). Camera lab: `--props='{"camlab":false}'`; gates `CAMLAB=0` (off) or `CAMLAB=full` (with shake and handheld).
 
+`Timeout (30000ms) exceeded rendering the component at frame N` with no open `delayRender()` handle: first check whether the computer slept during the render (macOS: `pmset -g log | grep "Entering Sleep"`), then render again. `caffeinate -i npm run render` stops idle sleep; closing the lid on battery still sleeps.
+
 ## Optional: a remote render host
 Describe the host in AGENTS.md (its name in your ssh config, the workspace path, how to start a job). Generic pattern:
 1. Sync: `tar czf - src public/<id> package.json remotion.config.ts tsconfig.json | ssh <host> "tar xzf - -C <workspace>"`.
