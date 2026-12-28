@@ -1,9 +1,9 @@
 // The renderer: one act (@story) -> picture + captions. Cast = @cast, look = @style.
 import '@fontsource/archivo-black/400.css';
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {AbsoluteFill, useCurrentFrame, useVideoConfig, Audio, staticFile, delayRender, continueRender, getInputProps} from 'remotion';
 import {ThreeCanvas} from '@remotion/three';
-import {useThree} from '@react-three/fiber';
+import {useFrame, useThree} from '@react-three/fiber';
 import {EffectComposer} from '@react-three/postprocessing';
 import {BlendFunction, BloomEffect, Effect, ToneMappingEffect, ToneMappingMode} from 'postprocessing';
 import * as THREE from 'three';
@@ -39,6 +39,7 @@ import {FORMAT} from '@story/format';
 import {LookLab, labPostDispose, labPostFrame, labPostInit, labTone, resolveLookLab, type LookLabConf} from '../lab/look';
 import {motionLab} from '../lab/motion/LabCharacter';
 import {labOn} from '../lab/motion/flag';
+import {glMeter, glMeterLog} from './glmeter';
 import {LOOK_LAB as LOOK_LAB_DEFAULT} from '@style/style';
 import {MOOD as moodAt} from '@story/look';
 export {TOTAL};
@@ -154,6 +155,10 @@ class GrainEffect extends Effect {
   }
   set rt(t: number) { this.uniforms.get('seed')!.value = t % 60; }
 }
+/** GL METER (debug, render/glmeter.ts): --props='{"glmeter":true}'. First child of the canvas, so it sees every allocation */
+//   --props='{"glmeter":"remount"}' also mounts a fresh Post (all passes) every frame: a leak test for what dispose() frees
+const GLMV = typeof window !== 'undefined' ? (getInputProps() as {glmeter?: boolean | 'remount'}).glmeter : undefined, GLM = GLMV === true || GLMV === 'remount', GLM_REMOUNT = GLMV === 'remount';
+const GlMeter: React.FC<{f: number}> = ({f}) => { const gl = useThree((s) => s.gl); glMeter(gl); useFrame(() => glMeterLog(gl, f), 9); return null; };
 const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<typeof todAt>; anchor: THREE.Vector3; rt: number}> = ({k, focus, cInf, tod, anchor, rt}) => {
   const {camera, scene} = useThree();
   const fx = useMemo(() => {
@@ -179,12 +184,15 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
   if (fx.cv && LOOK_COLOUR) fx.cv.set(LOOK_COLOUR[tod]);
   if (LK && fx.lab) labPostFrame(LK, fx, tod);
   if (X('nograde')) fx.grade.amount = 0; if (X('nolens')) fx.lens.cInf = 0; if (X('nonoise')) fx.noise.blendMode.opacity.value = 0; if (X('nobloom')) fx.bloom.intensity = 0;
-  useEffect(() => () => { for (const o of [fx.ink, fx.lens, fx.ao] as any[]) { try { o?.dispose?.(); } catch { /* a locked pass (ink.ts LensBlur) cannot dispose itself; motion-blur layers mount and unmount */ } } labPostDispose(fx.lab); }, [fx]);
+  // unmount frees the GPU: @react-three/postprocessing never disposes its composer, and R3F's dispose={null} on a primitive
+  // nulls the object's dispose(), so every pass here would leak (~440 MB per remount at 1080x1920)
+  const comp = useRef<any>(null);
+  useEffect(() => { const c = comp.current; return () => { for (const o of [fx.ao, fx.ink, fx.bloom, fx.tone, fx.grade, fx.noise, fx.lens, fx.cv, c] as any[]) o?.dispose(); labPostDispose(fx.lab); }; }, [fx]);   // ref is null by cleanup time
   return useMemo(() => (
-    <EffectComposer multisampling={4}>
-      <primitive object={fx.ao} dispose={null} />{fx.lab?.ao && <primitive object={fx.lab.ao} dispose={null} />}<primitive object={fx.bloom} dispose={null} />{!X('noink') && <primitive object={fx.ink} dispose={null} />}
-      <primitive object={fx.lens.pre} dispose={null} /><primitive object={fx.lens.main} dispose={null} />
-      {!X('notone') && <primitive object={fx.tone} dispose={null} />}{fx.cv && !X('nocolour') && <primitive object={fx.cv} dispose={null} />}<primitive object={fx.grade} dispose={null} /><primitive object={fx.noise} dispose={null} />
+    <EffectComposer ref={comp} multisampling={4}>
+      <primitive object={fx.ao} />{fx.lab?.ao && <primitive object={fx.lab.ao} />}<primitive object={fx.bloom} />{!X('noink') && <primitive object={fx.ink} />}
+      <primitive object={fx.lens.pre} /><primitive object={fx.lens.main} />
+      {!X('notone') && <primitive object={fx.tone} />}{fx.cv && !X('nocolour') && <primitive object={fx.cv} />}<primitive object={fx.grade} /><primitive object={fx.noise} />
     </EffectComposer>), [fx]);
 };
 
@@ -231,6 +239,7 @@ const Scene: React.FC<{f: number; rt: number; width: number; height: number; vel
       <div style={{position: 'absolute', inset: 0, filter: cc.blur > 0.5 ? `blur(${cc.blur}px)` : undefined, transform: cc.blur > 0.5 ? `scale(${1 + cc.blur * 0.004})` : undefined}}>
       <ThreeCanvas width={width} height={height} shadows="percentage" gl={{antialias: false}} camera={{fov: 38, near: 0.05, far: 450}}>
         {empty ? null : <>
+        {GLM && <GlMeter f={f} />}
         <color attach="background" args={[bg]} />
         {!X('nofog') && <fog attach="fog" args={[fogC, FG.near, FG.far]} />}
         <Rig c={cc} />
@@ -240,7 +249,7 @@ const Scene: React.FC<{f: number; rt: number; width: number; height: number; vel
         <SetAfter d={d} f={f} st={st} cam={cam} vel={vel} tod={tod} />
         <FX f={f} people={st.people} carts={st.carts} cam={cam} />
         {LK && <LookLab c={LK} f={f} tod={tod} k={k} width={width} height={height} />}
-        <Post k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} rt={rt} />
+        <Post key={GLM_REMOUNT ? Math.round(f * 100) : 0} k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} rt={rt} />
         </>}
       </ThreeCanvas>
       </div>
