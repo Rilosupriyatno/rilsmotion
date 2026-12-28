@@ -21,6 +21,25 @@ def frames(path):
         if len(b) < n: break
         yield np.frombuffer(b, np.uint8).astype(np.int16).reshape(H, W)
 
+def moved(buf, patch, R=14, P=3, most=150):
+    """Share of the flagged pixels that are MOTION, not flicker. A thing that tumbles or flies fast also turns pixels light-dark-light, but
+    (1) its picture (a 7x7 patch) is found again a few pixels away in the frame before or after, in all four inner frames, and
+    (2) the pixel does not come back to the same value every second frame. Flicker does: two surfaces, two values, on the spot."""
+    ys, xs = np.nonzero(patch)
+    if len(ys) > most: pick = np.linspace(0, len(ys) - 1, most).astype(int); ys, xs = ys[pick], xs[pick]
+    o = np.arange(-P, P + 1); pad = [np.pad(b, R + P, mode='edge').astype(np.float32) for b in buf]; ys, xs = ys + R + P, xs + R + P
+    cut = lambda f, dy, dx: f[(ys + dy)[:, None, None] + o[:, None], (xs + dx)[:, None, None] + o]
+    ok = np.ones(len(ys), bool)
+    for j in range(1, 5):
+        here = cut(pad[j], 0, 0); still = np.full(len(ys), 1e9, np.float32); best = still.copy()
+        for g in (pad[j - 1], pad[j + 1]):
+            still = np.minimum(still, np.abs(here - cut(g, 0, 0)).mean((1, 2)))
+            for dy in range(-R, R + 1):
+                for dx in range(-R, R + 1): best = np.minimum(best, np.abs(here - cut(g, dy, dx)).mean((1, 2)))
+        ok &= (best < 0.35 * still) | (best < 6)
+    w = np.array([f[ys, xs] for f in pad]); back = np.median(np.abs(w[2:] - w[:-2]), 0) < 0.1 * np.abs(np.diff(w, axis=0)).mean(0)
+    return (ok & ~back).mean()
+
 def main():
     path = sys.argv[1]
     hits, buf = [], []
@@ -34,9 +53,11 @@ def main():
         k = flip.astype(np.int8)
         nb = sum(np.roll(np.roll(k, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1)) - k
         patch = flip & (nb >= 3)
-        if patch.mean() > MIN_AREA:
+        area = patch.mean()
+        if area > MIN_AREA: area *= 1 - moved(buf, patch)
+        if area > MIN_AREA:
             ys, xs = np.nonzero(patch)
-            hits.append((i - 3, patch.mean(), int(ys.mean()) / H, int(xs.mean()) / W))
+            hits.append((i - 3, area, int(ys.mean()) / H, int(xs.mean()) / W))
     if len(buf) < 6:   # nothing (or almost nothing) decoded: a missing or broken file must never pass
         print(f'RENDER FLICKER: FAIL  no frames decoded from {path}'); sys.exit(1)
     spans, cur = [], []

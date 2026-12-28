@@ -26,7 +26,7 @@ check those by eye.
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
 (numbers and reasons: craft.md, Pace). When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
 
-After the render: `flicker.py` (z-fighting, strobing), `look_check.py` (contrast, colour, detail, flat area against `src/style/look_ref.json`), `golden.py compare`.
+After the render: `flicker.py` (z-fighting, strobing; fast tumbling or flying is recognised as motion and not reported), `look_check.py` (contrast, colour, detail, flat area against `src/style/look_ref.json`), `golden.py compare`.
 When flat fails, look_check says where: the screen band, the worst seconds, and how many of them are dark. Mostly normal brightness means an untextured surface in that band (texture the set); mostly dark means the dim or night is too strong or too long. Fix what it names; don't guess.
 
 ## Review checklist (gates are necessary, not sufficient)
