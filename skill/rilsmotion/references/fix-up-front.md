@@ -5,6 +5,7 @@ Each line cost a re-render once. Put the relevant ones in the brief, and add you
 | Flaw | Do this from the start |
 |---|---|
 | Flat, low-contrast night interior (LOOK fails) | TOD `'workshop'`, MOOD 0.12-0.25 |
+| LOOK flat blamed on an effect `dim` when the floor was bare | read look_check's band and dark/normal split first; a 9:16 floor fills the bottom third, so its texture needs variation at 10-40 px, not fine grain |
 | A folded prop read as a white pill | open every close insert on the contact sheet |
 | Motion-blur flicker on a slow dolly | hard cut for short inserts |
 | Faces slid and snapped on pose changes | solved in the engine; don't blend gaze per act |
