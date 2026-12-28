@@ -20,11 +20,15 @@
 //            hook sentence done within 6 s (Urgency), a pause before the reveal - a music break in sound.json or >= 0.6 s
 //            of silence in the voice (Layered pacing), the reveal at 60-88 % of the runtime and the last sentence echoing
 //            the first (End-payoff). The story names its reveal shot: solids.ts PULSE = {reveal: '<shot>'}.
+//   PACE     (soft: warns, never blocks; needs PULSE) words per second first word -> last word, pauses included, outside
+//            2.2-3.6; a late first word (> 0.5 s); a silence > 1.6 s that is not the pause before the reveal; in 9:16 more
+//            than 6 s without a new camera key. Another language or a slow story: solids.ts PACE = {wps: [min, max]}.
 import {TOTAL, shotAt} from '../core/clock';
 import {stage} from '../core/staging';
 import {oldF, camAt, applyCam, ASPECT} from '../camera/camera';
 import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
+import {FORMAT} from '@story/format';
 import {NAMES, VERBS, NOUNS, phraseAt} from './lexicon';
 import {kotaSupports, kotaCrowdCards} from '../kits/kota/kota';
 import {SIT_HIP} from '../core/seat';
@@ -213,6 +217,16 @@ export function storyIssues(): Issue[] {
       const wi = W.findIndex((x) => x.s >= tr - 0.01), gap = wi > 0 ? W[wi].s - W[wi - 1].e : 0;
       if (!brk && gap < 0.6) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: no pause before the reveal (music break in sound.json, or >= 0.6 s of silence; gap ${gap.toFixed(2)} s)`});
     } else out.push({kind: 'PULSE', key: 'all', f: 0, msg: `E: solids.ts PULSE.reveal names no shot`});
+    // ---- PACE (soft)
+    const [lo, hi] = ((SOL as any).PACE as {wps?: [number, number]} | undefined)?.wps ?? [2.2, 3.6];
+    const wps = W.length / (end - W[0].s), first = shots[0][0], tReveal = (SHOT_REAL as any)[pulse.reveal ?? ''] ?? -1;
+    if (wps < lo || wps > hi) out.push({kind: 'PACE', key: 'all', f: 0, msg: `${wps.toFixed(2)} words/s (${lo}-${hi}): ${wps < lo ? 'trim pauses or read brisker, do not pad' : 'cut words, do not speed up the voice'}`});
+    if (W[0].s > 0.5) out.push({kind: 'PACE', key: first, f: 0, msg: `the first word starts at ${W[0].s.toFixed(2)} s (max 0.5)`});
+    for (let i = 1; i < W.length; i++) {
+      const gap = W[i].s - W[i - 1].e, beforeReveal = W[i - 1].e <= tReveal + 0.01 && W[i].s >= tReveal - 0.01;
+      if (gap > 1.6 && !beforeReveal) out.push({kind: 'PACE', key: shotOf(W[i - 1].s), f: Math.round(W[i - 1].e * 30), msg: `${gap.toFixed(2)} s of silence after "${W[i - 1].raw}" (max 1.6 outside the reveal pause)`});
+    }
+    if (FORMAT === '9x16') for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > 6) out.push({kind: 'PACE', key: shotOf(cuts[i - 1]), f: Math.round(cuts[i - 1] * 30), msg: `${(cuts[i] - cuts[i - 1]).toFixed(1)} s without a new camera key (9:16: max 6, aim for 2-4)`});
     const lastStart = (() => { for (let i = W.length - 2; i >= 0; i--) if (/[.!?]["']?$/.test(W[i].raw)) return i + 1; return 0; })();
     const stop = new Set(['the', 'and', 'that', 'this', 'for', 'with', 'one', 'has', 'was', 'are', 'his', 'her', 'dan', 'di', 'ini', 'itu', 'yang', 'ke', 'dari', 'dengan', 'untuk', 'satu', 'dalam', 'lalu', 'tapi', 'karena', 'tanpa', 'tadi', 'dia', 'kata']);
     const key = (a: typeof W) => new Set(a.map((x) => x.w).filter((x) => x.length > 2 && !stop.has(x)));
