@@ -51,7 +51,7 @@ export function lightsAt(cues: Cue[], f: number): Lit[] {
 export function windUp(f: number, f0: number, release: number, o: {dip?: number; still?: number; shake?: number} = {}): Over | undefined {
   if (!effectOn() || f < f0 || f > release + 22) return undefined;
   const dip = o.dip ?? 0.15, still = o.still ?? 8, u = cl((f - f0) / Math.max(1, release - still - f0)), t = f - release;
-  if (t < 0) { const calm = f >= release - still, tr = calm ? 0 : (o.shake ?? 0.008) * u * (Math.floor(f / 2) % 2 ? 1 : -1);
+  if (t < 0) { const calm = f >= release - still, tr = calm ? 0 : (o.shake ?? 0.008) * u * (Math.floor((f + 0.5) / 2) % 2 ? 1 : -1);   // steps between frames: motion blur samples f +- 0.25 and must not average both poses
     return {sq: 1 - 0.09 * sm(u) - (calm ? 0.02 : 0) + tr, dip: dip * sm(u) * (calm ? 1.12 : 1), piv: 0, vy: 0}; }
   const s = Math.exp(-t / 5) * Math.cos(t * 0.62);   // a fast stretch that rings out
   return {sq: 1 + 0.11 * s * cl(t / 1.5 + 0.4), dip: 0, piv: 0, vy: 0};
