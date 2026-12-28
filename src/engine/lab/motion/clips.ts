@@ -8,6 +8,7 @@
 // Feet are given relative to the hip in metres and solved with IK in LabCharacter, so a planted foot does not skate.
 import type {PersonP} from '../../chars/rig';
 import {realOf, type V3} from '../../core/clock';
+import {labOn} from './flag';
 
 export type Foot = [number, number, number];   // x ahead of the hip (side view), ankle lift, foot rotation (+ = toe up)
 export type Arm2 = [number, number, number];   // shoulder, elbow, wrist (+ = forward in side view, outward/up in front view)
@@ -78,8 +79,8 @@ export function chain(...cs: Clip[]): Clip {
     meta: (f) => cs[idx(f)].meta(f), events: cs.flatMap((c) => c.events), kicks: cs.flatMap((c) => c.kicks), impact: last.impact,
     at: (f) => person(cs[idx(f)], f, pose(f))};
 }
-/** camera kicks of the hard landings: `export const KICKS = [...labKicks(HERO)]` in takes.ts */
-export const labKicks = (...cs: Clip[]) => cs.flatMap((c) => c.kicks).map((k) => ({t: realOf(k.f / 30), a: k.a, z: k.z}));
+/** camera kicks of the hard landings (none with the motion lab off): `export const KICKS = [...labKicks(HERO)]` in takes.ts */
+export const labKicks = (...cs: Clip[]) => (labOn() ? cs : []).flatMap((c) => c.kicks).map((k) => ({t: realOf(k.f / 30), a: k.a, z: k.z}));
 
 // ---------- gaits ----------
 export type GaitOpts = MotionOpts & {

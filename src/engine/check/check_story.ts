@@ -2,7 +2,7 @@
 //   ACTION   a narrated action ("Nara points at the cat") is played by that character in the act the lexicon expects,
 //            within -0.3 s .. +1.5 s of the word (lexicon.ts VERBS)
 //   SCRIPT   a narrated thing / person ("cat", "letter", "Tomo") is on screen within 2 s of the word
-//            (lexicon.ts NOUNS)
+//            (lexicon.ts NOUNS; in the camera's view when the noun has `at`, else only staged: rain, a scene, the fridge, puddles)
 //   SAFE     moving things never pass through each other: people, cats, the motorbike, cars (>= 4 frames)
 //   MOTION   things in contact move together: a person walking on while a touching cat stays put (it slides through him)
 //   FLICKER  a pose/expression that flips A -> B -> A within 4 frames, a person or cat that jumps > 0.4 m in one frame
@@ -20,6 +20,7 @@
 //            hook sentence done within 6 s (Urgency), a pause before the reveal - a music break in sound.json or >= 0.6 s
 //            of silence in the voice (Layered pacing), the reveal at 60-88 % of the runtime and the last sentence echoing
 //            the first (End-payoff). The story names its reveal shot: solids.ts PULSE = {reveal: '<shot>'}.
+//            Required in every act (not in `_` folders); a long-form (16:9) act without the reveal says `PULSE = false`.
 import {TOTAL, shotAt} from '../core/clock';
 import {stage} from '../core/staging';
 import {oldF, camAt, applyCam, ASPECT} from '../camera/camera';
@@ -31,6 +32,8 @@ import {SIT_HIP} from '../core/seat';
 import {LOOKS} from '../chars/charparts';
 import {TAKES} from '../camera/camera';
 import * as SOL from '@story/solids';
+import {FORMAT} from '@story/format';
+import {actId} from './check_livelook';
 declare const require: any;   // node at check time (no @types/node in this project)
 const fs = require('fs');
 
@@ -48,6 +51,10 @@ export function storyIssues(): Issue[] {
   const words = W.map((x) => x.w);
   const frames = (t0: number, t1: number) => { const a = Math.max(0, Math.floor(t0 * 30)), b = Math.min(F - 1, Math.ceil(t1 * 30)); const r: number[] = []; for (let i = a; i <= b; i++) r.push(i); return r; };
 
+  const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80);
+  const sees = (fr: number, p: number[], up = 0) => { applyCam(cam, camAt(fr / 30)); cam.updateMatrixWorld(); const v = new THREE.Vector3(p[0], p[1] + up, p[2]).project(cam); return v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; };
+  const onScreen = (fr: number, p: number[]) => sees(fr, p, 0.8);   // a person (chest); a jump nobody sees is no flicker
+
   // ---- ACTION: the subject of each narrated verb = the last named character in the same sentence (else the previous one)
   let subject: string | undefined, skipTo = 0;
   for (let i = 0; i < W.length; i++) {
@@ -60,9 +67,9 @@ export function storyIssues(): Issue[] {
       const n = phraseAt(words, i, v.say); if (!n || !subject) continue;
       if (i > 0 && ['tidak', 'bukan', 'belum', 'jangan', 'tak'].includes(words[i - 1]) || i > 1 && ['tidak', 'bukan', 'belum', 'jangan'].includes(words[i - 2])) continue;   // negated: nothing to act
       const t0 = W[i].s - 0.3, t1 = W[i + n - 1].e + 1.5, who = subject;
-      const seen = frames(t0, t1).filter((fr) => S[fr].people?.some((p: any) => p.who === who));
-      if (!seen.length) { out.push({kind: 'SCRIPT', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${v.say}": ${who} is not on stage while it is said`}); continue; }
-      const ok = seen.some((fr) => S[fr].people.some((p: any) => p.who === who && (v.acts.includes(p.act) || (v.expr ?? []).includes(p.expr)) && (!v.tool || p.tool === v.tool)));
+      const seen = frames(t0, t1).filter((fr) => S[fr].people?.some((p: any) => p.who === who && onScreen(fr, p.p)));
+      if (!seen.length) { out.push({kind: 'SCRIPT', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${v.say}": ${who} is not on screen while it is said`}); continue; }
+      const ok = seen.some((fr) => S[fr].people.some((p: any) => p.who === who && onScreen(fr, p.p) && (v.acts.includes(p.act) || (v.expr ?? []).includes(p.expr)) && (!v.tool || p.tool === v.tool)));
       if (!ok) out.push({kind: 'ACTION', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}": ${who} should ${v.acts.join('/')}${v.tool ? ' with a ' + v.tool : ''}`});
     }
     if (/[.!?]["']?$/.test(W[i].raw)) { /* sentence end: the subject carries over to the next sentence ("Dia ...") */ }
@@ -76,7 +83,7 @@ export function storyIssues(): Issue[] {
    for (const nn of NOUNS) {
     const n = phraseAt(words, i, nn.say); if (!n || n < longest) continue;
     if (nn.kit === 'kota' && !S[Math.min(F - 1, Math.round(W[i].s * 30))]?.kota) continue;   // the word means something else outside that kit
-    const ok = frames(W[i].s - 0.3, W[i + n - 1].e + 2.0).some((fr) => nn.need(S[fr]));
+    const ok = frames(W[i].s - 0.3, W[i + n - 1].e + 2.0).some((fr) => nn.need(S[fr]) && (!nn.at || nn.at(S[fr]).some((p) => sees(fr, p))));
     if (!ok) out.push({kind: 'SCRIPT', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}" is said but ${nn.what} is not on screen`});
   }
   }
@@ -114,8 +121,6 @@ export function storyIssues(): Issue[] {
   for (const [pair, l] of safeHits) if (l.length >= 4) { const [shot, ids] = pair.split('|'); out.push({kind: 'SAFE', key: shot, f: l[0], msg: `${ids.replace('~', ' passes through ')} (${l.length} frames)`}); }
   for (const [pair, n] of slide) if (n >= 10) { const [shot, ids] = pair.split('|'); const [a, b] = ids.split('~'); out.push({kind: 'MOTION', key: shot, f: 0, msg: `${a} and ${b} touch but do not move together (${n} frames): one slides past / through the other`}); }
 
-  const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80);
-  const onScreen = (fr: number, p: number[]) => { applyCam(cam, camAt(fr / 30)); cam.updateMatrixWorld(); const v = new THREE.Vector3(p[0], p[1] + 0.8, p[2]).project(cam); return v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05; };   // a jump nobody sees is no flicker
   const KEYS = Array.from({length: F}, (_, fr) => camAt(fr / 30).key.replace('~', ''));
   const keyAt = (fr: number) => KEYS[Math.max(0, Math.min(F - 1, fr))];
   for (let fr = 1; fr < F; fr++) {
@@ -197,7 +202,8 @@ export function storyIssues(): Issue[] {
     for (const [k, l] of near) if (l.length >= 3) { const [shot, who] = k.split('|'); out.push({kind: 'HANG', key: shot, f: l[0], msg: `${who} pass through each other in the air (${l.length * 2} frames)`}); } }
 
   // ---- PULSE
-  const pulse = (SOL as any).PULSE as {reveal?: string} | undefined;
+  const pulse = (SOL as any).PULSE as {reveal?: string} | false | undefined;
+  if (!pulse && !actId().startsWith('_') && !(pulse === false && FORMAT === '16x9')) out.push({kind: 'PULSE', key: 'all', f: 0, msg: `solids.ts has no PULSE = {reveal: '<shot>'}: the retention method is not checked (only a 16:9 act without the reveal may say PULSE = false)`});
   if (pulse) {
     const end = W[W.length - 1].e;
     const cuts = TAKES.flatMap((t: any) => t.keys.map((k: any) => k.at)).sort((a: number, b: number) => a - b);
@@ -209,7 +215,7 @@ export function storyIssues(): Issue[] {
       const tr = (SHOT_REAL as any)[pulse.reveal], frac = tr / end;
       if (frac < 0.6 || frac > 0.88) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `E: the reveal starts at ${Math.round(frac * 100)} % of the runtime (60-88 %)`});
       let brk = false;
-      try { const sj = JSON.parse(fs.readFileSync(`src/videos/${([process.argv.join(' '), process.env.TSX_TSCONFIG_PATH ?? ''].join(' ').match(/videos\/([^/ ]+)\/tsconfig/) ?? [])[1] ?? process.env.VIDEO ?? ''}/sound.json`, 'utf8')); brk = (sj.breaks ?? []).some((b: any) => b[0] === pulse.reveal); } catch { /* no sound.json yet */ }
+      try { const sj = JSON.parse(fs.readFileSync(`src/videos/${actId()}/sound.json`, 'utf8')); brk = (sj.breaks ?? []).some((b: any) => b[0] === pulse.reveal); } catch { /* no sound.json yet */ }
       const wi = W.findIndex((x) => x.s >= tr - 0.01), gap = wi > 0 ? W[wi].s - W[wi - 1].e : 0;
       if (!brk && gap < 0.6) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: no pause before the reveal (music break in sound.json, or >= 0.6 s of silence; gap ${gap.toFixed(2)} s)`});
     } else out.push({kind: 'PULSE', key: 'all', f: 0, msg: `E: solids.ts PULSE.reveal names no shot`});

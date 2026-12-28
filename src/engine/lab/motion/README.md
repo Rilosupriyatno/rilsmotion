@@ -1,7 +1,7 @@
 # Motion lab
 
 Tempo gaits (sneak / walk / run), gravity (leap, fall, rise), dust, speed lines and landing kicks. ON by default for every act; `export const MOTION_LAB = false`
-in its set.tsx gives the plain rig back, pixel-identical. The locked rig is not edited; `LabCharacter` re-poses its element tree from outside.
+in its set.tsx gives the plain rig back, pixel-identical (such an act must not call `LabFx` / `labKicks` either: only the `motionlab` switch below turns those off). The locked rig is not edited; `LabCharacter` re-poses its element tree from outside.
 
 ## Use it in an act
 
@@ -56,6 +56,7 @@ The clips above replace the whole body, so anything held through `reach` would c
 - Props pinned with `charPts` must go through `labPoint(person, point)`, or they slip while the body squashes.
 - Camera on a fast lift-off: `track: 3`. Descents: a locked `pos:` frame.
 - Switch: `labOn()` (`flag.ts`). `--props='{"motionlab":false}'` for renders, `MOTIONLAB=0` for the gates.
+  Both also drop `LabFx` and `labKicks`. The gates always measure the plain rig, so `MOTIONLAB=0` only takes the landing kicks out of the checked camera.
 - Blur: `labShutter` shortens the shutter on the fastest frames so a face does not show double lines.
 - `caption_check.ts` lists captions that sit on a face; `SHORTS_UI.top(f)` moves them.
 - Dust must stay near white: the AO pass darkens any other colour in patches.

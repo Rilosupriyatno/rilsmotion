@@ -1,4 +1,4 @@
-// Canvas2D painted textures for the shopping-cart short: flat 2D 1930s characters + in-world props.
+// Canvas2D painted textures: in-world props, signs and surfaces.
 import * as THREE from 'three';
 export const INK = '#241726';
 const cv = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -7,90 +7,6 @@ const rr = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: num
   g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
 };
 const fillInk = (g: CanvasRenderingContext2D, col: string, lw = 7) => { g.fillStyle = col; g.fill(); g.lineWidth = lw; g.strokeStyle = INK; g.stroke(); };
-
-export type Who = 'goldman' | 'woman' | 'man' | 'grandma' | 'youngman' | 'youngwoman' | 'shopper' | 'shopper2' | 'kid';
-type Look = {skin: string; top: string; bottom: string; hair: string; dress?: boolean; hat?: string; hatKind?: 'fedora' | 'cloche' | 'cap'; glasses?: boolean; bun?: boolean; bigArms?: boolean; tie?: string; scale?: number};
-export const LOOKS: Record<Who, Look> = {
-  goldman: {skin: '#f2c6a0', top: '#3d4a66', bottom: '#2c3449', hair: '#3a2a22', hat: '#5a4636', hatKind: 'fedora', glasses: true, tie: '#d0532f'},
-  woman: {skin: '#f0c09a', top: '#d0532f', bottom: '#d0532f', hair: '#7a3b22', dress: true, hat: '#2f6f73', hatKind: 'cloche'},
-  man: {skin: '#e6b08a', top: '#e9dcc0', bottom: '#4a4a58', hair: '#2a1f1a', bigArms: true, hat: '#4a4a58', hatKind: 'cap'},
-  grandma: {skin: '#f2ccb0', top: '#8f6aa8', bottom: '#8f6aa8', hair: '#d9d6de', dress: true, bun: true, glasses: true, scale: 0.92},
-  youngman: {skin: '#d9a07a', top: '#f2b234', bottom: '#384a6b', hair: '#2a1f1a', tie: '#2f6f73'},
-  youngwoman: {skin: '#f5cfae', top: '#3f9a8c', bottom: '#3f9a8c', hair: '#e0a040', dress: true},
-  shopper: {skin: '#f0c09a', top: '#5b7fb5', bottom: '#5b7fb5', hair: '#4a2a1e', dress: true, hat: '#d0532f', hatKind: 'cloche'},
-  shopper2: {skin: '#c98d68', top: '#a8443a', bottom: '#3a3a48', hair: '#1e1612', hat: '#3a3a48', hatKind: 'fedora'},
-  kid: {skin: '#f2c6a0', top: '#f2b234', bottom: '#4a6a9a', hair: '#7a4a2a', scale: 0.62},
-};
-export type Pose = {mouth?: boolean; smile?: 'big' | 'flat' | 'fake' | 'frown' | 'smirk'; basket?: 'heavy' | 'none'; arms?: 'down' | 'push' | 'cross' | 'up' | 'point'; sweat?: boolean; wink?: boolean; eyes?: 'side' | 'front' | 'closed'};
-
-/** 256x512 canvas, feet at bottom centre. Character ~1.7 m when mapped to a 0.85 x 1.7 plane. */
-export function drawPerson(who: Who, p: Pose = {}) {
-  const c = cv(256, 512), g = c.getContext('2d')!, L = LOOKS[who];
-  g.lineJoin = 'round'; g.lineCap = 'round';
-  const cx = 128, s = L.scale ?? 1;
-  g.translate(cx, 512); g.scale(s, s); g.translate(-cx, -512);
-  // legs + shoes
-  for (const dx of [-22, 22]) { rr(g, cx + dx - 13, 360, 26, 130, 8); fillInk(g, L.dress ? L.skin : L.bottom); rr(g, cx + dx - 18 + (dx > 0 ? 6 : -6), 480, 36, 20, 9); fillInk(g, INK, 4); }
-  // body
-  g.beginPath();
-  if (L.dress) { g.moveTo(cx - 44, 205); g.lineTo(cx + 44, 205); g.lineTo(cx + 66, 400); g.quadraticCurveTo(cx, 414, cx - 66, 400); g.closePath(); }
-  else { rr(g, cx - 48, 200, 96, 175, 26); }
-  fillInk(g, L.top);
-  if (!L.dress) { g.beginPath(); g.moveTo(cx, 205); g.lineTo(cx, 370); g.lineWidth = 4; g.strokeStyle = 'rgba(36,23,38,.45)'; g.stroke(); }
-  if (L.tie) { g.beginPath(); g.moveTo(cx - 9, 208); g.lineTo(cx + 9, 208); g.lineTo(cx + 6, 290); g.lineTo(cx, 302); g.lineTo(cx - 6, 290); g.closePath(); fillInk(g, L.tie, 4); }
-  if (L.dress) { g.fillStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 18; i++) { g.beginPath(); g.arc(cx - 40 + (i * 37) % 84, 230 + ((i * 53) % 160), 5, 0, 7); g.fill(); } }
-  // arms
-  const arm = (side: number, ang: number, len = 150) => {
-    g.save(); g.translate(cx + side * 46, 214); g.rotate(ang * side);
-    const w = L.bigArms ? 40 : 26; rr(g, -w / 2, 0, w, len, w / 2); fillInk(g, L.dress ? L.skin : L.top);
-    g.beginPath(); g.arc(0, len, w * 0.48, 0, 7); fillInk(g, L.skin, 5); g.restore();
-  };
-  const a = p.arms ?? 'down';
-  if (a === 'push') { arm(-1, -1.25, 120); arm(1, -1.25, 120); }
-  else if (a === 'cross') { arm(-1, -0.9, 100); arm(1, -0.9, 100); }
-  else if (a === 'up') { arm(-1, 2.6, 140); arm(1, 2.6, 140); }
-  else if (a === 'point') { arm(-1, 0.15); arm(1, -1.6, 140); }
-  else { arm(-1, 0.18); arm(1, p.basket === 'heavy' ? 0.02 : 0.18, p.basket === 'heavy' ? 175 : 150); }
-  if (p.basket === 'heavy') { // wicker basket hanging low on the right hand
-    const bx = cx + 58, by = 392; rr(g, bx - 34, by, 68, 52, 8); fillInk(g, '#c8914a', 5);
-    g.strokeStyle = 'rgba(36,23,38,.5)'; g.lineWidth = 3; for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(bx - 34 + i * 13.6, by); g.lineTo(bx - 34 + i * 13.6, by + 52); g.stroke(); }
-    g.beginPath(); g.arc(bx, by, 30, Math.PI, 0); g.lineWidth = 6; g.strokeStyle = INK; g.stroke();
-    for (const [dx, col] of [[-20, '#e8483a'], [2, '#f2b234'], [20, '#5aa05a']] as [number, string][]) { g.beginPath(); g.arc(bx + dx, by - 4, 13, 0, 7); fillInk(g, col, 4); }
-  }
-  // neck + head
-  rr(g, cx - 13, 176, 26, 34, 6); fillInk(g, L.skin, 5);
-  g.beginPath(); g.ellipse(cx, 130, 56, 62, 0, 0, 7); fillInk(g, L.skin);
-  // hair
-  g.beginPath(); g.ellipse(cx, 92, 58, 34, 0, Math.PI * 1.02, Math.PI * 1.98); g.lineTo(cx + 58, 112); g.quadraticCurveTo(cx, 84, cx - 58, 112); g.closePath(); fillInk(g, L.hair, 5);
-  if (L.bun) { g.beginPath(); g.arc(cx, 58, 24, 0, 7); fillInk(g, L.hair, 5); }
-  if (L.dress && !L.bun && !L.hat) { g.beginPath(); g.ellipse(cx - 52, 140, 16, 34, 0.2, 0, 7); fillInk(g, L.hair, 5); g.beginPath(); g.ellipse(cx + 52, 140, 16, 34, -0.2, 0, 7); fillInk(g, L.hair, 5); }
-  // face
-  const ex = p.eyes === 'side' ? 10 : 0;
-  for (const d of [-20, 20]) {
-    if (p.eyes === 'closed' || (p.wink && d > 0)) { g.beginPath(); g.moveTo(cx + d - 9, 126); g.quadraticCurveTo(cx + d, 133, cx + d + 9, 126); g.lineWidth = 5; g.strokeStyle = INK; g.stroke(); }
-    else { g.beginPath(); g.ellipse(cx + d + ex, 126, 6.5, 9, 0, 0, 7); g.fillStyle = INK; g.fill(); }
-  }
-  if (L.glasses) for (const d of [-20, 20]) { g.beginPath(); g.arc(cx + d, 126, 15, 0, 7); g.lineWidth = 4; g.strokeStyle = INK; g.stroke(); }
-  g.fillStyle = 'rgba(230,110,90,.35)'; for (const d of [-32, 32]) { g.beginPath(); g.ellipse(cx + d, 150, 11, 7, 0, 0, 7); g.fill(); }
-  g.lineWidth = 5; g.strokeStyle = INK;
-  if (p.mouth) { g.beginPath(); g.ellipse(cx, 160, 13, 11, 0, 0, 7); g.fillStyle = '#6a1e24'; g.fill(); g.stroke(); }
-  else {
-    const sm = p.smile ?? 'flat'; g.beginPath();
-    if (sm === 'big') { g.moveTo(cx - 22, 154); g.quadraticCurveTo(cx, 182, cx + 22, 154); g.closePath(); g.fillStyle = '#fff'; g.fill(); g.stroke(); }
-    else if (sm === 'fake') { g.moveTo(cx - 28, 156); g.quadraticCurveTo(cx, 172, cx + 28, 156); g.lineTo(cx - 28, 156); g.fillStyle = '#fff'; g.fill(); g.stroke(); g.beginPath(); for (let i = -2; i <= 2; i++) { g.moveTo(cx + i * 10, 157); g.lineTo(cx + i * 10, 166); } g.lineWidth = 2.5; g.stroke(); }
-    else if (sm === 'frown') { g.moveTo(cx - 16, 166); g.quadraticCurveTo(cx, 154, cx + 16, 166); g.stroke(); }
-    else if (sm === 'smirk') { g.moveTo(cx - 14, 160); g.quadraticCurveTo(cx + 6, 166, cx + 20, 152); g.stroke(); }
-    else { g.moveTo(cx - 14, 160); g.lineTo(cx + 14, 160); g.stroke(); }
-  }
-  if (p.sweat) { g.beginPath(); g.moveTo(cx + 62, 92); g.quadraticCurveTo(cx + 76, 112, cx + 62, 118); g.quadraticCurveTo(cx + 50, 112, cx + 62, 92); fillInk(g, '#9fd8f0', 4); }
-  // hats
-  if (L.hat) {
-    if (L.hatKind === 'fedora') { rr(g, cx - 78, 76, 156, 16, 8); fillInk(g, L.hat, 5); rr(g, cx - 46, 34, 92, 50, 16); fillInk(g, L.hat, 5); g.fillStyle = INK; g.fillRect(cx - 46, 68, 92, 10); }
-    else if (L.hatKind === 'cloche') { g.beginPath(); g.ellipse(cx, 96, 64, 46, 0, Math.PI, 0); g.lineTo(cx + 70, 104); g.lineTo(cx - 70, 104); g.closePath(); fillInk(g, L.hat, 5); g.beginPath(); g.arc(cx + 34, 70, 10, 0, 7); fillInk(g, '#f2e3c0', 4); }
-    else { g.beginPath(); g.ellipse(cx, 88, 58, 30, 0, Math.PI, 0); g.closePath(); fillInk(g, L.hat, 5); rr(g, cx - 4, 82, 74, 14, 7); fillInk(g, L.hat, 5); }
-  }
-  return tex(c);
-}
 
 /** in-world sign: text on a painted board */
 export function drawSign(lines: string[], o: {w?: number; h?: number; bg?: string; fg?: string; font?: string; border?: string} = {}) {

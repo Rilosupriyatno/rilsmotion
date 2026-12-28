@@ -95,7 +95,7 @@ const useMats = () => useMemo(() => {
     dust: new THREE.MeshBasicMaterial({color: '#f6ead0', transparent: true, opacity: 0.7, depthWrite: false}),
     awning: toon({map: drawAwning(), side: THREE.DoubleSide}), valance: toon({map: drawValance(), side: THREE.DoubleSide, transparent: true, alphaTest: 0.5}),
     sign: plq([['GROCERY', 3, '#f6e7b4'], ['FRESH  ·  CANNED  ·  DRY GOODS', 0.8, '#e9b64a']], {w: 1024, h: 288, bg: '#27493f', border: '#c8432a', inner: '#e9b64a', rivets: true}),
-    sign2: plq([['OKLAHOMA CITY', 1.2, '#f2e3c0'], ['1937', 1.6, '#f2e3c0']], {w: 512, h: 640, bg: '#2f6f73', border: '#f2e3c0'}),
+    sign2: plq([['OPEN SINCE', 1.2, '#f2e3c0'], ['1937', 1.6, '#f2e3c0']], {w: 512, h: 640, bg: '#2f6f73', border: '#f2e3c0'}),
     chalk: toon({map: drawChalk()}),
     open: plq([['OPEN', 1, '#f6e7b4']], {w: 256, h: 128, bg: '#b2391f', border: '#f6e7b4'}),
     help: toon({map: drawPlaque([['HELP WANTED', 1, '#b2391f'], ['CART PUSHERS', 1, '#b2391f'], ['APPLY WITHIN', 0.6, '#241726']], {w: 1024, h: 512, bg: '#f2e3c0', border: '#b2391f', inner: '#241726'})}),

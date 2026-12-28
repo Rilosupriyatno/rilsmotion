@@ -1,5 +1,5 @@
-// LAB02 look: opt-in rendering techniques on top of the locked look. An act exports LOOK_LAB from its set.tsx; without it (or with
-// --props='{"looklab":false}') nothing in this folder touches the scene, a shader or a pass.
+// LAB02 look: rendering techniques on top of the locked look. ON by default (config in src/style/style.ts); an act may export its own
+// LOOK_LAB from its set.tsx. With `LOOK_LAB = false` (or --props='{"looklab":false}') nothing in this folder touches the scene, a shader or a pass.
 // Props: {"looklab": false} off | {"looklab": "bump+rim"} only these | {"looklab": {"rim": {"k": 0.6}}} override values (tuning).
 import {getInputProps} from 'remotion';
 

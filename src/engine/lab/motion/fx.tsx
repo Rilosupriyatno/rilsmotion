@@ -3,6 +3,7 @@
 import React from 'react';
 import * as THREE from 'three';
 import type {FxEvent} from './clips';
+import {labOn} from './flag';
 
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const disc = new THREE.CircleGeometry(1, 28);
@@ -32,6 +33,6 @@ const Lines: React.FC<{e: Extract<FxEvent, {kind: 'lines'}>; f: number}> = ({e, 
   }
   return <>{out}</>;
 };
-export const LabFx: React.FC<{events: FxEvent[]; f: number; cam: THREE.Vector3}> = ({events, f, cam}) => (
+export const LabFx: React.FC<{events: FxEvent[]; f: number; cam: THREE.Vector3}> = ({events, f, cam}) => (!labOn() ? null :   // motion lab off = the plain engine
   <group>{events.map((e, i) => (e.kind === 'dust' ? (f > e.f && f < e.f + 28 ? <Dust key={i} e={e} f={f} cam={cam} /> : null) : f >= e.f0 && f < e.f1 + 8 ? <Lines key={i} e={e} f={f} /> : null))}</group>
 );

@@ -7,7 +7,7 @@
 //   SIZE   subject smaller/larger than its target size     OFFC  subject centre off its screen placement
 //   OCCL   subject face/centre hidden behind set geometry, a cart or another person in front
 //   CAMIN  camera inside set geometry / under the floor    CAPT  CU/MCU eyes or mouth under the caption band
-//   SIGN   a text sign sharp in the eye zone (or very big)  EDGE  a standing non-subject face half cut by the frame edge
+//   MISS   a subject that is not in the staging             EDGE  a standing non-subject face half cut by the frame edge
 //   FGBLOCK a non-subject in the foreground covering the subject; OCCL by passing people only counts if it lasts >= 5 frames
 import * as THREE from 'three';
 import {camAt, applyCam, oldF, setupAt, charPts, findPerson, inWhip, ASPECT, FRAME, HW_K, Setup, propBox, KICKS} from '../camera/camera';
@@ -18,7 +18,6 @@ import * as SOL from '@story/solids';
 /** cut-away sets (a dollhouse section): in front of z = GROUND_CUT there is no ground, so the camera may sit below y = 0 */
 const GROUND_CUT: number | undefined = (SOL as any).GROUND_CUT;
 import {CART_K} from '../chars/charparts';
-const camV2 = (_f: number): any => { throw new Error('v2 camera compare removed in the engine'); };
 
 type Box = [number, number, number, number, number, number, string]; // x0 x1 y0 y1 z0 z1 name
 const B = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, n: string): Box => [x0, x1, y0, y1, z0, z1, n];
@@ -39,18 +38,15 @@ function segHits(a: THREE.Vector3, b: THREE.Vector3, bx: Box, tail = 0.05) {
   }
   return true;
 }
-// text signs in the set (Cart.tsx): back-wall ads, aisle-top ads, side-wall ads, HELP WANTED, backbar
-const SIGNS: [V3, string][] = [];
 const SINGLE_HW: Record<string, number> = {ECU: 1.0, CU: 0.8, MCU: 0.6, MS: 0.46};
 
 export type Issue = {f: number; t: number; key: string; kind: string; msg: string};
-export function check(step = 2, from = 0, to = TOTAL, v2 = false) {
+export function check(step = 2, from = 0, to = TOTAL) {
   const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), out: Issue[] = [];
   for (let fr = from; fr < to; fr += step) {
     const rt = fr / 30; if (inWhip(rt)) continue;
     const c = camAt(rt);
-    if (v2) { const o = camV2(oldF(rt)); c.p = o.p; c.anchor = c.anchor; cam.position.copy(o.p); cam.up.set(0, 1, 0); cam.lookAt(o.l); cam.rotateZ(o.roll); cam.fov = o.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true); }
-    else applyCam(cam, c);
+    applyCam(cam, c);
     const {s, t0, moving} = setupAt(rt) as ReturnType<typeof setupAt> & {moving?: boolean}, lt = rt - t0, settling = lt < (s.settle?.[1] ?? 0.45) && (s.settle?.[0] ?? 0) > 0.15, f = oldF(rt), st = stage(f), vel = velocities(f, st);
     const add = (kind: string, msg: string) => out.push({f: fr, t: +rt.toFixed(2), key: c.key, kind, msg});
     const P = (v: THREE.Vector3) => v.clone().project(cam);
@@ -114,14 +110,6 @@ export function check(step = 2, from = 0, to = TOTAL, v2 = false) {
         for (const sb of [...SET, ...CARS.filter((b) => !inside(ctr, b, 0.3))]) if (segHits(c.p, ctr, sb, 0.3)) { add('OCCL', `${sub} behind ${sb[6]}`); break; }
       }
     }
-    // text signs (ads / plaques) must not compete with the subject: flag a sign inside the frame that is nearly sharp
-    for (const [sp, name] of SIGNS) { const v = new THREE.Vector3(...sp), n = P(v); if (!(n.z < 1 && Math.abs(n.x) < 0.95 && Math.abs(n.y) < 0.95)) continue;
-      const fw = new THREE.Vector3(); cam.getWorldDirection(fw); const d = v.clone().sub(c.p).dot(fw), coc = Math.abs(c.cInf * (1 - c.focus / Math.max(d, 0.01)));
-      const backWall = sp[2] < -13.9;   // back-wall signs hang above the 2 m aisle slabs, so aisle boxes don't hide them
-      let hidden = false; for (const b of SET) if (!(backWall && b[6].startsWith('aisle shelf')) && segHits(c.p, v, b, 0.15)) { hidden = true; break; }
-      const central = Math.abs(n.x) < 0.55 && n.y > -0.3 && n.y < 0.6, big = 1.0 / (d * Math.tan(c.fov * Math.PI / 360) * ASPECT) > 0.6;   // the eye zone / a sign wider than 30 % of the frame
-      const loud = name === 'COFFEE' && 1.3 / (d * Math.tan(c.fov * Math.PI / 360) * ASPECT) > 0.2 && coc < (central ? 14 : 14);   /* the big red COFFEE ad: must be out of frame or very soft */   // big red ad: soft in the corners, very soft near the centre   // the big red COFFEE ad (user complaint): not anywhere in frame unless very soft
-      if (!hidden && ((coc < 6 && (central || big)) || loud) && !s.sub.includes('prop:' + name)) add('SIGN', `${name} sign sharp in the ${central ? 'centre' : 'frame'} (blur ${coc.toFixed(1)} px)`); }
     // other people: a non-subject face half cut by the frame edge (EDGE), or a non-subject person in front of the subject
     // covering a big part of the frame (FGBLOCK)
     { const fw = new THREE.Vector3(); cam.getWorldDirection(fw);
@@ -148,10 +136,9 @@ export function check(step = 2, from = 0, to = TOTAL, v2 = false) {
 
 /** camera smoothness per setup, same metric as the reference study (tools/refjit.py): image motion of the static world at
  *  the focus distance, px @1080x1920; jitter = rms residual of the cumulative motion vs an 11-frame local quadratic fit. */
-export function jitter(v2 = false) {
+export function jitter() {
   const camA = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), camB = camA.clone();
   const set = (cm: THREE.PerspectiveCamera, fr: number) => { const rt = fr / 30, c = camAt(rt);
-    if (v2) { const o = camV2(oldF(rt)); cm.position.copy(o.p); cm.up.set(0, 1, 0); cm.lookAt(o.l); cm.rotateZ(o.roll); cm.fov = o.fov; cm.updateProjectionMatrix(); cm.updateMatrixWorld(true); return {key: v2 ? 'v2:' + c.shot + (o as any).key : c.key, focus: c.focus}; }
     applyCam(cm, c); return {key: c.key, focus: c.focus}; };
   const segs = new Map<string, [number, number][]>();
   for (let fr = 0; fr + 1 < TOTAL; fr++) {
@@ -176,7 +163,7 @@ export function jitter(v2 = false) {
 }
 
 if (process.argv[1] && process.argv[1].includes('check_framing') && process.argv.includes('--jitter')) {
-  const r = jitter(process.argv.includes('--v2'));
+  const r = jitter();
   for (const x of r) console.log(`${x.key.padEnd(14)} n${String(x.n).padStart(4)}  speed ${x.speed.toFixed(2)} px/f  jitter ${x.jit.toFixed(2)} px  accel ${x.acc.toFixed(2)} px/f2${x.jit > 1 || x.acc > 2 ? '   <-- JITTER' : ''}`);
   const md = (a: number[]) => a.sort((p, q) => p - q)[Math.floor(a.length / 2)];
   console.log(`median jitter ${md(r.map((x) => x.jit)).toFixed(2)} px, max ${Math.max(...r.map((x) => x.jit)).toFixed(2)}; median accel ${md(r.map((x) => x.acc)).toFixed(2)}, max ${Math.max(...r.map((x) => x.acc)).toFixed(2)}  (reference clean shots: jitter 0.15-0.8, accel 0.3-1.5)`);
@@ -184,7 +171,7 @@ if (process.argv[1] && process.argv[1].includes('check_framing') && process.argv
 }
 if (process.argv[1] && process.argv[1].includes('check_framing')) {
   const step = +(process.argv.find((a) => /^\d+$/.test(a)) ?? 2), verbose = process.argv.includes('--v');
-  const t0 = Date.now(), iss = check(step, 0, TOTAL, process.argv.includes('--v2'));
+  const t0 = Date.now(), iss = check(step, 0, TOTAL);
   const byKey = new Map<string, Issue[]>();
   for (const i of iss) { const k = i.key + ' ' + i.kind; if (!byKey.has(k)) byKey.set(k, []); byKey.get(k)!.push(i); }
   const kinds: Record<string, number> = {}; for (const i of iss) kinds[i.kind] = (kinds[i.kind] ?? 0) + 1;

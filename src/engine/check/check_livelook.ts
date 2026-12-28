@@ -5,11 +5,11 @@
 // Folders that start with '_' (probes, templates) are not checked.
 import * as SET from '@story/set';
 
+/** which act is checked; tsx consumes --tsconfig (not in argv) but exports it as TSX_TSCONFIG_PATH */
+export const actId = (): string => ([process.argv.join(' '), process.env.TSX_TSCONFIG_PATH ?? ''].join(' ').match(/videos\/([^/ ]+)\/tsconfig/) ?? [])[1] ?? process.env.VIDEO ?? '';
 
 export function liveLookIssues(): {kind: string; key: string; f: number; msg: string}[] {
-  // tsx consumes --tsconfig (not in argv) but exports it as TSX_TSCONFIG_PATH
-  const src = [process.argv.join(' '), process.env.TSX_TSCONFIG_PATH ?? ''].join(' ');
-  const id = (src.match(/videos\/([^/ ]+)\/tsconfig/) ?? [])[1] ?? process.env.VIDEO ?? '';
+  const id = actId();
   if (!id) return [{kind: 'LIVELOOK', key: 'set', f: 0, msg: 'cannot tell which act is checked (run with --tsconfig src/videos/<id>/tsconfig.json)'}];
   if (id.startsWith('_')) return [];
   const S = SET as {GROUND_AT?: unknown; DOF_MIN?: number; MOTION_BLUR?: unknown};

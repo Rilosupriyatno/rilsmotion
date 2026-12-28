@@ -1,21 +1,25 @@
 # Gates
 
-`VIDEO=<id> npm run gates` must end `GATES: PASS hard=0` before any HD render. A waiver (`GATE_WAIVERS` in solids.ts) needs the user's OK and a reason.
+`VIDEO=<id> npm run gates` must end `GATES: PASS hard=0` before any HD render. A waiver (`GATE_WAIVERS` in solids.ts) needs the user's OK and a reason; without a `why` it is ignored.
 
 | Gate | Fails when |
 |---|---|
 | LOGIC / SAFE / MOTION | people or things pass through each other; touching things don't move together |
 | FLOOR / FLOAT / SEAT / HANG | feet off the floor, a prop on nothing, hips not on a seat, somebody in the air with nothing holding them |
 | CAMIN / CAMFACE | camera inside geometry or < 0.5 m from a face |
+| MISS | a camera setup names somebody who is not in the staging |
 | CROP / OCCL / FGBLOCK | the subject's face cut, hidden, or covered by somebody in front |
 | STILL / STIFF | one hold > 20 s; > 30 % of framed time in holds > 8 s |
 | TINY / PROP | subject under 15 % (9:16) / 10 % (16:9) of the frame height for 1 s; a KEY_PROP that never reads |
 | CARD / DEPTH / CROWD | the flat rig seen too steeply; 2D cards near the lens; flat crowds |
 | ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names in `cast.ts`) |
 | FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
-| PULSE | no change for 12 s, hook > 6 s, no pause before the reveal, reveal outside 60-88 %, no echo at the end |
+| PULSE | no change for 12 s, hook > 6 s, no pause before the reveal, reveal outside 60-88 %, no echo at the end; no `PULSE` in solids.ts (a 16:9 act without the reveal says `PULSE = false`) |
 | LIVELOOK | set.tsx lacks `GROUND_AT`, `DOF_MIN` >= 15 or `MOTION_BLUR` |
-| STYLE | a region you locked has changed (empty lock = passes) |
+| STYLE | a region you locked has changed (empty lock = passes), or can no longer be found |
+
+FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. In other sets the run prints `NOT CHECKED for this kit` with the shots:
+check those by eye.
 
 Warnings (EDGE and others) don't fail, but look at them. When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
 

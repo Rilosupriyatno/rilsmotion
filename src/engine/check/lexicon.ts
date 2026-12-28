@@ -28,17 +28,25 @@ export type Pred = (st: any) => boolean;
 const kota = (st: any) => st.kota ?? {};
 const cats: Pred = (st) => (kota(st).cats?.length ?? 0) > 0, letter: Pred = (st) => !!kota(st).letter, shovel: Pred = (st) => st.people?.some((p: any) => p.tool === 'shovel');
 const rain: Pred = (st) => (kota(st).rain ?? 0) > 0.02, motor: Pred = (st) => !!kota(st).motor, balloon: Pred = (st) => !!kota(st).balloon;
-/** kit: only checked in stories that use that kit */
-export const NOUNS: {say: string; need: Pred; what: string; kit?: 'kota'}[] = [
+/** where a noun is (world points): SCRIPT then wants one of them in the camera's view, not just staged */
+type At = (st: any) => number[][];
+const up = (p: number[], y: number) => [p[0], p[1] + y, p[2]];
+const AT: Record<'cats' | 'letter' | 'shovel' | 'motor' | 'balloon' | 'cars', At> = {
+  cats: (st) => (kota(st).cats ?? []).map((c: any) => up(c.p, 0.15)), letter: (st) => (kota(st).letter ? [kota(st).letter.p] : []),
+  shovel: (st) => (st.people ?? []).filter((p: any) => p.tool === 'shovel').map((p: any) => up(p.p, 0.6)), motor: (st) => (kota(st).motor ? [up(kota(st).motor.p, 0.5)] : []),
+  balloon: (st) => (kota(st).balloon ? [up(kota(st).balloon.p, 3.2), kota(st).balloon.p] : []), cars: (st) => (st.cars ?? []).map((c: any) => up(c.p, 0.8)),
+};
+/** kit: only checked in stories that use that kit; at: see AT (none = only staged is checked) */
+export const NOUNS: {say: string; need: Pred; what: string; at?: At; kit?: 'kota'}[] = [
   // English
-  {say: 'cat', kit: 'kota', what: 'a cat', need: cats}, {say: 'cats', kit: 'kota', what: 'cats', need: cats}, {say: 'letter', kit: 'kota', what: 'the letter', need: letter},
-  {say: 'shovel', kit: 'kota', what: 'a shovel in a hand', need: shovel}, {say: 'motorbike', kit: 'kota', what: 'the motorbike', need: motor},
-  {say: 'balloon', kit: 'kota', what: 'the balloon', need: balloon}, {say: 'rain', kit: 'kota', what: 'rain', need: rain},
+  {say: 'cat', kit: 'kota', what: 'a cat', need: cats, at: AT.cats}, {say: 'cats', kit: 'kota', what: 'cats', need: cats, at: AT.cats}, {say: 'letter', kit: 'kota', what: 'the letter', need: letter, at: AT.letter},
+  {say: 'shovel', kit: 'kota', what: 'a shovel in a hand', need: shovel, at: AT.shovel}, {say: 'motorbike', kit: 'kota', what: 'the motorbike', need: motor, at: AT.motor},
+  {say: 'balloon', kit: 'kota', what: 'the balloon', need: balloon, at: AT.balloon}, {say: 'rain', kit: 'kota', what: 'rain', need: rain},
   // Indonesian
-  {say: 'kucing', kit: 'kota', what: 'a cat', need: cats}, {say: 'surat', kit: 'kota', what: 'the letter', need: letter},
-  {say: 'sekop', kit: 'kota', what: 'a shovel in a hand', need: shovel}, {say: 'motor', kit: 'kota', what: 'the motorbike', need: motor},
-  {say: 'balon', kit: 'kota', what: 'the balloon', need: balloon}, {say: 'hujan', kit: 'kota', what: 'rain', need: rain},
-  {say: 'mobil', kit: 'kota', what: 'a car', need: (st) => (st.cars?.length ?? 0) > 0}, {say: 'kereta', kit: 'kota', what: 'the train', need: (st) => ['kereta', 'stasiun'].includes(kota(st).scene)},
+  {say: 'kucing', kit: 'kota', what: 'a cat', need: cats, at: AT.cats}, {say: 'surat', kit: 'kota', what: 'the letter', need: letter, at: AT.letter},
+  {say: 'sekop', kit: 'kota', what: 'a shovel in a hand', need: shovel, at: AT.shovel}, {say: 'motor', kit: 'kota', what: 'the motorbike', need: motor, at: AT.motor},
+  {say: 'balon', kit: 'kota', what: 'the balloon', need: balloon, at: AT.balloon}, {say: 'hujan', kit: 'kota', what: 'rain', need: rain},
+  {say: 'mobil', kit: 'kota', what: 'a car', need: (st) => (st.cars?.length ?? 0) > 0, at: AT.cars}, {say: 'kereta', kit: 'kota', what: 'the train', need: (st) => ['kereta', 'stasiun'].includes(kota(st).scene)},
   {say: 'stasiun', kit: 'kota', what: 'the station', need: (st) => kota(st).scene === 'stasiun'}, {say: 'pasar', kit: 'kota', what: 'the market', need: (st) => kota(st).scene === 'pasar'},
   {say: 'kulkas*', kit: 'kota', what: 'the fridge', need: (st) => !!kota(st).rumah?.kulkas}, {say: 'genangan', kit: 'kota', what: 'a puddle', need: (st) => (kota(st).rumah?.genangan ?? []).some((g: any) => g.r > 0.05)},
 ];

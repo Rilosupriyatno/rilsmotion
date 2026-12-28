@@ -10,7 +10,7 @@ const U = (x0: number, x1: number, side: 1 | -1, floors: number, wall: string, t
 export const UNITS: Unit[] = [
   // near side (the grocery -4.1..4.1 is the hand-built set in Cart.tsx)
   U(4.1, 9.6, 1, 2, 'brickY', '#f2e3c0', 'HATS & DRY GOODS', '#27493f', '#f6e7b4', {awn: ['#2f6f53', '#f2e3c0'], disp: 1, door: 0.4}),
-  U(9.6, 14.4, 1, 3, 'brickD', '#e8d8b0', 'THE OKLAHOMA NEWS', '#241726', '#f2e3c0', {disp: 2, interior: true, blade: 'NEWS', door: -0.6}),
+  U(9.6, 14.4, 1, 3, 'brickD', '#e8d8b0', 'THE DAILY NEWS', '#241726', '#f2e3c0', {disp: 2, interior: true, blade: 'NEWS', door: -0.6}),
   U(14.4, 19.4, 1, 2, '#efe0c0', '#b2391f', 'DRUG STORE', '#b2391f', '#fbf3e0', {awn: ['#c8432a', '#fbf3e0'], disp: 3, blade: 'DRUGS'}),
   U(19.4, 25.4, 1, 3, '#d8cdb4', '#8a8070', 'FIRST NATIONAL BANK', '#3a4a5a', '#f2e3c0', {disp: 4, tank: true}),
   U(25.4, 30.4, 1, 2, 'brickR', '#f2e3c0', 'SHOES', '#2a5f9a', '#f6e7b4', {awn: ['#2a5f9a', '#f2e3c0'], disp: 5}),
@@ -22,7 +22,7 @@ export const UNITS: Unit[] = [
   U(-25.4, -20, 1, 3, 'brickY', '#f2e3c0', 'FIVE & DIME', '#c8432a', '#f6e7b4', {awn: ['#c8432a', '#f6e7b4'], disp: 1, blade: '5¢ 10¢'}),
   U(-31, -25.4, 1, 3, 'brickD', '#e8d8b0', 'RIALTO', '#5a3a5a', '#f2c23a', {disp: 4, blade: 'RIALTO', tank: true}),
   U(-36, -31, 1, 2, '#efe0c0', '#2f6f73', 'TAILOR', '#2f6f73', '#fbf3e0', {awn: ['#2f6f73', '#fbf3e0'], disp: 2}),
-  U(-42, -36, 1, 4, 'brickR', '#f2e3c0', 'HOTEL KINGKADE', '#241726', '#e9b64a', {disp: 7, blade: 'HOTEL'}),
+  U(-42, -36, 1, 4, 'brickR', '#f2e3c0', 'GRAND HOTEL', '#241726', '#e9b64a', {disp: 7, blade: 'HOTEL'}),
   // far side (facades face -z)
   U(-42, -35.5, -1, 3, 'brickD', '#e8d8b0', 'FURNITURE', '#5a3a2a', '#f2e3c0', {awn: ['#7a3b22', '#f2e3c0'], disp: 4}),
   U(-35.5, -30, -1, 2, '#e9b0a0', '#f8efe0', 'JEWELER', '#241726', '#e9b64a', {disp: 7, blade: 'WATCHES'}),

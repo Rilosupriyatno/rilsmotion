@@ -5,6 +5,7 @@
 //   FLOOR     a standing person, cart or car not on the floor (sunk or floating); a carried basket below the floor
 //   CAMIN     camera inside set geometry, a car or a cart, or under the floor (check_framing)
 //   CAMFACE   camera closer than 0.5 m to any character's head that is in view (camera inside / grazing a face)
+//   MISS      a setup's subject (person, cart, car, meter) is not in the staging: the camera frames nobody
 //   CROP      the subject's face cut by the frame (unless the setup is marked ecu)
 //   OCCL      the subject hidden behind set geometry / a car / a person for >= 5 frames
 //   FGBLOCK   a non-subject in the foreground covering the subject
@@ -21,11 +22,11 @@
 //             differs from references/style_lock.json
 //   DEPTH     a 2D card (kit KOTA_CARDS) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
 //   ACTION SCRIPT SAFE MOTION FLICKER PULSE: see check_story.ts (narration <-> picture, collisions, flicker, PULSE)
-// Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, SIGN, MISS
+// Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
-import {camAt, applyCam, oldF, charPts, ASPECT} from '../camera/camera';
+import {camAt, applyCam, oldF, charPts, framedWho, ASPECT} from '../camera/camera';
 import {check} from './check_framing';
 import {logic} from './check_logic';
 import {life} from './check_life';
@@ -39,7 +40,7 @@ import {styleIssues} from './check_style';
 import {liveLookIssues} from './check_livelook';
 import {KOTA_CARDS} from '../kits/kota/kota';
 
-const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'DEPTH', 'STYLE', 'LIVELOOK'];
+const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'DEPTH', 'STYLE', 'LIVELOOK', 'MISS'];
 type G = {kind: string; key: string; f: number; msg: string};
 const out: G[] = [];
 
@@ -56,11 +57,13 @@ const TINY_MIN = FORMAT === '9x16' ? 0.15 : 0.10;
 const KEY_PROPS: {name: string; shot?: string; min?: number}[] = (SOL as any).KEY_PROPS ?? [];
 const depthHits = new Map<string, G[]>(), cardHits = new Map<string, G[]>(), tinyHits = new Map<string, G[]>(), bubbleHits = new Map<string, G[]>(), propSeen = new Map<string, number>();
 const push = (m: Map<string, G[]>, g: G) => { if (!m.has(g.key + '|' + g.msg.split(' ')[0])) m.set(g.key + '|' + g.msg.split(' ')[0], []); m.get(g.key + '|' + g.msg.split(' ')[0])!.push(g); };
+const noKit = new Set<string>();   // shots staged without the kota kit: some gates cannot see their set
 const ndc = (v: THREE.Vector3) => v.clone().project(cam);
 const _r = new THREE.Vector3(), _u = new THREE.Vector3();
 for (let fr = 0; fr < TOTAL; fr++) {
   const rt = fr / 30, f = oldF(rt), st = stage(f), vel = velocities(f, st), c = camAt(rt); applyCam(cam, c);
   cam.updateMatrixWorld(); _r.setFromMatrixColumn(cam.matrixWorld, 0); _u.setFromMatrixColumn(cam.matrixWorld, 1);
+  if (!(st as any).kota) noKit.add(c.shot);
   // DEPTH: 2D cards near the lens
   const kscene = (st as any).kota?.scene;
   for (const cd of (kscene ? (KOTA_CARDS as any)[kscene] ?? [] : [])) {
@@ -68,13 +71,13 @@ for (let fr = 0; fr < TOTAL; fr++) {
     if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && d < 8) push(depthHits, {kind: 'DEPTH', key: c.key, f: fr, msg: `2D card '${cd.draw}' only ${d.toFixed(1)} m from the camera (min 8): make it 3D or move it back`});
   }
   // CARD: the camera's elevation over each framed person's head
-  if (!c.setup.tinyOk) for (const who of c.setup.sub) {
+  if (!c.setup.tinyOk) for (const who of framedWho(c.setup.sub)) {
     const p = st.people.find((q) => q.who === who); if (!p) continue;
     const q = charPts(p, f, c.p, vel[st.people.indexOf(p)]), d = c.p.clone().sub(q.head), el = Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI;
     if (el > 28 || el < -26) push(cardHits, {kind: 'CARD', key: c.key, f: fr, msg: `${who} seen from ${el > 0 ? 'above' : 'below'} at ${Math.round(el)} deg (max +28 / -26): the flat rig shows`});
   }
   // TINY: every framed person in this setup's sub
-  if (!c.setup.tinyOk) for (const who of c.setup.sub) {
+  if (!c.setup.tinyOk) for (const who of framedWho(c.setup.sub)) {
     const p = st.people.find((q) => q.who === who); if (!p) continue;
     const i = st.people.indexOf(p), q = charPts(p, f, c.p, vel[i]), a = ndc(q.top), b = ndc(q.feet);
     if (a.z > 1 || Math.abs(a.x) > 1.1) continue;
@@ -135,7 +138,7 @@ for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion 
 for (const i of check(2, 0, TOTAL)) out.push({kind: i.kind, key: i.key, f: i.f, msg: i.msg});
 
 // ---- report ----
-const waived = (g: G) => GATE_WAIVERS.some((w) => w.key === g.key && w.kind === g.kind);
+const waived = (g: G) => GATE_WAIVERS.some((w) => w.key === g.key && w.kind === g.kind && !!w.why?.trim());   // no reason = no waiver
 const groups = new Map<string, G[]>();
 for (const g of out) { const k = `${g.kind} ${g.key}`; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(g); }
 let hard = 0, soft = 0, wv = 0;
@@ -148,5 +151,7 @@ for (const [k, l] of groups) {
 lines.sort();
 console.log(lines.join('\n'));
 console.log(`\nLIFE: stiff ${Math.round(LIFE.share * 100)} % (max 30) · longest hold ${LIFE.longest.toFixed(1)} s (${LIFE.longestWho})`);
+for (const w of GATE_WAIVERS) if (!w.why?.trim()) console.log(`waiver ignored, it has no reason (why): ${w.kind} ${w.key}`);
+if (noKit.size) console.log(`NOT CHECKED for this kit (they only know the kota kit): FLOAT SEAT HANG CROWD DEPTH and the SCRIPT nouns, in shots: ${[...noKit].join(', ')}. Look at those shots yourself.`);
 console.log(`\nGATES: ${hard === 0 ? 'PASS' : 'FAIL'}  hard=${hard}  waived=${wv}  warnings=${soft}`);
 process.exit(hard === 0 ? 0 : 1);

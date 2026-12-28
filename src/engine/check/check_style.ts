@@ -41,7 +41,7 @@ export const REGIONS: Region[] = [
     ...PARTS.map((p) => ({file, name: p, get: (s: string) => block(s, new RegExp(`^export function ${p}\\(`), /^(export )?(function|const) /)})),
   ]),
   ...['chars/rig.tsx', 'chars_full/rig.tsx'].flatMap((file): Region[] => [
-    {file, name: 'base pose', get: (s) => line(s, /^const base = \(\): Pose =>/) + '\n' + line(s, /^  aL: \[0\.08/)},
+    {file, name: 'base pose', get: (s) => { const a = line(s, /^const base = \(\): Pose =>/), b = line(s, /^  aL: \[0\.08/); return a === null || b === null ? null : a + '\n' + b; }},
     {file, name: 'armIK', get: (s) => block(s, /^const armIK = /, /^const HIP_HAND/)},
     {file, name: 'legSide', get: (s) => block(s, /^function legSide\(/, /^const legFront/)},
     {file, name: 'legFront', get: (s) => line(s, /^const legFront = /)},
@@ -54,6 +54,7 @@ export const REGIONS: Region[] = [
   {file: 'kits/layer2d/paint2d.ts', name: 'brush helpers', get: (s) => s.split('\n').slice(0, 40).join('\n')},
 ];
 
+const HOW = 'nothing is protected; hero rows in cast.ts are ONE line each, `  <HERO id>: {skin: ...` and `  <HERO id>: {w: ...`';
 export function fingerprints(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const r of REGIONS) {
@@ -65,7 +66,7 @@ export function fingerprints(): Record<string, string> {
 export function styleIssues(): {kind: string; key: string; f: number; msg: string}[] {
   if (!fs.existsSync(LOCK)) return [];
   const ok = JSON.parse(fs.readFileSync(LOCK, 'utf8')).regions as Record<string, string> ?? {}, now = fingerprints();
-  return Object.keys(ok).filter((k) => now[k] !== ok[k]).map((k) => ({kind: 'STYLE', key: 'style', f: 0, msg: `locked style changed: ${k} (needs the user's OK, then --approve)`}));
+  return Object.keys(ok).filter((k) => now[k] !== ok[k] || now[k] === 'MISSING').map((k) => ({kind: 'STYLE', key: 'style', f: 0, msg: now[k] === 'MISSING' ? `locked region not found: ${k} (${HOW})` : `locked style changed: ${k} (needs the user's OK, then --approve)`}));
 }
 
 if (require.main === module) {
@@ -73,6 +74,8 @@ if (require.main === module) {
   if (i > 0) {
     const reason = process.argv[i + 1] ?? '';
     if (!reason) { console.error('give a reason: --approve "<what the user approved>"'); process.exit(1); }
+    const lost = Object.entries(fingerprints()).filter(([, v]) => v === 'MISSING').map(([k]) => k);
+    if (lost.length) { console.error(`not approved, region not found: ${lost.join(', ')} (${HOW})`); process.exit(1); }
     const prev = fs.existsSync(LOCK) ? JSON.parse(fs.readFileSync(LOCK, 'utf8')) : {history: []};
     fs.writeFileSync(LOCK, JSON.stringify({approved: new Date().toISOString().slice(0, 10), reason, regions: fingerprints(), history: [...(prev.history ?? []), {date: new Date().toISOString().slice(0, 10), reason}]}, null, 1));
     console.log(`style lock written: ${Object.keys(fingerprints()).length} regions`);

@@ -5,7 +5,7 @@ import {AbsoluteFill, useCurrentFrame, useVideoConfig, Audio, staticFile, delayR
 import {ThreeCanvas} from '@remotion/three';
 import {useThree} from '@react-three/fiber';
 import {EffectComposer} from '@react-three/postprocessing';
-import {BlendFunction, BloomEffect, NoiseEffect, ToneMappingEffect, ToneMappingMode} from 'postprocessing';
+import {BlendFunction, BloomEffect, Effect, ToneMappingEffect, ToneMappingMode} from 'postprocessing';
 import * as THREE from 'three';
 import {InkPass, GradeEffect, GradeParams, LensBlur} from '../look/ink';
 import {LOOK_LIGHT, LOOK_FOG, LOOK_CHAR_TINT, LOOK_HALO, LOOK_GRADE, LOOK_BLACK, LOOK_BLOOM, LOOK_NOISE, LOOK_DOF, LOOK_BG, LOOK_PREM, LOOK_COLOUR, todAt, X, XV} from '../look/look';
@@ -146,17 +146,26 @@ const GRADE = GRADE_DAY;
 // DOF (v3): LensBlur from src/v3 after the ink pass; focus = view distance to the current camera subject, blur at
 // infinity by shot size (CU 28 px .. WS 7 px @1080), so subjects are sharp and background signs go soft.
 const _sv = new THREE.Vector3();
-const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<typeof todAt>; anchor: THREE.Vector3}> = ({k, focus, cInf, tod, anchor}) => {
+/** film grain = postprocessing's NoiseEffect (premultiplied), seeded by the frame: its own clock is wall time, so no two renders matched */
+class GrainEffect extends Effect {
+  constructor() {
+    super('GrainEffect', 'uniform float seed; void mainImage(const in vec4 inputColor, const in vec2 uv, out vec4 outputColor) { outputColor = vec4(min(inputColor.rgb * vec3(rand(uv * (1.0 + seed))), vec3(1.0)), inputColor.a); }',
+      {blendFunction: BlendFunction.OVERLAY, uniforms: new Map([['seed', new THREE.Uniform(0)]])});
+  }
+  set rt(t: number) { this.uniforms.get('seed')!.value = t % 60; }
+}
+const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<typeof todAt>; anchor: THREE.Vector3; rt: number}> = ({k, focus, cInf, tod, anchor, rt}) => {
   const {camera, scene} = useThree();
   const fx = useMemo(() => {
     const b = new BloomEffect({blendFunction: BlendFunction.ADD, intensity: LOOK_BLOOM.intensity, luminanceThreshold: LOOK_BLOOM.threshold, luminanceSmoothing: LOOK_BLOOM.smoothing, mipmapBlur: true, levels: 6, radius: LOOK_BLOOM.radius});   // LOOK
     const g = new GradeEffect(LOOK_GRADE.day, 1); g.black = LOOK_BLACK;
-    const n = new NoiseEffect({blendFunction: BlendFunction.OVERLAY, premultiply: true}); n.blendMode.opacity.value = LOOK_NOISE;
+    const n = new GrainEffect(); n.blendMode.opacity.value = LOOK_NOISE;
     const tm = X('agx') ? ToneMappingMode.AGX : X('aces') ? ToneMappingMode.ACES_FILMIC : X('reinhard') ? ToneMappingMode.REINHARD2 : ToneMappingMode.NEUTRAL;
     const A = LOOK_PREM.ao, ao = new AOPass(camera as THREE.PerspectiveCamera, {radius: XV('aor', A.radius), strength: XV('ao', A.strength), bias: 0.004, color: A.color, scale: A.scale, gain: XV('aog', A.gain)});
     const cv = LOOK_COLOUR ? new ColourEffect(LOOK_COLOUR.day) : null;   // COLOUR v2 hue-aware vibrance (null = v5)
     return {ao, ink: new InkPass(scene, camera as THREE.PerspectiveCamera), bloom: b, tone: (LK && labTone(LK)) ?? new ToneMappingEffect({mode: tm}), grade: g, noise: n, lens: new LensBlur({maxCoC: 18, nearScale: 1.1}), cv, lab: LK ? labPostInit(LK, camera as THREE.PerspectiveCamera) : null};
   }, [camera, scene]);
+  fx.noise.rt = rt;
   fx.lens.focus = Math.max(0.3, focus); fx.lens.cInf = cInf * LOOK_DOF.cInfScale; fx.lens.farDim = 0.08;
   { const G = LOOK_GRADE[tod]; fx.grade.set({...G, sat: [G.sat[0], G.sat[1], XV('hsat', G.sat[2])]}, GRADE_NIGHT, k); } fx.bloom.intensity = LOOK_BLOOM.intensity + 0.25 * k;   // LOOK
   // PREMIUM experiments (values move to look.ts once chosen)
@@ -231,7 +240,7 @@ const Scene: React.FC<{f: number; rt: number; width: number; height: number; vel
         <SetAfter d={d} f={f} st={st} cam={cam} vel={vel} tod={tod} />
         <FX f={f} people={st.people} carts={st.carts} cam={cam} />
         {LK && <LookLab c={LK} f={f} tod={tod} k={k} width={width} height={height} />}
-        <Post k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} />
+        <Post k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} rt={rt} />
         </>}
       </ThreeCanvas>
       </div>
@@ -260,7 +269,7 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
   const ip = getInputProps() as any, captions = ip.captions ?? FORMAT === '9x16';   // long-form: CC .srt instead of burned-in captions   // --props='{"captions":false}' for clean stills (thumbnails, channel art)
   // motion blur: N sub-frame pictures across the shutter, averaged (layer i at opacity 1/(i+1) = equal weights); only on fast frames
   // the layer count and each layer's tree are FIXED for the whole render: mounting/unmounting canvases (frame 262) or their
-  // post-fx composers (frame 487) per frame lost the WebGL context on the RTX 3050. On slow frames the extra layers
+  // post-fx composers (frame 487) per frame lost the WebGL context on a small GPU. On slow frames the extra layers
   // render the same instant at opacity 0. Cost: ~samples x render time; render these acts with --concurrency=2.
   const MB = SX.MOTION_BLUR && ip.motionblur !== false ? SX.MOTION_BLUR : undefined, n = MB ? Math.max(2, MB.samples ?? 4) : 1;
   // never average across a cut or a camera jump

@@ -26,6 +26,7 @@ else
   for f in package.json remotion.config.ts; do sed 's/demo_short/_template/g' "$DEST/$f" > "$DEST/$f.tmp" && mv "$DEST/$f.tmp" "$DEST/$f"; done
 fi
 cp "$SKILL/scripts/AGENTS.template.md" "$DEST/AGENTS.md"
-sed "s#^project_root: .*#project_root: $DEST#" "$SKILL/profiles/TEMPLATE.md" > "$DEST/video-profile.md"
+DEST_SED=$(printf '%s' "$DEST" | sed 's/[\\&#]/\\&/g')   # a path may hold & # or a backslash
+sed "s#^project_root: .*#project_root: $DEST_SED#" "$SKILL/profiles/TEMPLATE.md" > "$DEST/video-profile.md"
 echo "created $DEST"
 echo "next: cd \"$DEST\" && git init && npm install && npm run gates; then fill video-profile.md and AGENTS.md, and make your character (skill/rilsmotion/references/new-hero.md)"
