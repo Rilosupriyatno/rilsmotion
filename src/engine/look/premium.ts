@@ -192,7 +192,7 @@ const COPY_FRAG = 'uniform sampler2D tSrc; varying vec2 vUv; void main() { gl_Fr
 export type AOOpts = {radius: number; strength: number; bias: number; color: string; scale: number; gain: number};
 export class AOPass extends Pass {
   private cam: THREE.PerspectiveCamera;
-  private aoRT: THREE.WebGLRenderTarget; private blurRT: THREE.WebGLRenderTarget; private tmpRT: THREE.WebGLRenderTarget;
+  private aoRT: THREE.WebGLRenderTarget; private blurRT: THREE.WebGLRenderTarget;
   private aoMat: THREE.ShaderMaterial; private blurMat: THREE.ShaderMaterial; private compMat: THREE.ShaderMaterial; private copyMat: THREE.ShaderMaterial;
   private fsScene = new THREE.Scene(); private fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); private quad: THREE.Mesh;
   private scaleK: number;
@@ -201,14 +201,14 @@ export class AOPass extends Pass {
     super('AOPass');
     this.cam = camera; this.needsSwap = false; this.needsDepthTexture = true; this.scaleK = o.scale;
     const rt = (lin: boolean) => new THREE.WebGLRenderTarget(1, 1, {type: THREE.HalfFloatType, minFilter: lin ? THREE.LinearFilter : THREE.NearestFilter, magFilter: lin ? THREE.LinearFilter : THREE.NearestFilter, depthBuffer: false, generateMipmaps: false});
-    this.aoRT = rt(true); this.blurRT = rt(true); this.tmpRT = rt(true);
+    this.aoRT = rt(true); this.blurRT = rt(true);
     const dU = () => ({tDepth: {value: null as THREE.Texture | null}, cNear: {value: 0.1}, cFar: {value: 100}, p00: {value: 1}, p11: {value: 1}});
     const fs = (frag: string, u: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({vertexShader: FS_VERT, fragmentShader: frag, uniforms: u, depthTest: false, depthWrite: false});
     this.aoMat = fs(AO_FRAG, {...dU(), texel: {value: new THREE.Vector2()}, resAO: {value: new THREE.Vector2()}, radius: {value: o.radius}, bias: {value: o.bias}, mode: {value: 0}, gain: {value: o.gain}});
     this.blurMat = fs(BLUR_FRAG, {...dU(), tAO: {value: null}, dir: {value: new THREE.Vector2()}});
     this.compMat = fs(COMP_FRAG, {...dU(), inputBuffer: {value: null}, tAO: {value: this.aoRT.texture}, aoK: {value: o.strength}, aoCol: {value: new THREE.Color(o.color)},
       subj: {value: new THREE.Vector2(0.5, 0.5)}, pool: {value: new THREE.Vector3(0, 0, 0.5)}, fg: {value: new THREE.Vector3(0, 0.3, 0.8)}, v2w: {value: new THREE.Matrix3()}, aspect: {value: 0.5625}, focus: {value: 5}, dbg: {value: 0}});
-    this.copyMat = fs(COPY_FRAG, {tSrc: {value: this.tmpRT.texture}});
+    this.copyMat = fs(COPY_FRAG, {tSrc: {value: null}});
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.aoMat); this.quad.frustumCulled = false; this.fsScene.add(this.quad);
   }
   /** per frame: AO strength, subject light pool, foreground ground shade */
@@ -225,29 +225,31 @@ export class AOPass extends Pass {
   override setDepthTexture(t: THREE.Texture) { for (const m of [this.aoMat, this.blurMat, this.compMat]) m.uniforms.tDepth.value = t; }
   override setSize(w: number, h: number) {
     const aw = Math.max(1, Math.round(w * this.scaleK)), ah = Math.max(1, Math.round(h * this.scaleK));
-    this.aoRT.setSize(aw, ah); this.blurRT.setSize(aw, ah); this.tmpRT.setSize(w, h);
+    this.aoRT.setSize(aw, ah); this.blurRT.setSize(aw, ah);
     (this.aoMat.uniforms.texel.value as THREE.Vector2).set(1 / w, 1 / h); (this.aoMat.uniforms.resAO.value as THREE.Vector2).set(aw, ah);
     this.compMat.uniforms.aspect.value = w / h;
   }
-  override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget) {
+  /** `tmp` = the composer's other buffer: this pass does not swap, so it is free scratch (same size and format as the picture) */
+  override render(renderer: THREE.WebGLRenderer, inputBuffer: THREE.WebGLRenderTarget, tmp: THREE.WebGLRenderTarget) {
+    this.copyMat.uniforms.tSrc.value = tmp.texture; const blurRT = this.aoRT.width === tmp.width && this.aoRT.height === tmp.height ? tmp : this.blurRT;
     const cam = this.cam, e = cam.projectionMatrix.elements, ac = renderer.autoClear; renderer.autoClear = false;
     for (const m of [this.aoMat, this.blurMat, this.compMat]) { const u = m.uniforms; u.cNear.value = cam.near; u.cFar.value = cam.far; u.p00.value = e[0]; u.p11.value = e[5]; }
     (this.compMat.uniforms.v2w.value as THREE.Matrix3).setFromMatrix4(cam.matrixWorld);
     const draw = (m: THREE.ShaderMaterial, t: THREE.WebGLRenderTarget | null) => { this.quad.material = m; renderer.setRenderTarget(t); renderer.render(this.fsScene, this.fsCam); };
     if (this.enabledAO) {
       draw(this.aoMat, this.aoRT);
-      if (this.aoMat.uniforms.mode.value > 0) { this.compMat.uniforms.inputBuffer.value = inputBuffer.texture; draw(this.compMat, this.tmpRT); draw(this.copyMat, inputBuffer); renderer.autoClear = ac; return; }
+      if (this.aoMat.uniforms.mode.value > 0) { this.compMat.uniforms.inputBuffer.value = inputBuffer.texture; draw(this.compMat, tmp); draw(this.copyMat, inputBuffer); renderer.autoClear = ac; return; }
       const aw = this.aoRT.width, ah = this.aoRT.height;
-      this.blurMat.uniforms.tAO.value = this.aoRT.texture; (this.blurMat.uniforms.dir.value as THREE.Vector2).set(1.5 / aw, 0); draw(this.blurMat, this.blurRT);
-      this.blurMat.uniforms.tAO.value = this.blurRT.texture; (this.blurMat.uniforms.dir.value as THREE.Vector2).set(0, 1.5 / ah); draw(this.blurMat, this.aoRT);
+      this.blurMat.uniforms.tAO.value = this.aoRT.texture; (this.blurMat.uniforms.dir.value as THREE.Vector2).set(1.5 / aw, 0); draw(this.blurMat, blurRT);
+      this.blurMat.uniforms.tAO.value = blurRT.texture; (this.blurMat.uniforms.dir.value as THREE.Vector2).set(0, 1.5 / ah); draw(this.blurMat, this.aoRT);
     }
     const k = this.compMat.uniforms.aoK.value; if (!this.enabledAO) this.compMat.uniforms.aoK.value = 0;
     this.compMat.uniforms.inputBuffer.value = inputBuffer.texture;
-    draw(this.compMat, this.tmpRT);
+    draw(this.compMat, tmp);
     draw(this.copyMat, this.renderToScreen ? null : inputBuffer);
     this.compMat.uniforms.aoK.value = k; renderer.autoClear = ac;
   }
-  override dispose() { this.aoRT.dispose(); this.blurRT.dispose(); this.tmpRT.dispose(); for (const m of [this.aoMat, this.blurMat, this.compMat, this.copyMat]) m.dispose(); }
+  override dispose() { this.aoRT.dispose(); this.blurRT.dispose(); for (const m of [this.aoMat, this.blurMat, this.compMat, this.copyMat]) m.dispose(); }
 }
 
 // ---------------------------------------------------------------- COLOUR v2 

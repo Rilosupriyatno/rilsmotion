@@ -1,9 +1,10 @@
 // The renderer: one act (@story) -> picture + captions. Cast = @cast, look = @style.
 import '@fontsource/archivo-black/400.css';
-import React, {useEffect, useMemo, useRef, useState} from 'react';
+import React, {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {AbsoluteFill, useCurrentFrame, useVideoConfig, Audio, staticFile, delayRender, continueRender, getInputProps} from 'remotion';
 import {ThreeCanvas} from '@remotion/three';
 import {useFrame, useThree} from '@react-three/fiber';
+import {Shutter} from './shutter';
 import {EffectComposer} from '@react-three/postprocessing';
 import {BlendFunction, BloomEffect, Effect, ToneMappingEffect, ToneMappingMode} from 'postprocessing';
 import * as THREE from 'three';
@@ -159,6 +160,13 @@ class GrainEffect extends Effect {
 //   --props='{"glmeter":"remount"}' also mounts a fresh Post (all passes) every frame: a leak test for what dispose() frees
 const GLMV = typeof window !== 'undefined' ? (getInputProps() as {glmeter?: boolean | 'remount'}).glmeter : undefined, GLM = GLMV === true || GLMV === 'remount', GLM_REMOUNT = GLMV === 'remount';
 const GlMeter: React.FC<{f: number}> = ({f}) => { const gl = useThree((s) => s.gl); glMeter(gl); useFrame(() => glMeterLog(gl, f), 9); return null; };
+/** three gives every shadow map an RGBA8 colour plane next to the depth texture that is really read (64 MB at 4096²): one 8-bit channel is enough */
+const LeanShadows: React.FC = () => { const scene = useThree((s) => s.scene);
+  useLayoutEffect(() => { scene.traverse((o) => { const l = o as THREE.DirectionalLight, sh = l.shadow;
+    if (!(l.isDirectionalLight || (o as THREE.SpotLight).isSpotLight) || !l.castShadow || sh.map) return;
+    const {x: w, y: h} = sh.mapSize, d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;   // = WebGLShadowMap, PCF
+    sh.map = new THREE.WebGLRenderTarget(w, h, {format: THREE.RedFormat, depthTexture: d}); sh.camera.updateProjectionMatrix(); }); });   // three applies shadow-camera-left/right/.. only when it makes the map itself
+  return null; };
 const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<typeof todAt>; anchor: THREE.Vector3; rt: number}> = ({k, focus, cInf, tod, anchor, rt}) => {
   const {camera, scene} = useThree();
   const fx = useMemo(() => {
@@ -187,6 +195,10 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
   // unmount frees the GPU: @react-three/postprocessing never disposes its composer, and R3F's dispose={null} on a primitive
   // nulls the object's dispose(), so every pass here would leak (~440 MB per remount at 1080x1920)
   const comp = useRef<any>(null);
+  // the world is only ever drawn into the composer's input buffer (RenderPass); the output buffer gets full-screen quads without a depth test, so
+  // it needs no depth planes (~41 MB at 1080x1920, same pixels). Runs before the first draw: nothing was allocated yet.
+  // Its MSAA stays: without it (-66 MB) a stray pixel moves by 1/255 in one frame out of four
+  useLayoutEffect(() => { const o = comp.current?.outputBuffer as THREE.WebGLRenderTarget | undefined; if (!o) return; o.depthTexture?.dispose(); o.depthTexture = null; o.depthBuffer = false; o.dispose(); }, [fx]);
   useEffect(() => { const c = comp.current; return () => { for (const o of [fx.ao, fx.ink, fx.bloom, fx.tone, fx.grade, fx.noise, fx.lens, fx.cv, c] as any[]) o?.dispose(); labPostDispose(fx.lab); }; }, [fx]);   // ref is null by cleanup time
   return useMemo(() => (
     <EffectComposer ref={comp} multisampling={4}>
@@ -228,17 +240,22 @@ const Flyer: React.FC<{children: React.ReactNode}> = ({children}) => { const g =
   React.useLayoutEffect(() => { g.current?.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.position.y === 0.006 && o.rotation.x === -Math.PI / 2) o.visible = false; }); });
   return <group ref={g}>{children}</group>; };
 /** one 3D picture of the world at story frame f / real time rt (the camera solver runs on real time) */
-const Scene: React.FC<{f: number; rt: number; width: number; height: number; velAt?: number; empty?: boolean}> = ({f, rt, width, height, velAt, empty}) => {
-  // velAt: motion-blur layers share the centre frame's velocities, so a 2.5D rig keeps one facing across the shutter (no ghost faces)
+const Scene: React.FC<{f: number; rt: number; width: number; height: number; velAt?: number; subs?: {f: number; rt: number}[]}> = ({f: f0, rt: rt0, width, height, velAt, subs}) => {
+  // subs = the shutter pictures of a fast frame (render/shutter.tsx draws and averages them one by one in this canvas), i = the one mounted now
+  const [at, setAt] = useState({visit: 0, i: 0}), seen = useRef({rt: rt0, visit: 1}), n = subs?.length ?? 1;
+  if (seen.current.rt !== rt0) seen.current = {rt: rt0, visit: seen.current.visit + 1};
+  const visit = seen.current.visit, i = n > 1 && at.visit === visit ? at.i : 0, {f, rt} = subs ? subs[i] : {f: f0, rt: rt0};
+  // the whip blur is CSS on the canvas: over a shutter, the blur with the same variance as the average of the pictures' own blurs
+  const bl = (subs ?? [{rt: rt0}]).map((s) => { const b = camAt(s.rt).blur; return b > 0.5 ? b : 0; }), blur = n > 1 ? Math.sqrt(bl.reduce((a, b) => a + b * b, 0) / n) : bl[0], grow = 1 + bl.reduce((a, b) => a + b, 0) / n * 0.004;
+  // velAt: the shutter pictures share the centre frame's velocities, so a 2.5D rig keeps one facing across the shutter (no ghost faces)
   const d = useSetData(), st = stage(f), cc = camAt(rt), cam = cc.p, k = moodAt(f), vel = velocities(velAt ?? f, velAt === undefined ? st : stage(velAt));
   const tod = todAt(f), FG = LOOK_FOG[tod];   // LOOK
   setCharTint(new THREE.Color(LOOK_CHAR_TINT[tod]).lerp(new THREE.Color('#a3aedb'), k));
   { const sh = shotAt(f), sw = st.extra.includes('sunsweep') ? (sh.t - 0.5) * 2 : 0; setFaceLight(tod, k, sunOffset(LOOK_LIGHT[tod].sunOff, sw)); }   // engine v2
   const bg = new THREE.Color(LOOK_BG[tod]).lerp(new THREE.Color('#1a2350'), k), fogC = new THREE.Color(FG.color).lerp(new THREE.Color('#1a2350'), k);
   return (
-      <div style={{position: 'absolute', inset: 0, filter: cc.blur > 0.5 ? `blur(${cc.blur}px)` : undefined, transform: cc.blur > 0.5 ? `scale(${1 + cc.blur * 0.004})` : undefined}}>
+      <div style={{position: 'absolute', inset: 0, filter: blur > 0 ? `blur(${blur}px)` : undefined, transform: blur > 0 ? `scale(${grow})` : undefined}}>
       <ThreeCanvas width={width} height={height} shadows="percentage" gl={{antialias: false}} camera={{fov: 38, near: 0.05, far: 450}}>
-        {empty ? null : <>
         {GLM && <GlMeter f={f} />}
         <color attach="background" args={[bg]} />
         {!X('nofog') && <fog attach="fog" args={[fogC, FG.near, FG.far]} />}
@@ -250,7 +267,8 @@ const Scene: React.FC<{f: number; rt: number; width: number; height: number; vel
         <FX f={f} people={st.people} carts={st.carts} cam={cam} />
         {LK && <LookLab c={LK} f={f} tod={tod} k={k} width={width} height={height} />}
         <Post key={GLM_REMOUNT ? Math.round(f * 100) : 0} k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} rt={rt} />
-        </>}
+        <LeanShadows />
+        {velAt !== undefined && <Shutter i={i} n={n} visit={visit} next={() => setAt({visit, i: i + 1})} />}
       </ThreeCanvas>
       </div>
   );
@@ -276,24 +294,20 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
   const st = stage(f), fl = flashAt(rt);
   const voice = (getInputProps() as any).voice !== false;
   const ip = getInputProps() as any, captions = ip.captions ?? FORMAT === '9x16';   // long-form: CC .srt instead of burned-in captions   // --props='{"captions":false}' for clean stills (thumbnails, channel art)
-  // motion blur: N sub-frame pictures across the shutter, averaged (layer i at opacity 1/(i+1) = equal weights); only on fast frames
-  // the layer count and each layer's tree are FIXED for the whole render: mounting/unmounting canvases (frame 262) or their
-  // post-fx composers (frame 487) per frame lost the WebGL context on a small GPU. On slow frames the extra layers
-  // render the same instant at opacity 0. Cost: ~samples x render time; render these acts with --concurrency=2.
+  // motion blur: N sub-frame pictures across the shutter, averaged at equal weights; only on fast frames. One canvas for all of them
+  // (render/shutter.tsx) and one fixed tree for the whole render. A slow frame draws one picture; a fast one costs ~samples x.
   const MB = SX.MOTION_BLUR && ip.motionblur !== false ? SX.MOTION_BLUR : undefined, n = MB ? Math.max(2, MB.samples ?? 4) : 1;
   // never average across a cut or a camera jump
   const cutInShutter = (() => { if (!MB) return false; const h = (MB.shutter ?? 0.5) / 2, a = camAt(Math.max(0, rt - h / 30)), b = camAt(rt + h / 30);
     return a.key.replace('~', '') !== b.key.replace('~', '') && a.p.distanceTo(b.p) > 0.15 || shotAt(Math.max(0, f - h)).name !== shotAt(f + h).name || a.p.distanceTo(b.p) > 0.3 || stagePops(f - h, f + h); })();
   const fast = !!MB && !cutInShutter && (frameSpeed(f, rt) > (MB.speed ?? 0.05) || !!LAB?.fast(st.people));
   const sh = LAB?.shutter && fast ? LAB.shutter(st.people, MB?.shutter ?? 0.5, frameSpeed(f, rt)) : MB?.shutter ?? 0.5;
+  const subs = fast ? Array.from({length: n}, (_, i) => { const o = (i / (n - 1) - 0.5) * sh; return {f: Math.max(0, f + o), rt: Math.max(0, rt + o / 30)}; }) : undefined;
   return (
     <AbsoluteFill style={{backgroundColor: '#000'}}>
       {voice && AUDIO.voice && <Audio src={staticFile(AUDIO.voice)} />}
       {AUDIO.bed && <Audio src={staticFile(AUDIO.bed)} />}
-      {n === 1 ? <Scene f={f} rt={rt} width={width} height={height} /> :
-        Array.from({length: n}, (_, i) => { const o = fast ? (i / (n - 1) - 0.5) * sh : 0;
-          return <AbsoluteFill key={i} style={{opacity: i === 0 ? 1 : fast ? 1 / (i + 1) : 0}}>
-            <Scene f={Math.max(0, f + o)} rt={Math.max(0, rt + o / 30)} width={width} height={height} velAt={f} /></AbsoluteFill>; })}
+      <Scene f={f} rt={rt} width={width} height={height} velAt={MB ? f : undefined} subs={subs} />
       {fl > 0 && <AbsoluteFill style={{backgroundColor: '#fff', opacity: fl}} />}
       {(st as {hud?: HudP}).hud && <Hud h={(st as {hud?: HudP}).hud!} f={f} width={width} height={height} />}
       {SUI && (st as {ui?: ShortsUIP}).ui && <Pills ui={(st as {ui?: ShortsUIP}).ui!} width={width} height={height} />}
