@@ -20,7 +20,7 @@ export type Setup = {
   why?: string;
   // ---- continuous takes (v4): how the camera travels INTO this key from the previous key of the take ----
   move?: Move; lead?: number; dur?: number; bump?: number; blur?: number;
-};
+} & {shake?: {t: number; amp: number; dur?: number} | {t: number; amp: number; dur?: number}[]};   // read by the camera lab (engine/lab/camera); without it the key is still legal and does nothing
 export type Move = 'arc' | 'pullpush' | 'pan' | 'dolly' | 'whip';
 const U = (at: number, sub: string | string[], size: Size, az: number, el: number, fov: number, o: Partial<Setup> = {}): Setup =>
   ({at, sub: Array.isArray(sub) ? sub : [sub], size, az, el, fov, ...o});

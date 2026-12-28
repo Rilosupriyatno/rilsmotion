@@ -57,6 +57,7 @@ python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py 
 The **motion lab** adds sprints, sneaks, leaps, falls, dust and speed lines (`src/engine/lab/motion/README.md`). The **look lab** adds surface relief, real sun shadows,
 light through cloth, fog and glowing lamps. Off for an act: `export const MOTION_LAB = false` / `LOOK_LAB = false` in its `set.tsx`. Off for one render:
 `--props='{"looklab":false,"motionlab":false}'`.
+Opt-in and experimental: the **effect lab**, anime aura and magic (`src/engine/lab/effect/README.md`, showcase `VIDEO=_effectlab`).
 
 ## The recipe
 Script and design -> ⏸ -> voice and timing -> cast and sets -> ⏸ -> acts until the gates pass -> render checks -> ⏸ -> publish. ⏸ = a person approves first.

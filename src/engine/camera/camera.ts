@@ -169,6 +169,9 @@ export function solveFit(pts: THREE.Vector3[], anchor: THREE.Vector3, B: Basis, 
   return {C, d};
 }
 
+/** story frame shown at real time rt. The camera lab (engine/lab/camera) has its own: inside a speed ramp the two differ */
+export const storyF = oldF;
+
 // ---------------- setups ----------------
 export const CREEP = 2.5, ARC_DRIFT = 5;
 const WH = 3 / 30;
