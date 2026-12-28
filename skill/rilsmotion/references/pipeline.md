@@ -12,6 +12,8 @@ python3 src/engine/tools/episode.py fix <work>/words.json <work>/script/<code>.t
 mkdir -p public/<id> && ffmpeg -y -i <work>/voice_raw.wav -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 public/<id>/voice.wav
 python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/words.json public/<id>/voice.wav src/videos/<id>/timeline.ts --tail 4
 ```
+- `timeline.py` prints words/s. Compare it with craft.md, Pace, before anything is built on this voice. Too slow: trim pauses in the wav before whisper,
+  or record again with a livelier `--style`. Too fast: cut words.
 - Any TTS works as long as you end with one wav; `tts.py` is the Gemini example. Send only the script text to it.
 - If the voice speaks the style instruction first, trim it and shift every word time by the same amount.
 - Whisper mishears names and writes digits: `episode.py fix` puts the script's words back (the script is right, whisper gives the times). Check its output before `timeline.py`.

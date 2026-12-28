@@ -7,10 +7,42 @@
 - No greeting, no "subscribe", no one-word sentences (TTS garbles them), numbers in words, dialogue read by the narrator ("..., said Tomo").
 - Hedge what is disputed, check facts and list the sources in DESIGN.md; add a safety line when the profile's rule says so.
 - Everything the narrator names must be stageable: an action the rig has, a thing the kit has. A different plot engine from the last videos.
-- Long: five acts, ~1,080-1,200 words. Short: up to ~320-345 words (150-170 s); shorter is fine.
+- Long: five acts, ~1,080-1,200 words. Short: up to ~345 words; budget = seconds x words/s (table below); shorter is fine.
 
 **PULSE**: *Pattern interrupt* (voice says A, picture shows B; a change every 8-12 s), *Urgency* (question + time pressure), *Layered pacing*
 (rising layers, silence before the reveal), *Setup and payoff*, *End echo*.
+
+## Pace: dense, not rushed
+Speed does not separate hits from flops (evidence below). Cut words that do nothing; do not speed up the voice.
+
+| Short in | normal words/s, pauses included | aim | 60 s | 120 s |
+|---|---|---|---|---|
+| English | 2.6-3.6 | 3.0 | ~180 words | ~345 |
+| Indonesian | 2.2-2.8 | 2.5 | ~150 words | ~300 |
+
+Long, English: 2.4-3.3, middle 2.8; Indonesian long videos were not measured. Other languages: measure three channels your viewers watch, then set `PACE = {wps: [min, max]}` in solids.ts.
+
+**Script test, before the voice**
+1. *Hook*: the first word within 0.5 s, sentence 1 done within 6 s; it contains the title's oddity. No greeting, date or background first.
+2. *Reason to stay*: by about word 15 the viewer can say which question is open. Write that question in DESIGN.md.
+3. *Every sentence earns its place*: tag each one NEW (fact), TURN, COST (consequence) or QUESTION. No tag, or it repeats what the picture shows: cut it.
+4. *Open loops*: one main question from the hook to the reveal; each beat before the reveal ends on a smaller question or a turn. Answer every one.
+5. *Chain*: beats join with "but" or "so", not "and then".
+6. *Room to feel*: one new idea per sentence. ~1 s of silence before the reveal; slow down on the reveal and the sad beat. Young children: the low end
+   of the range, fewer scene changes, name who acts.
+7. *Ending*: payoff, echo, stop. No summary, no moral after it, no goodbye. The last shot leads back into second 0.
+
+Warning PACE measures the voice: words/s, a late first word, silence > 1.6 s outside the reveal pause, 9:16 without a new camera key for > 6 s.
+
+**Evidence** (associations, not proof of cause; the script test 3-5 and 7 are craft judgement, not measured)
+- Own sample, Dec 2026: auto-captions of 185 Shorts from 11 animated channels (hand-picked, not random), views compared within each channel. Median 2.98 words/s
+  English (105 Shorts), 2.46 Indonesian (80). Speed against views: rank correlation +0.04 and -0.16, neither significant; 69 long English videos: -0.19,
+  not significant. The ranges above are 10th-90th percentiles.
+- 349 long videos, 36 talking channels: hits 181 words/min, flops 180. Hits more often took up the title's promise and gave a reason to stay early:
+  https://prepublish.ai/blog/youtube-hook-study
+- 28 Shorts over 1 M views: median 3.4 s between cuts, middle half 2.4-4.2 s; no flops compared: https://www.viibeo.com/research/viral-shorts-pacing
+- 160 school children: slow-changing shows were recalled better than fast ones (Wright et al. 1984, scene pace, not speech):
+  https://cdmc.georgetown.edu/wp-content/uploads/2015/03/Wright-Huston-Ross-Calvert-Rollandeli-Weeks-Raessi-Potts-1984.pdf
 
 ## Acting (`stage.ts`)
 - Every framed character: `seq()` with 3 or more pose / expression steps per shot, each cued on a word: `w('letter')`.
