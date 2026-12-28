@@ -30,19 +30,23 @@ K(R.secret, ['nara', 'tomo'], 'MS', 0, 5, 30, {arc: 0, rack: {from: 'nara', to: 
 - Do not put anything near the lens in a `dollyZoom` or `whip` beat: it swells or sweeps over the picture.
 
 ## Switch and gates
-| | plain | `truck` `pushIn` `dollyZoom` `rack` | `shake` `handheld` | `ramp` |
-|---|---|---|---|---|
-| render (default) | | on | on | on |
-| gates (default) | | on | off | off |
-| gates, `CAMLAB=full` | | on | on | off |
-| `camlab: false` / `CAMLAB=0` | all off | | | |
+| | `truck` `pushIn` `dollyZoom` `rack` `ramp` | `shake` `handheld` |
+|---|---|---|
+| render (default) | on | on |
+| gates (default) | on | off |
+| gates, `CAMLAB=full` | on | on |
+| `camlab: false` / `CAMLAB=0` | off | off |
 
-Unlike the motion lab, the gates do measure the four deliberate moves: they decide what is in the frame, and a checker that skips them would
+Unlike the motion lab, the gates do measure the five deliberate moves: they decide what is in the frame, and a checker that skips them would
 pass a cropped face. Shake and handheld are left out because CROP and JITTER would report the effect itself; gate CAMLAB checks instead that
-they do not push a single framed head out of the picture. **The ramp is never gated**: the checkers read staging on the plain clock, so look at the ramped second yourself.
+they do not push a single framed head out of the picture. Inside a ramp
+every per-picture gate (CROP, OCCL, ACTION, FLICKER ...) reads the staging at the ramped story time, the frame the render shows. Only LOGIC walks the plain
+story frames: a ramp shows the same story frames, so bodies overlap in the same places. As in any act, framing is not judged while the camera travels between two keys.
 
-CAMLAB also fails a rack whose ends are out of frame or too close in depth to read, and a `ramp` on a key that is not a whip. Racks to props are not checked.
+CAMLAB also fails a rack whose ends (people, hands, props, carts, cars, meters) are not staged, out of frame or too close in depth to read, and a `ramp`
+on a key that is not a whip. It does not see a prop hidden behind something: look at that still.
 
 ## Limits
 - Truck: the backdrop ring is curved and painted; keep to about 2.5 m.
-- Whip: motion blur is 4 samples, so the fastest frame shows separate copies of a face near the lens.
+- Ramp: motion blur is a few pictures averaged. Inside a ramp the shutter closes until they are at most 3 px apart (`shutter.ts`), so a face near the lens
+  stays one face; the fastest frames are crisp instead of long smears, and the whip's own `blur` carries the speed.

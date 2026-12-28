@@ -40,6 +40,7 @@ import {FORMAT} from '@story/format';
 import {LookLab, labPostDispose, labPostFrame, labPostInit, labTone, resolveLookLab, type LookLabConf} from '../lab/look';
 import {motionLab} from '../lab/motion/LabCharacter';
 import {labOn} from '../lab/motion/flag';
+import {rampShutter} from '../lab/camera/shutter';
 import {glMeter, glMeterLog} from './glmeter';
 import {LOOK_LAB as LOOK_LAB_DEFAULT} from '@style/style';
 import {MOOD as moodAt} from '@story/look';
@@ -322,7 +323,8 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
     return a.key.replace('~', '') !== b.key.replace('~', '') && a.p.distanceTo(b.p) > 0.15 || shotAt(Math.max(0, f - h)).name !== shotAt(f + h).name || a.p.distanceTo(b.p) > 0.3 || speed !== 1 && a.blur + b.blur > 1 || stagePops(f - h, f + h); })();
   const rim = MB && !cutInShutter ? rimSpeed(f) * speed : 0, spin = rim > (MB?.speed ?? 0.05);
   const fast = !!MB && !cutInShutter && (spin || frameSpeed(f, rt) * speed > (MB.speed ?? 0.05) || !!LAB?.fast(st.people));
-  const sh1 = LAB?.shutter && fast ? LAB.shutter(st.people, MB?.shutter ?? 0.5, frameSpeed(f, rt)) : MB?.shutter ?? 0.5;
+  const sh0 = LAB?.shutter && fast ? LAB.shutter(st.people, MB?.shutter ?? 0.5, frameSpeed(f, rt)) : MB?.shutter ?? 0.5;
+  const sh1 = fast && speed !== 1 ? rampShutter(rt, speed, sh0, n) : sh0;   // inside a speed ramp only
   const [pics, sh] = spin ? rimShutter(rim, n, sh1) : [n, sh1];
   const subs = fast ? Array.from({length: pics}, (_, i) => { const o = (i / (pics - 1) - 0.5) * sh; return {f: Math.max(0, f + o * speed), rt: Math.max(0, rt + o / 30)}; }) : undefined;
   return (

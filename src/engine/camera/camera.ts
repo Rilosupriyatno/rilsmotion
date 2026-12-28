@@ -175,9 +175,9 @@ export function solveFit(pts: THREE.Vector3[], anchor: THREE.Vector3, B: Basis, 
 // ---------------- camera lab (engine/lab/camera): nothing below changes for a key without lab options ----------------
 const LAB = camLab();
 let RAMPS: RampAt[] | null = null;
-/** speed ramps around whip keys (renders only: a checker's staging runs on the plain clock). A ramp never leaves its staging beat */
+/** speed ramps around whip keys, in renders and checkers alike. A ramp never leaves its staging beat */
 const ramps = (): RampAt[] => { if (RAMPS) return RAMPS; const R: RampAt[] = [];
-  if (LAB === 'full' && typeof window !== 'undefined') for (const t of TK) for (const k of t.ks) { if (!k.s.ramp || k.s.move !== 'whip') continue;
+  if (LAB !== 'off') for (const t of TK) for (const k of t.ks) { if (!k.s.ramp || k.s.move !== 'whip') continue;
     const r = k.s.ramp === true ? {} : k.s.ramp, c = (k.ts + k.te) / 2, [a, b] = span(shotAt(oldF(c)).name), q = R[R.length - 1];
     const h = Math.min((r.span ?? 1.4) / 2, c - a, b - c, q ? c - q.c - q.h : 9); if (h > 0.1) R.push({c, h, peak: Math.min(2.7, Math.max(1, r.peak ?? 2.4))}); }
   return RAMPS = R; };
@@ -296,6 +296,8 @@ function solvedAt(rt: number): Solved & {u: number; moving: boolean; move?: Move
   const p = lerpV(A.p, B.p, ep), aim = lerpV(A.anchor, B.anchor, ea), fwd = aim.clone().sub(p).normalize();
   return {p, fwd, fov: A.fov + (B.fov - A.fov) * ep, anchor: aim, az: angLerp(A.az, B.az, ea), el: A.el + (B.el - A.el) * ea, u, moving, move: mv, j};
 }
+/** where a rack to `sub` puts the focus (person's head, hand, cart, car, meter, prop); null = it is not in the staging at rt (CAMLAB gate) */
+export const focusPoint = (sub: string, rt: number, cam: THREE.Vector3) => { const q = sampleAt([sub], 'MS', storyF(rt), cam); return q.pts.length ? q.anchor : null; };
 /** focus distance of key j, incl. its rack focus (camera lab) */
 function focusOf(tk: (typeof TK)[number], j: number, rt: number, own: number, p: THREE.Vector3, fwd: THREE.Vector3) {
   const s = tk.ks[j].s, rs = list(s.rack); if (!rs.length) return own;

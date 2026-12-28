@@ -18,8 +18,8 @@
 //             (default 20 %) of the frame height for >= 15 frames (in its shot, if given): the signature element unseen
 //   CARD      a framed person seen from > 28 deg above or > 26 deg below their head (>= 15 frames): the flat 2D rig shows
 //; a deliberate far reveal sets tinyOk on the setup
-//   EXTRA     extras without a story reason, too many, too big, in front of the cast (check_extras.ts)
 //   CAMLAB    experimental camera options: a rack focus that cannot read, a ramp off a whip, a shake that loses the head
+//   EXTRA     extras without a story reason, too many, too big, in front of the cast (check_extras.ts)
 //   STYLE     locked look/motion code (ink, skeleton, hero, expressions, part painters, poses + acts, look pipeline, 2D layer)
 //             differs from references/style_lock.json
 //   DEPTH     a 2D card (kit KOTA_CARDS) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
@@ -28,7 +28,7 @@
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
-import {camAt, applyCam, oldF, charPts, framedWho, ASPECT} from '../camera/camera';
+import {camAt, applyCam, storyF, charPts, framedWho, ASPECT} from '../camera/camera';
 import {check} from './check_framing';
 import {logic} from './check_logic';
 import {life} from './check_life';
@@ -40,8 +40,8 @@ import {bubble} from '../kits/layer2d/paint2d';
 import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
 import {liveLookIssues} from './check_livelook';
-import {extraIssues} from './check_extras';
 import {camLabIssues} from './check_camlab';
+import {extraIssues} from './check_extras';
 import {KOTA_CARDS, kotaSupports} from '../kits/kota/kota';
 import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
 
@@ -66,7 +66,7 @@ const noKit = new Set<string>();   // shots staged without the kota kit: some ga
 const ndc = (v: THREE.Vector3) => v.clone().project(cam);
 const _r = new THREE.Vector3(), _u = new THREE.Vector3();
 for (let fr = 0; fr < TOTAL; fr++) {
-  const rt = fr / 30, f = oldF(rt), st = stage(f), vel = velocities(f, st), c = camAt(rt); applyCam(cam, c);
+  const rt = fr / 30, f = storyF(rt), st = stage(f), vel = velocities(f, st), c = camAt(rt); applyCam(cam, c);
   cam.updateMatrixWorld(); _r.setFromMatrixColumn(cam.matrixWorld, 0); _u.setFromMatrixColumn(cam.matrixWorld, 1);
   if (!(st as any).kota) noKit.add(c.shot);
   // DEPTH: 2D cards near the lens
@@ -140,8 +140,8 @@ for (const kp of KEY_PROPS) if ((propSeen.get(kp.name) ?? 0) < 15)
 // ---- story gates: ACTION SCRIPT SAFE MOTION FLICKER PULSE (check_story.ts) ----
 for (const i of storyIssues()) out.push(i);
 for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, background blur, motion blur (check_livelook.ts)
-for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
 for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera options (check_camlab.ts)
+for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
 
 // ---- framing (every 2nd real frame) ----

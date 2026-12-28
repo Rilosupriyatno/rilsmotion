@@ -53,6 +53,7 @@ then `episode.py srt` and `episode.py chapters` from the offsets file it writes.
 
 Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--props='{"motionblur":false}'`. For the gates: `MOTIONLAB=0` (checks the camera without the landing kicks). Camera lab: `--props='{"camlab":false}'`; gates `CAMLAB=0` (off) or `CAMLAB=full` (with shake and handheld).
 
+`Timeout (30000ms) exceeded rendering the component at frame N` with no open `delayRender()` handle: first check whether the computer slept during the render (macOS: `pmset -g log | grep "Entering Sleep"`), then render again. `caffeinate -i npm run render` stops idle sleep; closing the lid on battery still sleeps.
 
 **Sound library.** `sound.json` knows built-in kinds (synthesised, no files) and `file:<name>` = `public/sfx/<name>.wav`. Those files are media, so they are not in git and neither a new project,
 a migration nor an update carries them; the update and the migration print `SFX: public/sfx has N of M` when some are missing or outdated. Make them once per project and machine:

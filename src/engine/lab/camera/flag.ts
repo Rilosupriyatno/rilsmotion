@@ -1,7 +1,7 @@
 // LAB camera switch.
 //   off   the lab options in TAKES are ignored: the plain engine camera
-//   path  only what moves the camera on purpose: pushIn, dollyZoom, truck, rack (gates default)
-//   full  path + the operator: shake, handheld, ramp (renders default)
+//   path  only what moves the camera or the story on purpose: pushIn, dollyZoom, truck, rack, ramp (gates default)
+//   full  path + the operator: shake, handheld (renders default)
 // Render: --props='{"camlab":false}' = off. Node (gates, tools): CAMLAB=0 = off, CAMLAB=full = shake and handheld measured too.
 import {getInputProps} from 'remotion';
 export type CamLabMode = 'off' | 'path' | 'full';
