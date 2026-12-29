@@ -35,7 +35,7 @@ Add the id (lower case letters / digits) to `Who`, set `HERO`, add its name to `
 
 ## 4. Expressions and acts
 `EXPR` in `engine/chars*/charparts.ts` maps 16 names to eyes + brows + mouth; acts are listed in `ActName` (`engine/chars_full/rig.tsx`). Pick 4-5
-expressions that are *this* hero's default range and note them in the profile. To add an expression, add a row in both files; never repurpose one.
+expressions that are *this* hero's default range and note them in the profile. A missing expression is an engine gap: report it to rilsmotion; never repurpose one.
 
 ## 5. The style
 `src/style/style.ts`: ink colour, outline width, brush direction (`RIBBON`), light per time of day, sky, fog, palette swaps, grade, bloom, and the

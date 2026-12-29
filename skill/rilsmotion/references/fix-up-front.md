@@ -1,6 +1,6 @@
 # Fix up front
 
-Each line cost a re-render once. Put the relevant ones in the brief, and add your own after every review.
+Each line cost a re-render once. Put the relevant ones in the brief, and add your own to the project's AGENTS.md (Lessons) after every review.
 
 | Flaw | Do this from the start |
 |---|---|

@@ -19,6 +19,17 @@ python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/word
 - Whisper mishears names and writes digits: `episode.py fix` puts the script's words back (the script is right, whisper gives the times). Check its output before `timeline.py`.
 - Long: `episode.py split <voice.wav> <words.json> <outdir> <B1_marked.txt> ... <B5_marked.txt>`, then normalise and build a timeline per act; `--tail 4` on the last.
 
+## Engine update: before step 5, and never between the acts of one episode
+```bash
+git -C <rilsmotion> pull                                                                # the checkout the skill was installed from
+python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py . --check                # what would change; changes nothing
+python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                        # commit the project first, so git diff shows the update
+```
+- Your cast, style, videos, locks, profile and own kits are never touched. `references/engine_version.json` records the version: commit it.
+- `STOPPED` = somebody edited an engine file. Nothing was written; the diff is printed. Report it to rilsmotion; `--replace-edits` takes the engine's
+  version and keeps a copy of the edited files in `engine-edits-<time>/`.
+- Afterwards: types, gates and `golden.py compare`. If STYLE or GOLDEN fails, the engine changed the look: ⏸ show stills, don't approve it yourself.
+
 ## Step 5: checks and render (local, the default)
 ```bash
 VIDEO=<id> npm run types && VIDEO=<id> npm run gates
