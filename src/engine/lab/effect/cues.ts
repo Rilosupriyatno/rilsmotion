@@ -13,6 +13,7 @@ export type Sheet = Base & {kind: 'sheet'; size?: number; sheet?: 'burst' | 'smo
 export type Light = Base & {kind: 'light'; i?: number; range?: number; back?: boolean; flicker?: number; orb?: number; attack?: number; release?: number};   // orb = draw the source, radius in m; back = behind the subject: rims all round
 export type Decal = Base & {kind: 'burn' | 'frost'; radius?: number; n?: V3; grow?: number; fade?: number; hot?: number};   // n = surface normal; grow / fade / hot in frames
 export type Bolt = Base & {kind: 'bolt'; to: At; width?: number; jag?: number; branches?: number};
+/** power: 0-1 fades the coat; 1-2.5 thickens it (anime power-up), 1 and below draw exactly the plain coat */
 export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number; strands?: number; motes?: number; attack?: number; release?: number};
 export type Flow = Base & {kind: 'flow'; n?: number; len?: number; radius?: number; rise?: number; width?: number};   // free curl-noise ribbons round a point
 export type Haze = Base & {kind: 'haze'; radius?: number; amp?: number; attack?: number; release?: number};   // amp = px
@@ -34,11 +35,13 @@ export const env = (c: Cue & {attack?: number; release?: number}, f: number, a =
 /** lights a frame shows: the authored ones plus what bolts, auras, charges and bursts give off by themselves */
 export type Lit = {p: V3; color: string; i: number; range: number; back: boolean};
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/** aura light: as `power` up to 1, then it grows slowly (a thick aura must not wash the face out) */
+const aur = (pw: number) => (pw <= 1 ? pw : 1 + 0.3 * Math.min(1.5, pw - 1));
 export function lightsAt(cues: Cue[], f: number): Lit[] {
   const out: Lit[] = [];
   for (const c of cues) { if (!live(c, f)) continue; const color = c.color ?? DEFAULT_COLOR, p = pos(c.at, f), h = held(c, f);
     if (c.kind === 'light') out.push({p, color, i: (c.i ?? 1.2) * env(c, f, 3, 12) * (1 - (c.flicker ?? 0) * hash(h + (c.seed ?? 0))), range: c.range ?? 4, back: !!c.back});
-    if (c.kind === 'aura') out.push({p: [p[0], p[1] + 0.7, p[2]], color, i: 0.75 * (c.power ?? 1) * env(c, f) * (0.88 + 0.12 * hash(h)), range: 3.2, back: true});
+    if (c.kind === 'aura') out.push({p: [p[0], p[1] + 0.7, p[2]], color, i: 0.75 * aur(c.power ?? 1) * env(c, f) * (0.88 + 0.12 * hash(h)), range: 3.2 * (1 + 0.2 * cl((c.power ?? 1) - 1)), back: true});
     if (c.kind === 'charge') { const u = (f - c.f0) / (c.f1 - c.f0); out.push({p, color, i: 1.3 * u * u, range: 1 + 2 * u, back: false}); }
     if (c.kind === 'bolt') { const u = (f - c.f0) / (c.f1 - c.f0), q = pos(c.to, f); out.push({p: [q[0], q[1] + 0.7, q[2] + 0.2], color, i: 2.2 * (1 - 0.6 * u) * (0.7 + 0.3 * hash(h)), range: 5, back: false}); }
     if (c.kind === 'sheet' && c.sheet !== 'smoke') { const u = (f - c.f0) / (c.f1 - c.f0); out.push({p, color, i: 2 * (1 - sm(u * 2.2)), range: 4.5, back: false}); }
