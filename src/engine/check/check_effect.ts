@@ -22,12 +22,12 @@ export function effectIssues(): Issue[] {
   const soft = (key: string, f: number, id: string, msg: string) => { const k = key + id; if (!runs.has(k)) runs.set(k, []); runs.get(k)!.push({kind: 'effect', key, f, msg}); };
   for (let fr = 0; fr < TOTAL; fr++) {
     const f = Math.round(storyF(fr / 30)), on = E.filter((c) => live(c, f)); if (!on.length) continue;
-    for (const [name, kinds, n] of [['decals', ['burn', 'frost'], MAX.decal], ['hazes', ['haze'], MAX.haze], ['shock rings', ['shock'], MAX.ring]] as [string, string[], number][]) {
+    for (const [name, kinds, n] of [['decals', ['burn', 'frost', 'crack'], MAX.decal], ['hazes', ['haze'], MAX.haze], ['shock rings', ['shock'], MAX.ring]] as [string, string[], number][]) {
       const k = on.filter((c) => kinds.includes(c.kind)).length; if (k > n && !full.has(name)) { full.add(name); hard(f, `${k} ${name} at once, only ${n} are drawn`); } }
     const c = camAt(fr / 30), st = stage(f), lights = lightsAt(E, f); applyCam(cam, c); cam.updateMatrixWorld();
     for (const who of framedWho(c.setup.sub)) { const p = st.people.find((q) => q.who === who); if (!p) continue;
       const q = charPts(p, f, c.p), z = q.eyes.distanceTo(c.p), r = q.cheekL.distanceTo(q.cheekR) / 2, ray = eye.copy(q.eyes).sub(c.p).normalize();
-      for (const e of on) { const R = e.kind === 'sheet' ? (e.size ?? 2) * 0.3 : e.kind === 'charge' ? (e.core ?? 0.09) * 1.9 : 0; if (!R) continue;
+      for (const e of on) { const R = e.kind === 'sheet' ? (e.size ?? 2) * 0.3 : e.kind === 'charge' ? (e.core ?? 0.09) * 1.9 : e.kind === 'beam' ? (e.width ?? 0.2) * 1.3 : 0; if (!R) continue;
         const v = new THREE.Vector3(...pos(e.at, f)).sub(c.p), d = v.dot(ray); if (d < z && d > 0 && v.addScaledVector(ray, -d).length() * z / d < R * z / d + r * 0.5) soft(c.key, fr, who + e.kind, `${e.kind} in front of the face of ${who}`); }
       const sum = lights.reduce((a, l) => { const x = 1 - q.eyes.distanceTo(new THREE.Vector3(...l.p)) / l.range; return a + (x > 0 ? l.i * (x > 0.62 ? 1 : x > 0.33 ? 0.67 : 0.34) * (l.back ? 0.55 : 1) : 0); }, 0);
       if (sum > WASH) soft(c.key, fr, who + 'light', `light ${sum.toFixed(1)} on the face of ${who} (max ${WASH}): lower i or move it away`); }

@@ -11,14 +11,20 @@ export type Charge = Base & {kind: 'charge'; radius?: number; core?: number; sti
 export type Shock = Base & {kind: 'shock'; radius?: number; amp?: number; ground?: boolean; impact?: boolean};   // amp = px on the 1920-high frame; impact = 2 two-tone frames
 export type Sheet = Base & {kind: 'sheet'; size?: number; sheet?: 'burst' | 'smoke'};
 export type Light = Base & {kind: 'light'; i?: number; range?: number; back?: boolean; flicker?: number; orb?: number; attack?: number; release?: number};   // orb = draw the source, radius in m; back = behind the subject: rims all round
-export type Decal = Base & {kind: 'burn' | 'frost'; radius?: number; n?: V3; grow?: number; fade?: number; hot?: number};   // n = surface normal; grow / fade / hot in frames
+export type Decal = Base & {kind: 'burn' | 'frost' | 'crack'; radius?: number; n?: V3; grow?: number; fade?: number; hot?: number};   // n = surface normal; grow / fade / hot in frames
 export type Bolt = Base & {kind: 'bolt'; to: At; width?: number; jag?: number; branches?: number};
 /** power: 0-1 fades the coat; 1-2.5 thickens it (anime power-up), 1 and below draw exactly the plain coat */
 export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number; strands?: number; motes?: number; attack?: number; release?: number};
 export type Flow = Base & {kind: 'flow'; n?: number; len?: number; radius?: number; rise?: number; width?: number};   // free curl-noise ribbons round a point
 export type Haze = Base & {kind: 'haze'; radius?: number; amp?: number; attack?: number; release?: number};   // amp = px
 export type Dim = Base & {kind: 'dim'; k?: number; attack?: number; release?: number};
-export type Cue = Charge | Shock | Sheet | Light | Decal | Bolt | Aura | Flow | Haze | Dim;
+export type Beam = Base & {kind: 'beam'; to: At; width?: number; reach?: number; tail?: number; attack?: number; release?: number};   // width = radius in m; reach = frames to get to `to`; tail = metres: a flying shot instead of a standing beam
+export type Slash = Base & {kind: 'slash'; to?: At; radius?: number; dir?: 1 | -1; thick?: number; tilt?: number};   // without `to`: the smear of the swing round `at`; with `to`: the crescent that flies off
+export type Circle = Base & {kind: 'circle'; n?: V3; radius?: number; spin?: number; grow?: number; release?: number};   // n = the way it faces, spin = rad per frame, grow = frames to draw itself
+export type Debris = Base & {kind: 'debris'; n?: number; radius?: number; rise?: number; size?: number; drop?: number};   // stones float up; in the last `drop` frames they fall
+export type Rush = Base & {kind: 'rush'; to: At; n?: number; radius?: number; width?: number};   // speed lines along at -> to
+export type Ghost = Base & {kind: 'ghost'; to: At; n?: number; h?: number};   // n flat silhouettes left behind between two places, h = body height
+export type Cue = Charge | Shock | Sheet | Light | Decal | Bolt | Aura | Flow | Haze | Dim | Beam | Slash | Circle | Debris | Rush | Ghost;
 
 /** how many of each the picture pass can show at once (fixed shader arrays) */
 export const MAX = {light: 6, decal: 4, haze: 3, ring: 3};
@@ -32,6 +38,12 @@ export const held = (c: Cue, f: number, on = c.on ?? 2) => Math.floor((f - c.f0)
 /** 0..1 fade in and out of a cue */
 export const env = (c: Cue & {attack?: number; release?: number}, f: number, a = 5, r = 10) => sm((f - c.f0 + 1) / (c.attack ?? a)) * sm((c.f1 - f) / (c.release ?? r));
 
+const go = (a: V3, b: V3, k: number): V3 => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+/** where a beam ends right now, and how far along it is (0..1) */
+export const beamAt = (c: Beam, f: number): {head: V3; k: number} => { const k = cl((f - c.f0 + 1) / (c.reach ?? 6)); return {head: go(pos(c.at, f), pos(c.to, f), k), k}; };
+/** the flying crescent leaves fast and keeps its speed */
+export const slashAt = (c: Slash, f: number): V3 => (c.to ? go(pos(c.at, f), pos(c.to, f), cl((f - c.f0) / (c.f1 - c.f0))) : pos(c.at, f));
+
 /** lights a frame shows: the authored ones plus what bolts, auras, charges and bursts give off by themselves */
 export type Lit = {p: V3; color: string; i: number; range: number; back: boolean};
 const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
@@ -44,6 +56,9 @@ export function lightsAt(cues: Cue[], f: number): Lit[] {
     if (c.kind === 'aura') out.push({p: [p[0], p[1] + 0.7, p[2]], color, i: 0.75 * aur(c.power ?? 1) * env(c, f) * (0.88 + 0.12 * hash(h)), range: 3.2 * (1 + 0.2 * cl((c.power ?? 1) - 1)), back: true});
     if (c.kind === 'charge') { const u = (f - c.f0) / (c.f1 - c.f0); out.push({p, color, i: 1.3 * u * u, range: 1 + 2 * u, back: false}); }
     if (c.kind === 'bolt') { const u = (f - c.f0) / (c.f1 - c.f0), q = pos(c.to, f); out.push({p: [q[0], q[1] + 0.7, q[2] + 0.2], color, i: 2.2 * (1 - 0.6 * u) * (0.7 + 0.3 * hash(h)), range: 5, back: false}); }
+    if (c.kind === 'beam') { const q = beamAt(c, f), k = env(c, f, 2, 8) * (0.85 + 0.15 * hash(h)); if (c.tail === undefined) out.push({p, color, i: 1.7 * k, range: 3.4, back: false}); out.push({p: q.head, color, i: (c.tail === undefined ? 1.6 : 0.8) * k, range: 3.6, back: false}); }
+    if (c.kind === 'slash' && c.to) out.push({p: slashAt(c, f), color, i: 1.5 * env(c, f, 2, 8), range: 3, back: false});
+    if (c.kind === 'circle') out.push({p: [p[0], p[1] + 0.25, p[2]], color, i: (Math.abs((c.n ?? [0, 1, 0])[1]) > 0.7 ? 0.8 : 0.4) * env(c, f, c.grow ?? 24, c.release ?? 10), range: 2.6, back: Math.abs((c.n ?? [0, 1, 0])[1]) > 0.7});
     if (c.kind === 'sheet' && c.sheet !== 'smoke') { const u = (f - c.f0) / (c.f1 - c.f0); out.push({p, color, i: 2 * (1 - sm(u * 2.2)), range: 4.5, back: false}); }
   }
   return out.filter((l) => l.i > 0.01).sort((a, b) => b.i - a.i).slice(0, MAX.light);
