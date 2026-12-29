@@ -19,6 +19,7 @@ SFX kinds: see SFX below, or 'file:<name>' = public/sfx/<name>.wav from the ears
 The agent cannot listen: it checks loudness and spectrograms, and the user judges by ear.
 """
 import json, re, sys, os, subprocess, wave
+FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 import numpy as np
 
 SR = 48000
@@ -210,10 +211,10 @@ def wav_out(path, x, ch=1):
     x = np.clip(x, -1, 1)
     with wave.open(path, 'wb') as w: w.setnchannels(ch); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x * 32767).astype('<i2').tobytes())
 def wav_in(path):
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True).stdout
+    raw = subprocess.run([FFMPEG, '-v', 'error', '-i', path, '-ac', '1', '-ar', str(SR), '-f', 's16le', '-'], capture_output=True).stdout
     return np.frombuffer(raw, '<i2').astype(np.float64) / 32768
 def lufs(path):
-    err = subprocess.run(['ffmpeg', '-hide_banner', '-i', path, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    err = subprocess.run([FFMPEG, '-hide_banner', '-i', path, '-af', 'ebur128', '-f', 'null', '-'], capture_output=True, text=True).stderr
     m = re.findall(r'I:\s+(-?[\d.]+) LUFS', err); return float(m[-1]) if m else None
 
 def main(vid, out):
@@ -247,7 +248,7 @@ def main(vid, out):
     mix = voice * mv + music * duck * mm * 2 + fx * mf
     tail = read_tail(vid)   # last act: the picture ends at END, so the music fades out over the outro and ends with it
     mix = mix[:N_(END)] if tail else mix[:N_(END + 1.5)]; mix = fadeio(mix, .01, max(2.0, tail * 0.8) if tail else 1.2); wav_out(out + '_mix_raw.wav', mix / (np.abs(mix).max() + 1e-9) * .9)
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out + '_mix_raw.wav', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', str(SR), out + '_mix.wav'], check=True)
+    subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', out + '_mix_raw.wav', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', str(SR), out + '_mix.wav'], check=True)
     os.remove(out + '_mix_raw.wav')
     print(f'{vid}: {len(shots)} shots, {len(cfg.get("sfx", []))} sfx, {len(cfg.get("breaks", []))} breaks -> {out}_mix.wav ({lufs(out + "_mix.wav")} LUFS)')
 
@@ -260,10 +261,10 @@ def sfx_lib():
         subprocess.run(cmd, check=True, capture_output=True)
         if isinstance(v[-1], dict):   # {"rate": r}: play it r times faster (higher, shorter) or slower: one design at several pitches
             out = f'{CODE}/public/sfx/{name}.wav'; tmp = out[:-4] + '_rate.wav'
-            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out, '-af', f'aresample=48000,asetrate={round(48000 * v[-1]["rate"])},aresample=48000', tmp], check=True); os.replace(tmp, out)
+            subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', out, '-af', f'aresample=48000,asetrate={round(48000 * v[-1]["rate"])},aresample=48000', tmp], check=True); os.replace(tmp, out)
         if v[2:3] == ['cut']:   # a sound that rings longer than asked: cut hard at v[1] seconds (e.g. the mosquito goes silent as it lands)
             out = f'{CODE}/public/sfx/{name}.wav'; tmp = out[:-4] + '_cut.wav'
-            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', out, '-t', str(v[1]), '-af', f'afade=t=in:d=0.08,afade=t=out:st={v[1] - 0.05}:d=0.05', tmp], check=True); os.replace(tmp, out)
+            subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', out, '-t', str(v[1]), '-af', f'afade=t=in:d=0.08,afade=t=out:st={v[1] - 0.05}:d=0.05', tmp], check=True); os.replace(tmp, out)
         print('sfx', name, '<-', v[0])
 
 if __name__ == '__main__':

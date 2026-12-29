@@ -8,9 +8,10 @@ The list ships EMPTY. When you like a finished act, add its frames to references
   python3 src/engine/tools/golden.py approve out/golden         # ONLY with the user's OK: these become the reference
   python3 src/engine/tools/golden.py compare out/golden references/golden_frames
   python3 src/engine/tools/golden.py jobcmd > job.cmd           # the same render as a Windows batch file, for a remote render host
-Needs numpy and ffmpeg.
+Needs numpy and ffmpeg (set FFMPEG=<full path> where the bare name does not work).
 """
 import json, os, shutil, subprocess, sys
+FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,7 +27,7 @@ def name(f):
 def load(p):
     """the frame as raw RGB at 320 px wide (both frames of a pair share the aspect, so the arrays line up)"""
     if not os.path.exists(p): return np.zeros(0, np.uint8)
-    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-vf', 'scale=320:-2', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True)
+    r = subprocess.run([FFMPEG, '-v', 'error', '-i', p, '-vf', 'scale=320:-2', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], capture_output=True)
     return np.frombuffer(r.stdout, np.uint8)
 
 def main():
@@ -44,15 +45,18 @@ def main():
             out += [f"set VIDEO={f['video']}", f"call npx remotion still src/index.ts Video out/golden/{name(f)} --frame={f['frame']} --scale=0.3"]
         sys.stdout.write('\r\n'.join(out) + '\r\n'); return
     if cmd == 'compare':
+        # the approved PNGs in the reference folder are the list: it works on a render host that has no golden_frames.json
         new, ref = sys.argv[2], sys.argv[3]; bad = 0
-        for f in frames():
-            a, b = load(os.path.join(new, name(f))), load(os.path.join(ref, name(f)))
+        refs = sorted(n for n in os.listdir(ref) if n.endswith('.png') and not n.startswith('.'))
+        if not refs: sys.exit(f'GOLDEN: no reference PNGs in {ref}')
+        for n in refs:
+            a, b = load(os.path.join(new, n)), load(os.path.join(ref, n))
             if a.size == 0 or a.size != b.size:
-                print(f'GOLDEN FAIL {name(f)}: missing or size differs'); bad += 1; continue
+                print(f'GOLDEN FAIL {n}: missing or size differs'); bad += 1; continue
             d = float(np.abs(a.astype(np.int16) - b.astype(np.int16)).mean())
             ok = d <= THR; bad += 0 if ok else 1
-            print(f"{'ok  ' if ok else 'FAIL'} {name(f):40s} diff {d:.2f} (max {THR})")
-        print(f"GOLDEN: {'PASS' if not bad else 'FAIL'}  frames={len(frames())} failed={bad}"); sys.exit(1 if bad else 0)
+            print(f"{'ok  ' if ok else 'FAIL'} {n:40s} diff {d:.2f} (max {THR})")
+        print(f"GOLDEN: {'PASS' if not bad else 'FAIL'}  frames={len(refs)} failed={bad}"); sys.exit(1 if bad else 0)
     if cmd == 'approve':
         src = sys.argv[2]; dst = os.path.join(os.path.dirname(LIST), 'golden_frames'); os.makedirs(dst, exist_ok=True)
         for f in frames(): shutil.copy(os.path.join(src, name(f)), os.path.join(dst, name(f)))
