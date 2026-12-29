@@ -1,12 +1,13 @@
-// EFFECT LAB showcase: no voice; the captions name the effect on screen (one beat per effect, then all of them in one move).
+// EFFECT LAB showcase: no voice; the captions name the effect on screen (one beat per effect, then all of them in one move, then one beat per power move).
 export const FPS = 30;
 export const WORDS: [string, number, number][] = [['anticipation', 0.3, 3.2], ['shockwave', 3.8, 6.0], ['flipbook', 6.8, 8.9], ['dynamic', 9.8, 10.6], ['light', 10.7, 12.4], ['burn', 13.3, 14.1], ['decal', 14.2, 16.4],
-  ['branching', 17.3, 18.1], ['bolts', 18.2, 19.4], ['curl', 20.3, 21.1], ['noise', 21.2, 23.4], ['refraction', 24.3, 26.4], ['frost', 27.3, 28.1], ['spread', 28.2, 30.4], ['together', 31.3, 34.6]];
-export const CAPS: [number, number][] = [[0, 0], [1, 1], [2, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 11], [12, 13], [14, 14]];
-export const SHOT_REAL: Record<string, number> = {antic: 0, shock: 3.5, flip: 6.5, light: 9.5, burn: 13, bolt: 17, curl: 20, haze: 24, frost: 27, all: 31};
+  ['branching', 17.3, 18.1], ['bolts', 18.2, 19.4], ['curl', 20.3, 21.1], ['noise', 21.2, 23.4], ['refraction', 24.3, 26.4], ['frost', 27.3, 28.1], ['spread', 28.2, 30.4], ['together', 31.3, 34.6],
+  ['beam', 36.3, 39.4], ['slash', 40.3, 42.8], ['power', 43.8, 45.2], ['up', 45.3, 47.6], ['magic', 48.8, 50.2], ['circle', 50.3, 52.4], ['stretch', 53.3, 54.2], ['punch', 54.3, 55.8], ['flash', 56.8, 57.6], ['step', 57.7, 59.4]];
+export const CAPS: [number, number][] = [[0, 0], [1, 1], [2, 2], [3, 4], [5, 6], [7, 8], [9, 10], [11, 11], [12, 13], [14, 14], [15, 15], [16, 16], [17, 18], [19, 20], [21, 22], [23, 24]];
+export const SHOT_REAL: Record<string, number> = {antic: 0, shock: 3.5, flip: 6.5, light: 9.5, burn: 13, bolt: 17, curl: 20, haze: 24, frost: 27, all: 31, beam: 36, slash: 40, power: 43.5, spell: 48.5, punch: 53, flash: 56.5};
 export const SHOT_START: Record<string, number> = Object.fromEntries(Object.entries(SHOT_REAL).map(([k, t]) => [k, t * 30]));
 export const WORDS_REAL = WORDS;
-export const END_REAL = 36;
+export const END_REAL = 60;
 export const OLD_TOTAL = END_REAL * 30;
 export const VOICE_END = END_REAL;
 export const WARP: [number, number][] = [[0, 0], [END_REAL, END_REAL]];
