@@ -35,33 +35,52 @@ export const EFFECTS: Cue[] = [
 | cracks | `crack` | `radius` 1.6 m, `grow` 34, `hot` 200 | a decal like `burn`, counts in the same 4 |
 | stones | `debris` | `n` 18, `radius` 1.15, `rise` 1.5 m | float up, fall in the last `drop` frames. None in front of the person |
 | speed lines | `rush` (`at` -> `to`) | 7-9 frames, `radius` 0.2-0.5 m | start them 0.45 m ahead of the body or they cross the face |
-| afterimages | `ghost` (`at` -> `to`) | 20 frames, `n` 3 | plain silhouettes that tear into strips; `h` = body height |
+| afterimages | `ghost` (`at` -> `to`, `who`, `pose`, `view`) | 20 frames, `n` 3 | the person's own drawing (hat, hair, clothes) in one pose and three tones of the colour, tearing into strips. No face |
 
 Common: `color` (one per power, saturated: `#3f9dff`, `#a45cff`, `#ff7a1f`), `seed`, `on` (new drawing every n frames, default 2).
 Limits per frame: 6 lights (the strongest win), 4 decals, 3 hazes, 3 shock rings.
 
 ## Power moves
-The body half is in `moves.ts`: one function per move, spread on the person. They pose the whole rig (`lab` of the motion lab), so they replace
-`over`, `act` and `view` while they run and give `{}` outside their frames. The light half are cues with the same frame numbers.
+`moves.ts` gives both halves of a move: the body (a pose of the whole rig, so it replaces `over`, `act` and `view` while it runs) and the cues, scaled to
+whoever makes it.
 
 ```ts
-import {castBeam, handOf} from '../../engine/lab/effect/moves';
-const body = (f: number) => castBeam(f, GO - 44, GO, GO + 46), P: V3 = [-0.75, 0, 5], palm = handOf(body(GO + 6), P);
-// stage(f):  {who, p: P, view: 'side', dir: 1, act: 'idle', ...body(f)}
-// EFFECTS:   {kind: 'charge', f0: GO - 38, f1: GO, at: (f) => handOf(body(f), P)}, {kind: 'beam', f0: GO + 2, f1: GO + 48, at: palm, to: [4.2, palm[1], 5]}
+import {beamMove} from '../../engine/lab/effect/moves';
+const P: V3 = [-0.75, 0, 5], M = beamMove({who: HERO, p: P, f0: GO - 44, go: GO, view: 'side', dir: 1, color: '#3f9dff'});
+export const EFFECTS: Cue[] = [...M.cues];
+// stage(f):  {who: HERO, p: P, view: 'side', dir: 1, act: 'idle', ...M.body(f)}
 ```
 
-| Move | Body | Cues | Start with | Notes | In the spirit of |
-|---|---|---|---|---|---|
-| gather, hold, release | `castBeam` | `charge` at the hand, `beam`, `shock` | 44 frames of gather, beam at `GO + 2` | the charge follows the hand at the hip; the shaft pushes the body back | Dragon Ball |
-| power up | `powerUp` | `debris`, `crack`, `aura` 0.8 then 2, `shock` with `impact` | 50 frames, front view | fists down, shaking harder, then arms flung wide. Stones and cracks come before the burst | Dragon Ball |
-| flying slash | `castSlash` | `slash` twice (swing, then with `to` from `GO + 3`) | 24 frames | arm back over the head, body falls into the cut. The shortest wind-up of the set | Bleach |
-| chant and circle | `castSpell` | `circle` on the ground and at the palm, 3 `beam` with `tail` | 60 frames | eyes closed, calm, no crouch: the opposite of `powerUp`. Shots 7 frames apart | Mushoku Tensei |
-| stretch punch | `stretchPunch` | `rush`, `sheet`, `shock` | 26 frames, `len` 2.7 | `len` = arm length (1 = normal), fist grows. Keep the burst 0.25 m behind the fist or it hides it | One Piece |
-| flash step | `flashStep` (gives `p` too) | `ghost`, `rush` | `gone` 4 | not drawn for `gone` frames. With a lab off the person walks over instead | Bleach, Naruto |
+`view: 'side'` throws to the left or right (`dir`). `view: 'front'` comes at the camera, turned three-quarter toward `dir`; `turn: 0` = straight.
+`aim` = where it flies, in metres from the hand. Every body also exists alone (`castBeam`, `castSlash`, ...) for your own cues; `handOf` says where its hand is.
 
-Frame the ground the move covers, not only the person: `PROPS = {lane: [[0, 0.7, 5], [1, 0.7, 0.2]]}`, `K(t, ['nara', 'prop:lane'], 'FS', ...)`.
-`handOf(body, p, 'R' | 'L', scale)` holds for a camera near azimuth 0; `scale` is the `scale` of the character's look.
+| Move | Call | Start with | Side | Front | In the spirit of |
+|---|---|---|---|---|---|
+| gather, hold, release | `beamMove` | 40-44 frames to `go` | hands to the hip, then a shaft across the picture | the shaft comes past the lens | Dragon Ball |
+| power up | `powerMove` (needs `end`) | 50 frames; front and `turn: 0` unless told otherwise | chest out, head back, arms flung behind | fists down, shaking harder, then arms wide. Stones and cracks come before the burst | Dragon Ball |
+| flying slash | `slashMove` | 24 frames, the shortest wind-up | arm back over the head, the body falls into the cut | cut across the body, the crescent grows toward the lens | Bleach |
+| chant and circle | `spellMove` | 50-60 frames, calm, no crouch | circle at the palm seen as an ellipse, 3 shots through it | circle flat to the camera, the shots are balls | Mushoku Tensei |
+| stretch punch | `punchMove` | 26 frames | `len` 2.7 = arm length | `len` 9 = size of the fist, drawn with knuckles | One Piece |
+| flash step | `flashMove` (`from`, `to`; the body gives `p`) | `gone` 4 | low and sliding to a stop | `to` may be nearer to the camera: far away, then right here | Bleach, Naruto |
+| hand seals | `sealMove` (`seals`: any row of `SEALS`) | 9-10 frames per sign, `still` 8 | same signs in front of the body | medium shot, then cut wide for the burst | Naruto |
+
+- Hand seals: `ball`, `spire`, `fan`, `cross`, `window`, `horns`, `slab`, `claws` (`engine/lab/motion/hands.ts`). Each is one drawing of both hands with its own
+  outline. Below 7 frames per sign the row turns into flicker. Put neighbours with different outlines next to each other; `sealAt` gives the sign for a sound cue.
+- Expression `shout` (a wide open mouth, any act: `expr: 'shout'`) is peak-only, like `rage`.
+- Stretch punch: the burst starts two frames after the fist arrives and stays behind it. Keep that order in your own cues or the fist drowns in light.
+- Frame the ground the move covers, not only the person: `PROPS = {lane: [[0, 0.7, 5], [1, 0.7, 0.2]]}`, `K(t, [HERO, 'prop:lane'], 'FS', ...)`.
+- Gates: `MOVE` (hard) = a beam or charge that starts away from every hand; `move` (soft) = head or hand of a posed person off screen for 6 frames. The camera
+  solver and the other gates still see the act's own pose: they do not know that somebody crouches or reaches.
+
+What is left when something is switched off:
+
+| Off | Body | Light |
+|---|---|---|
+| effect lab | the act's own pose; a flash step walks | none |
+| motion lab | same; `powerMove` plays the rig's own `flex` and `cheer` | cues marked `body: true` (all moves but `powerMove`) are not drawn; everything else plays |
+| look lab | unchanged | unchanged |
+
+An act that exports `MOTION_LAB = false` from its set must not use moves: the cues only look at the `motionlab` switch.
 
 ## How it works
 One pass (`pass.ts`) between the lens blur and the tone curve. Effects live in their own transparent layer, hidden by the main depth buffer, so
@@ -70,18 +89,12 @@ there. Lights act on the finished picture: no shader recompile, and the unlit 2.
 Simulations (`bake.ts`) are computed once with fixed seeds: no files, no dependencies. Noise is hashed from frame and seed: no `Math.random`, no `Date`.
 
 ## Works / does not
-- Works: aura, bolts, frost, wind-up + shock + impact frames, scorch, all six power moves on the standard body.
-- Weak: refraction alone (support it with dim or an aura); `ghost` is a plain silhouette, not the character's own outline (no hat, no hair).
-- Not made: hand seals. Hands are balls of 3 cm without fingers, so a quick row of signs reads as clapping.
-- Tried and dropped: bright contour lines in the haze (looked like scratches), ribbons over the face, scene point lights (people are unlit cards, they stayed dark).
-- Lights throw no shadows. A face near a strong coloured light takes its hue; skin is back when the light goes.
-- Decals need a flat surface within 10 cm of `at`; they do not wrap round an edge or follow a moving prop.
-- Effects are drawings: motion-blur layers share one, so an effect never blurs, not even on a fast camera.
-- The side-view moves throw to the left or right (`dir`), never at the camera or away from it. `powerUp` is front view only.
-- The mouth of the scream is the rig's gritted teeth; there is no wide open one.
-- With only the motion lab off the bodies stand still while the cues still play: switch off `effectlab` as well for a clean picture.
+- Works: aura, bolts, frost, wind-up + shock + impact frames, scorch, all seven power moves, side and front, tried on body scale 1 and on 0.66 (side views, seals) or 0.97 (front views).
+- Weak: refraction alone (support it with dim or an aura); front view of `flashMove` with a short distance (the afterimages overlap).
+- A very small body (scale under 0.7): the ball of a beam comes close to the mouth. Lower `width` in your own cue.
 - `windUp` replaces `over`: do not combine it with a `flight.ts` move on the same frames. Like the rest of the motion lab, gates see an upright person.
 
 ## Gate EFFECT
 Fails: a cue that ends before it starts, more decals / hazes / rings than can be drawn, impact frames closer than 10 frames (strobing).
+`MOVE` / `move`: see Power moves.
 Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more.
