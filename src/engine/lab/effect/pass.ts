@@ -33,6 +33,26 @@ const QUADS = {
     float e0 = cut(0.0, s), e1 = cut(0.075, s), e2 = cut(0.20, s), e3 = cut(0.42, s);
     vec3 hot = mix(col, vec3(1.0), 0.72) * 1.75; vec3 c = mix(hot, col * 1.25, e1); float al = mix(0.95, 0.72, e1); c = mix(c, col * 0.8, e2); al = mix(al, 0.42, e2); al = mix(al, 0.16, e3);
     al *= e0 * smoothstep(0.0, 0.10, y) * a.z * seen(vZ, 0.04); gl_FragColor = vec4(c * al, al * 0.8); }`,
+  // the same coat thickened (power > 1, its own shader so power <= 1 stays bit-exact). As u grows the curl-torn teardrop gives way to a
+  // steady egg (widest at the shoulders, pointed above the head) whose edge is a sawtooth of sharp tongues that scroll up; one row = one
+  // span, so nothing breaks off. Cel bands: white rim, bright band, saturated body, white-blue core round the person.
+  // a.w = u 0..1 (power 1..2.5); b.z = surge 0..1; b.w = 1 the outer coat behind (rim and one band only)
+  auraX: `void main() { float u = a.w, t = a.x, o = b.w, y = vUv.y, X = (vUv.x - 0.5) * b.x; vec2 p = vec2(X, y * b.y);
+    vec2 q = p * 2.1 + vec2(a.y * 9.0, -t * 0.105); vec2 w = curl2(q) * 0.12 + curl2(q * 2.3 + 5.0) * 0.045; vec2 pc = p + w * (0.25 + 1.3 * y);
+    float yc = pc.y / b.y, pr = (0.60 + 0.32 * sin(clamp(yc * 1.9, 0.0, 1.57))) * pow(clamp(1.0 - yc, 0.0, 1.0), 0.62) * (0.45 + 0.55 * smoothstep(0.0, 0.22, yc)) * smoothstep(-0.02, 0.05, yc);
+    float tong = vn(vec2(pc.x * 5.2 + a.y, pc.y * 1.5 - t * 0.17)) - 0.5, dc = b.x * 0.40 * pr * (1.0 + tong * (0.35 + 1.1 * yc)) * smoothstep(1.0, 0.86, y) - abs(pc.x);
+    float sx = X + b.x * 0.025 * sin(t * 0.045 + a.y * 4.0) * y * y, side = step(0.0, sx), sh = 0.46, xs = (y - sh) / (1.0 - sh);
+    float egg = y < sh ? 0.62 + 0.38 * sin(y / sh * 1.5708) : (1.0 - xs) * (1.0 + 0.9 * xs);
+    float A = (0.10 + 0.22 * y) * (1.0 - 0.6 * smoothstep(0.85, 1.0, y)), r = abs(sx) / (b.x * 0.40) - egg * (1.0 + 0.07 * b.z);
+    float ph = y * 7.0 - t * (0.16 + 0.05 * u) + a.y * 3.0 + side * 0.5 - max(r, 0.0) * 4.0, n = floor(ph), tooth = pow(fract(ph), 1.7) * (0.45 + 0.55 * h21(vec2(n, side * 31.7 + a.y)));
+    float dn = b.x * 0.40 * (A * tooth * smoothstep(-0.12, 0.0, r) - r);
+    float d = mix(dc, dn, smoothstep(0.0, 0.4, u)); if (d < -0.02) discard; float s = d / (b.x * 0.4);
+    float e0 = cut(0.0, s), e1 = cut(mix(0.06 + 0.03 * u, 0.045, o), s), e2 = cut(0.17 + 0.03 * u, s), e3 = cut(0.50, s);
+    vec3 hot = mix(col, vec3(1.0), 0.72) * 1.75 * (1.0 + 0.3 * u * b.z), c = mix(hot, col * 1.45, e1); float al = mix(0.95, 0.85, e1);
+    c = mix(c, col * 1.05, e2); al = mix(al, 0.52 + 0.08 * u, e2); float e4 = e3 * (1.0 - smoothstep(0.55, 0.72, y)); c = mix(c, mix(col, vec3(1.0), 0.5) * 1.5, e4); al = mix(al, 0.75, e4);
+    float sk = vn(vec2(X * 14.0 + a.y * 5.0, y * 2.0 - t * 0.09)); c = mix(c, col * 1.7, (1.0 - o) * cut(0.80, sk) * e2 * (1.0 - e3));
+    if (o > 0.5) { c = mix(mix(col, vec3(1.0), 0.45) * 1.4, col * 1.3, e1); al = mix(0.85, 0.5, e1) * (1.0 - e2); }
+    al *= e0 * smoothstep(0.0, 0.10, y) * a.z * seen(vZ, 0.04); gl_FragColor = vec4(c * al, al * 0.8); }`,
   // the gathering point: hard white core, cel ring that closes in, four-point star
   core: `void main() { vec2 p = (vUv - 0.5) * 2.0; float r = length(p), k = a.z; float body = 1.0 - cut(b.z, r), halo = 1.0 - cut(b.z * 1.9, r), ring = (1.0 - cut(a.w + 0.012, r)) * cut(a.w - 0.012, r);
     vec2 s = abs(p); float star = 1.0 - cut(b.w, s.x * s.y * 40.0 + 0.55 * r * r); star *= step(0.001, b.w);
@@ -164,9 +184,19 @@ export class EffectLabPass extends Pass {
           if (!smoke) for (let i = 0; i < 16; i++) { const h = i * 5.9 + seed, g = hash(h) * 6.283, x = 1 - Math.pow(1 - cl(T / len * 1.5), 2.5), r = s * (0.22 + 0.42 * hash(h + 1)) * x, l = s * 0.10 * (1 - x) + 0.01, at = (q: number): V3 => [p[0] + Math.cos(g) * q, p[1] + Math.sin(g) * q * 0.8 - 0.5 * x * x * hash(h + 2) * s * 0.2, p[2] + 0.1]; if (x < 1) R.add([at(r), at(r + l / 2), at(r + l)], (y) => 0.02 * Math.sin(y * Math.PI) * (1 - x) + 0.003, col, 1, 0.55, eye); } break; }
         case 'bolt': { const step = c.on ?? 3, n = held(c, f, step) / step, w = (c.width ?? 0.035) * (1 - 0.55 * v), fade = v > 0.65 && n % 2 ? 0.35 : 1; for (const b of bolt(p, pos(c.to, f), seed * 17.3 + n * 3.1, c.jag ?? 0.2, c.branches ?? 5)) R.add(b.pts, (x) => w * b.w * (1 - (b.w < 1 ? 0.85 : 0.35) * x), col, fade, 0.5, eye);
           const q = pos(c.to, f); for (let i = 0; i < 9; i++) { const h = i * 3.7 + n * 11 + seed, g = hash(h) * 6.283, l = 0.12 + 0.35 * hash(h + 1), at = (x: number): V3 => [q[0] + Math.cos(g) * x, q[1] + 0.03 + x * hash(h + 2), q[2] + Math.sin(g) * x]; R.add([at(l * 0.4), at(l * 0.7), at(l)], (x) => 0.012 * (1 - x), col, fade, 0.6, eye); } break; }
-        case 'aura': { const k = env(c, f), W = c.w ?? 1.7, H = c.h ?? 2.3, pw = c.power ?? 1; const g = Math.atan2(eye.x - p[0], eye.z - p[2]); this.q('aura', [p[0] - Math.sin(g) * 0.22, p[1] - 0.04 + H * (0.55 + 0.45 * k) / 2, p[2] - Math.cos(g) * 0.22], W, H * (0.55 + 0.45 * k), col, [T, seed, k * cl(pw), 0], [W, H, 0, 0], 'up', 0);
-          this.strands(p, c.strands ?? 5, T, 12, W * 0.36, 0.022, 1, 0.014, col, k, eye);
-          for (let i = 0; i < (c.motes ?? 14); i++) { const life = 34, a = T / life + hash(i * 2.9 + seed), x = a % 1, h = i * 4.1 + Math.floor(a) * 7.9, S = strand(p, i + 40, x * 30, 1, W * 0.45, 0.034, 0.4), s = 0.022 * Math.sin(x * Math.PI) * (0.5 + hash(h)); const q = S[S.length - 1]; R.add([[q[0], q[1] - s * 1.8, q[2]], q, [q[0], q[1] + s * 1.8, q[2]]], (y) => s * Math.sin(y * Math.PI), col, k, 0.6, eye); } break; }
+        case 'aura': { const k = env(c, f), pw = c.power ?? 1, u = cl((pw - 1) / 1.5), W = (c.w ?? 1.7) * (1 + 0.22 * u), H = (c.h ?? 2.3) * (1 + 0.08 * u), Hk = H * (0.55 + 0.45 * k), g = Math.atan2(eye.x - p[0], eye.z - p[2]);
+          // power > 1: the coat breathes in quick surges (a fresh one every 9-16 frames), an outer coat goes behind, sparks shoot up the sides
+          const per = 9 + Math.floor(7 * hash(Math.floor(T / 16) + seed)), fl = u ? Math.pow(1 - (T % per) / per, 3) : 0, back = (d: number): V3 => [p[0] - Math.sin(g) * d, p[1] - 0.04 + Hk / 2, p[2] - Math.cos(g) * d];
+          if (u) this.q('auraX', back(0.3), W * 1.22, Hk * 1.04, col, [T, seed + 3.7, k * 0.8, u], [W * 1.22, H * 1.04, fl, 1], 'up', -1);
+          this.q(u ? 'auraX' : 'aura', back(0.22), W, Hk, col, [T, seed, k * cl(pw), u], [W, H, fl, 0], 'up', 0);
+          this.strands(p, (c.strands ?? 5) + Math.round(4 * u), T, 12, W * 0.36, 0.022 * (1 + u), 1, 0.014, col, k, eye);
+          for (let i = 0; i < Math.round((c.motes ?? 14) * (1 + 1.6 * u)); i++) { const life = 34 - 14 * u, a = T / life + hash(i * 2.9 + seed), x = a % 1, h = i * 4.1 + Math.floor(a) * 7.9, S = strand(p, i + 40, x * 30, 1, W * 0.45, 0.034 * (1 + 1.4 * u), 0.4), s = 0.022 * (1 + 0.4 * u) * Math.sin(x * Math.PI) * (0.5 + hash(h)); const q = S[S.length - 1]; R.add([[q[0], q[1] - s * 1.8, q[2]], q, [q[0], q[1] + s * 1.8, q[2]]], (y) => s * Math.sin(y * Math.PI), col, k, 0.6, eye); }
+          if (u) { this.q('ring', [p[0], p[1] + 0.03, p[2]], W * 0.85, W * 0.85, col, [T, seed + Math.floor(T / 3) * 0.37, 0.78, 0.10 + 0.06 * fl], [0, 0, 0.6 * k * u, 0], 'flat', 1);
+            for (let i = 0; i < Math.round(10 * u); i++) { const a = T / 8 + hash(i * 3.3 + seed), x = a % 1, h = i * 7.7 + Math.floor(a) * 5.3 + seed, g = hash(h) * 6.283, r = W * (0.3 + 0.25 * hash(h + 1)), l = 0.1 + 0.2 * hash(h + 2), y0 = 0.02 + 0.35 * x;
+              const at = (dy: number): V3 => [p[0] + Math.cos(g) * r, p[1] + y0 + dy, p[2] + Math.sin(g) * r * 0.6]; R.add([at(0), at(l / 2), at(l)], (y) => 0.012 * (1 - y), col, k * Math.sin(x * Math.PI), 0.7, eye); } }
+          if (u) for (let i = 0; i < Math.round(14 * u); i++) { const life = 10, a = T / life + hash(i * 6.1 + seed), x = a % 1, h = i * 5.3 + Math.floor(a) * 9.1 + seed, side = (h % 2 < 1 ? -1 : 1) * W * (0.24 + 0.22 * hash(h)), z = (hash(h + 1) - 0.5) * 0.3, y0 = 0.1 + H * (0.2 + 1.0 * x) * (0.7 + 0.3 * hash(h + 2)), l = 0.16 + 0.22 * hash(h + 3);
+            const at = (dy: number): V3 => [p[0] + Math.cos(g) * side - Math.sin(g) * z, p[1] + y0 + dy, p[2] - Math.sin(g) * side - Math.cos(g) * z]; R.add([at(-l), at(-l / 2), at(0)], (y) => 0.011 * y, col, k * Math.sin(x * Math.PI), 0.7, eye); }
+          break; }
         case 'flow': this.strands(p, c.n ?? 14, T, c.len ?? 18, c.radius ?? 1, c.rise ?? 0.012, 0.5, c.width ?? 0.018, col, env(c as Cue, f), eye, seed); break;
         case 'haze': if (nh < MAX.haze) { const s = scr(p), z = depth(p), r = c.radius ?? 0.8; (u.hP.value as THREE.Vector4[])[nh].set(s[0], s[1], z - 0.1, tall(r, z)); (u.hQ.value as THREE.Vector4[])[nh++].set((c.amp ?? 30) * env(c, f, 8, 12), 0, 1.35, seed * 3.1); } break;
         case 'burn': case 'frost': if (nd < MAX.decal) { const fr = c.kind === 'frost', grow = c.grow ?? (fr ? 45 : 4), left = c.f1 - f, keep = cl(left / (c.fade ?? 30)), g = cl((t + 1) / grow); (u.dP.value as THREE.Vector4[])[nd].set(p[0], p[1], p[2], c.radius ?? 1); (u.dN.value as THREE.Vector4[])[nd].set(...(c.n ?? [0, 1, 0]), fr ? 1 : 0); (u.dC.value as THREE.Color[])[nd].copy(color(c.color ?? (fr ? '#9fd8ff' : '#ff6a1c')));
