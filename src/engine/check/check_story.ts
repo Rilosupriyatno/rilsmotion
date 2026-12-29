@@ -148,12 +148,13 @@ export function storyIssues(): Issue[] {
 
   // ---- FLOAT / SEAT / HANG (kota kit props and sitters)
   const floatHits = new Map<string, number[]>(), seatHits = new Map<string, number[]>(), hangHits = new Map<string, number[]>();
+  const SUPPORTS: typeof kotaSupports = (SOL as any).SUPPORTS ?? kotaSupports;   // an act on a project's own version of the kota kit exports that kit's supports in solids.ts
   const FLIGHT: {who: string; shots: string[]; why: string}[] = (SOL as any).FLIGHT ?? [];
   const declared = (shot: string, who: string) => FLIGHT.some((x) => x.who === who && x.shots.includes(shot));
   const hit = (m: Map<string, number[]>, k: string, fr: number) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(fr); };
   for (let fr = 0; fr < F; fr += 2) {
     const st = S[fr], kk = st.kota; if (!kk) continue;
-    const sup = kotaSupports(kk), shot = shotOf(fr / 30), people = st.people ?? [];
+    const sup = SUPPORTS(kk), shot = shotOf(fr / 30), people = st.people ?? [];
     const onFloorOrSupport = (x: number, z: number, bottom: number) => Math.abs(bottom) < 0.05 ||
       sup.some((u) => u.kind !== 'wall' && x >= u.x[0] && x <= u.x[1] && z >= u.z[0] && z <= u.z[1] && Math.abs(bottom - u.y) < 0.05) ||
       sup.some((u) => u.kind === 'wall' && x >= u.x[0] && x <= u.x[1] && z >= u.z[0] - 0.15 && z <= u.z[1] + 0.15 && bottom >= u.y - 0.05 && bottom <= (u.y1 ?? 9));

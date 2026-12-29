@@ -20,7 +20,7 @@
 | LIVELOOK | set.tsx lacks `GROUND_AT`, `DOF_MIN` >= 15 or `MOTION_BLUR` |
 | STYLE | a region you locked has changed (empty lock = passes), or can no longer be found |
 
-FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. In other sets the run prints `NOT CHECKED for this kit` with the shots:
+FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. (An act on your own version of that kit exports its supports in solids.ts: `export {kotaSupports as SUPPORTS} from '<your kit>'`.) In other sets the run prints `NOT CHECKED for this kit` with the shots:
 check those by eye.
 
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes

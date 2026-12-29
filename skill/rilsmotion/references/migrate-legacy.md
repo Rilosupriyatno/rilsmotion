@@ -17,7 +17,7 @@ Before `--apply`, render a few "before" stills: the lineup act from the front an
 | cast rows, own hats, own painters, `NAMES`, own gate words | `src/cast/cast.ts`, the rows copied as they were |
 | ink, line, brush, face values | `src/style/style.ts`. Light and colour are only compared: `DIFFERENT` = copy those values over by hand |
 | `src/engine/kits/` | `src/engine/kits_legacy/`, unchanged and yours. The acts import from there, so old sets look the same; new acts can use the current `src/engine/kits/` |
-| acts | same files; `tsconfig.json` gets the new aliases, `set.tsx` one line that turns the look and motion labs off. Remove the line in a new act to get them |
+| acts | same files; `tsconfig.json` gets the new aliases, `set.tsx` one line that turns the look and motion labs off. Remove the line in a new act to get them. `solids.ts` of acts on the kota kit exports that kit's `SUPPORTS` for the FLOAT and SEAT gates |
 | other edits in engine files | replaced by the engine; yours are in `engine-edits-<time>/` |
 | root config | the engine's, with your extra scripts and packages; the old files are in `references/before_rilsmotion/` |
 
