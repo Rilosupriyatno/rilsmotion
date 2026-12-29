@@ -25,11 +25,11 @@ export const EFFECTS: Cue[] = [
 | dynamic light | `light` | `i` 1.2-2, `range` 3-5 m | flat light bands plus a rim on the side of the light. `orb: 0.07` draws the source; `back` = from behind, rim all round. Bolts, auras, charges and bursts light by themselves |
 | burn decal | `burn` | `radius` 0.5-0.8 m, `hot` 50, `fade` 26 | glowing cracks cool, the soot stays, then breaks up. `n` = surface normal (default: ground) |
 | branching bolts | `bolt` (`at` -> `to`) | 9-18 frames, `branches` 6, new drawing every 3 | strike 2-3 times, uneven gaps. Put a `burn` under it |
-| curl noise | `aura`, `flow` | aura 1.7 x 2.3 m, `power` 0-1 (thin) or 1.5-2.5 (thick); flow `n` 12, `radius` 1.1 | flame coat, ribbons, motes. Ribbons go faint where they would cross the face. `power` > 1 is the anime power-up: a steady egg of flame (widest at the shoulders, pointed above the head) with sharp tongues that run up its edge, a second coat behind, cel bands with a white rim and a white-blue core round the person, quick surges, more motes, sparks up the sides and a ring with streaks at the feet. Its light grows slower than the picture, so faces keep their colour |
+| curl noise | `aura`, `flow` | aura 1.7 x 2.3 m, `power` 0-1 (thin) or 1.5-2.5 (thick); flow `n` 12, `radius` 1.1 | flame coat, ribbons, motes. Ribbons go faint where they would cross the face. `power` > 1 is the anime power-up: a steady egg of flame (widest at the shoulders, pointed above the head) with sharp tongues that run up its edge, a second coat behind, cel bands with a white rim and a white-blue core round the person, quick surges, more motes, sparks up the sides and a ring with streaks at the feet. Its light grows slower than the picture, so faces keep their colour. **At `power` 2 the size is the egg of flame itself** (about 1.15 `w` wide and 1.05 `h` tall), not a thin glow round the person, and the tongues reach higher. On 9:16 stay at or under `w` 1.9, `h` 2.5 for a person of scale 1 (w 2.4, h 3.2 swallowed the top half of the frame); bigger needs a wider shot |
 | refraction | `haze` | `radius` 1.1-1.3 m, `amp` 34-46 px | only bends what is behind `at`; needs lines behind it (houses, poles), invisible on a plain wall |
 | frost spread | `frost` | `radius` 1.5-1.9 m, `grow` 50-60 | ice plates freeze one by one, ferns run ahead. Walls: `n: [0, 0, 1]`, `at` on the surface |
 | (helper) | `dim` | `k` 0.6-0.8, 0.95 = night | most effects look weak in full daylight without it |
-| beam | `beam` (`at` -> `to`) | `width` 0.2 m, `reach` 6, 45 frames | ball at the hands, boiling shaft, coils round it. `tail` 0.6 m = a flying shot instead (`reach` 22 = its flight time) |
+| beam | `beam` (`at` -> `to`) | `width` 0.2 m, `reach` 6, 45 frames | ball at the hands, boiling shaft, coils round it. `tail` 0.6 m = a flying shot instead (`reach` 22 = its flight time). `light` 1 = how much it lights people and set |
 | crescent | `slash` | swing: 9 frames, `thick` 0.26; flying: add `to`, 30 frames | without `to` it is the smear of the arm, with `to` the wave that leaves. `tilt` in rad |
 | magic circle | `circle` | `radius` 0.95 on the ground, 0.45 at the hand; `grow` 34 / 12 | draws itself, then turns (`spin`). `n` = the way it faces; `[0.75, 0, 0.66]` shows an upright one as an ellipse in a side view |
 | cracks | `crack` | `radius` 1.6 m, `grow` 34, `hot` 200 | a decal like `burn`, counts in the same 4 |
@@ -41,6 +41,9 @@ Common: `color` (one per power, saturated: `#3f9dff`, `#a45cff`, `#ff7a1f`), `se
 Limits per frame: 6 lights (the strongest win), 4 decals, 3 hazes, 3 shock rings.
 
 ## Power moves
+**An act calls the `*Move` functions**: `beamMove`, `powerMove`, `slashMove`, `spellMove`, `punchMove`, `flashMove`, `sealMove`. They need the motion lab, not the look lab: an approved
+act from before the labs keeps `LOOK_LAB = false` in its `set.tsx` (its look stays) and drops only `MOTION_LAB = false`.
+
 `moves.ts` gives both halves of a move: the body (a pose of the whole rig, so it replaces `over`, `act` and `view` while it runs) and the cues, scaled to
 whoever makes it.
 
@@ -52,7 +55,10 @@ export const EFFECTS: Cue[] = [...M.cues];
 ```
 
 `view: 'side'` throws to the left or right (`dir`). `view: 'front'` comes at the camera, turned three-quarter toward `dir`; `turn: 0` = straight.
-`aim` = where it flies, in metres from the hand. Every body also exists alone (`castBeam`, `castSlash`, ...) for your own cues; `handOf` says where its hand is.
+`aim` = where it flies, in metres from the hand. `light` (beam only) = how much it lights the caster and
+the target; the default 1 keeps a face under the gate's limit, with a thick aura too.
+Only for an act that writes its own cues: the bodies alone, without any light (`castBeam`, `powerUp`, `castSlash`, `castSpell`, `stretchPunch`, `flashStep`, `handSeals`). So `flashStep` is just
+the body of `flashMove`. `handOf` says where the hand of a body is.
 
 | Move | Call | Start with | Side | Front | In the spirit of |
 |---|---|---|---|---|---|
@@ -80,7 +86,7 @@ What is left when something is switched off:
 | motion lab | same; `powerMove` plays the rig's own `flex` and `cheer` | cues marked `body: true` (all moves but `powerMove`) are not drawn; everything else plays |
 | look lab | unchanged | unchanged |
 
-An act that exports `MOTION_LAB = false` from its set must not use moves: the cues only look at the `motionlab` switch.
+An act that exports `MOTION_LAB = false` from its set must not use moves: the cues only look at the `motionlab` switch, so the light would play round somebody who stands still.
 
 ## How it works
 One pass (`pass.ts`) between the lens blur and the tone curve. Effects live in their own transparent layer, hidden by the main depth buffer, so

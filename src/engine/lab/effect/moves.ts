@@ -1,7 +1,8 @@
 // LAB effects: power moves. The body half is one function per move, each with its own silhouette, for a side view and for a front view
 // (turned three-quarter by `turn`, or straight with turn: 0). It returns the fields to spread on the person (`{...castBeam(f, f0, go, end)}`):
 // a `lab` pose (engine/lab/motion/clips.ts), the view and the face. The light half are cues (README.md). `beamMove`, `powerMove`, ... at the
-// bottom give both halves for anybody, scaled to his size: start there.
+// bottom give both halves for anybody, scaled to his size: an act calls those. The body functions (castBeam, castSlash, powerUp, castSpell,
+// stretchPunch, handSeals, flashStep) are for an act that writes its own cues.
 // Outside its frames, or with the effect lab off, a body is {} and the act's own pose plays. With only the motion lab off the bodies are {}
 // too and the cues marked `body` are not drawn, so no light plays round somebody who does nothing; powerUp falls back to the rig's own acts.
 import {LOOKS} from '../../chars/charparts';
@@ -119,7 +120,7 @@ export function handSeals(f: number, f0: number, go: number, o: SealO = {}): Bod
 }
 
 const DASH = {side: pose({hip: 0.25, fL: [0.26, 0, 0], fR: [-0.3, 0.05, -0.5], aR: [-1.2, 0.35, 0], aL: [-0.95, 0.35, 0], lean: 0.5, hd: -0.3}), front: front({hip: 0.27, fL: [0.18, 0, 0], fR: [0.08, 0, 0], aR: [0.95, 0.2, 0], aL: [0.95, 0.2, 0], lean: 0.1, hy: -0.04})};
-/** FLASH STEP: a dip, gone for `gone` frames, there again low and sliding to a stop. Gives `p` as well; with a lab off the person walks over
+/** FLASH STEP, the body only (the whole move with its afterimages is flashMove): a dip, gone for `gone` frames, there again low and sliding to a stop. Gives `p` as well; with a lab off the person walks over
  *  instead. Front view: `from` and `to` may differ in depth, so somebody can appear right in front of the camera */
 export function flashStep(f: number, from: V3, to: V3, go: number, o: Look & {gone?: number; ante?: number} = {}): Body & {p: V3} {
   const gone = o.gone ?? 4, ante = o.ante ?? 8, w = sm((f - go + 10) / 24); if (!effectOn() || !labOn()) return {p: from.map((v, i) => v + (to[i] - v) * w) as V3, act: w > 0 && w < 1 ? 'walk' : 'idle'};
@@ -141,12 +142,13 @@ const lit = (cues: Cue[]): Cue[] => cues.map((c) => ({...c, body: true})), size 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const aimOf = (o: MoveO, side: V3, fr: V3): V3 => { const d = o.dir ?? 1, a = o.aim ?? (o.view === 'front' ? fr : side); return o.aim ? a : [a[0] * d, a[1], a[2]]; };
 
-export function beamMove(o: MoveO & {end?: number}): Move {
+/** `light`: how much the beam lights the caster, the target and the set (1). The default stays under the gate's limit for a face, also with an aura of power 2 */
+export function beamMove(o: MoveO & {end?: number; light?: number}): Move {
   const {who, p, f0, go, color = '#3f9dff'} = o, F = o.view === 'front', end = o.end ?? go + 46, S = size(who), d = o.dir ?? 1, b = (f: number) => castBeam(f, f0, go, end, o), palm = handOf(b(go + 6), p, 'R', who), at: V3 = F ? add(palm, [-0.04 * d * S, 0, 0.12]) : add(palm, [0.08 * d * S, 0, 0.02]);
   return {body: b, cues: lit([
     {kind: 'dim', f0, f1: end + 12, at: p, k: o.dim ?? 0.75, attack: 36},
     {kind: 'charge', f0: f0 + 6, f1: go, at: (f) => add(handOf(b(f), p, 'R', who), [0, 0, F ? 0.1 : 0]), color, still: 8, radius: 0.9 * S, core: 0.085 * S},
-    {kind: 'beam', f0: go + 2, f1: end + 2, at, to: add(at, aimOf(o, [5, 0.05, 0], [1.5, -0.12, 4])), color, width: (F ? 0.13 : 0.2) * S},
+    {kind: 'beam', f0: go + 2, f1: end + 2, at, to: add(at, aimOf(o, [5, 0.05, 0], [1.5, -0.12, 4])), color, width: (F ? 0.13 : 0.2) * S, light: o.light},
     {kind: 'shock', f0: go + 2, f1: go + 24, at: palm, color, radius: 2.6 * S, amp: 24}])};
 }
 export function slashMove(o: MoveO): Move {
