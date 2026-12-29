@@ -3,6 +3,8 @@
 //   locked: src/style/style.ts, the hero's rows in src/cast/cast.ts, the skeleton (SK), the expression table, every part painter,
 //           the base poses and every built-in act, the Character renderer, the look pipeline and the 2D layer
 //   NOT locked: new cast, new acts, new kits / sets / props / painters (they add; they don't change what exists)
+//   a project's own files (a kit, a finished act) can be locked too: list them in the lock as "files": [{"file": "../videos/<id>/set.tsx"}],
+//           paths from src/engine; "lines": n locks only the first n lines. --approve keeps the list
 // The project ships with an EMPTY lock (nothing is locked, the gate passes). Lock, or accept a change you approved:
 //   npx tsx src/engine/check/check_style.ts --approve "<reason>"        (no argument = show what changed)
 // Pixel check of the result: src/engine/tools/golden.py.
@@ -52,13 +54,15 @@ export const REGIONS: Region[] = [
   ]),
   ...['look/look.ts', 'look/ink.ts', 'look/premium.ts', 'look/draw.ts', 'kits/layer2d/layer2d.tsx'].map((file) => ({file, name: 'whole file', get: whole})),
   {file: 'kits/layer2d/paint2d.ts', name: 'brush helpers', get: (s) => s.split('\n').slice(0, 40).join('\n')},
+  ...((fs.existsSync(LOCK) ? JSON.parse(fs.readFileSync(LOCK, 'utf8')).files ?? [] : []) as {file: string; lines?: number}[]).map(({file, lines}): Region =>
+    ({file, name: 'project file', get: (s) => (lines ? s.split('\n').slice(0, lines).join('\n') : s)})),
 ];
 
 const HOW = 'nothing is protected; hero rows in cast.ts are ONE line each, `  <HERO id>: {skin: ...` and `  <HERO id>: {w: ...`';
 export function fingerprints(): Record<string, string> {
   const out: Record<string, string> = {};
   for (const r of REGIONS) {
-    const src = fs.readFileSync(path.join(ENGINE, r.file), 'utf8'), t = r.get(src);
+    const f = path.join(ENGINE, r.file), t = fs.existsSync(f) ? r.get(fs.readFileSync(f, 'utf8')) : null;
     out[`${r.file} :: ${r.name}`] = t === null ? 'MISSING' : crypto.createHash('sha256').update(t).digest('hex').slice(0, 16);
   }
   return out;
@@ -77,7 +81,7 @@ if (require.main === module) {
     const lost = Object.entries(fingerprints()).filter(([, v]) => v === 'MISSING').map(([k]) => k);
     if (lost.length) { console.error(`not approved, region not found: ${lost.join(', ')} (${HOW})`); process.exit(1); }
     const prev = fs.existsSync(LOCK) ? JSON.parse(fs.readFileSync(LOCK, 'utf8')) : {history: []};
-    fs.writeFileSync(LOCK, JSON.stringify({approved: new Date().toISOString().slice(0, 10), reason, regions: fingerprints(), history: [...(prev.history ?? []), {date: new Date().toISOString().slice(0, 10), reason}]}, null, 1));
+    fs.writeFileSync(LOCK, JSON.stringify({approved: new Date().toISOString().slice(0, 10), reason, regions: fingerprints(), ...(prev.files ? {files: prev.files} : {}), history: [...(prev.history ?? []), {date: new Date().toISOString().slice(0, 10), reason}]}, null, 1));
     console.log(`style lock written: ${Object.keys(fingerprints()).length} regions`);
   } else {
     const bad = styleIssues(); bad.forEach((b) => console.log('FAIL STYLE', b.msg)); console.log(`STYLE: ${bad.length ? 'FAIL' : 'PASS'}  regions=${REGIONS.length}`); process.exit(bad.length ? 1 : 0);
