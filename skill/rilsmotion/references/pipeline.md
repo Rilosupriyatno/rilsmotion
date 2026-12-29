@@ -22,9 +22,13 @@ python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/word
 ## Engine update: before step 5, and never between the acts of one episode
 ```bash
 git -C <rilsmotion> pull                                                                # the checkout the skill was installed from
-python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py . --check                # what would change; changes nothing
-python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                        # commit the project first, so git diff shows the update
+python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py . --check                # the plan, file by file; changes nothing
+git add -A && git commit -m "before the engine update"                                  # or git stash -u: the update refuses a git tree with changes
+python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                        # git diff then shows the update
 ```
+- `.` = the folder that holds `src/engine`. A wrong folder is refused with the paths it found nearby.
+- The plan: `new`, `overwrite` (an engine file you never edited), `removed` (gone from the engine), `keep` (yours), `conflict` (you edited an engine file: this stops the update).
+- "from before rilsmotion": `references/migrate-legacy.md`.
 - Your cast, style, videos, locks, profile and own kits are never touched. `references/engine_version.json` records the version: commit it.
 - `STOPPED` = somebody edited an engine file. Nothing was written; the diff is printed. Report it to rilsmotion; `--replace-edits` takes the engine's
   version and keeps a copy of the edited files in `engine-edits-<time>/`.

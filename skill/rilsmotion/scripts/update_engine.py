@@ -2,8 +2,12 @@
 """Bring a project's engine to the version of this rilsmotion checkout.
 
   python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>                  update
-  python3 .../update_engine.py <project> --check           change nothing; exit 1 when the engine is behind or was edited
+  python3 .../update_engine.py <project> --check           change nothing, print what would happen to every file; exit 1 when the engine is behind or was edited
   python3 .../update_engine.py <project> --replace-edits   save edited engine files to engine-edits-<time>/, then take the engine's version
+
+<project> is the folder that holds src/engine (often not the top of the repo; a wrong folder gets a suggestion). COMMIT OR STASH FIRST: apart
+from --check it only runs on a clean git tree, so that git diff shows the update and git can undo it.
+A project from before rilsmotion (its cast inside src/engine/chars/charparts.ts) is moved over once with migrate_legacy.py, next to this script.
 
 ENGINE  owns src/engine, src/index.ts, src/Root.tsx, src/types.d.ts, skill/rilsmotion. An edited one stops the update before anything is written.
 SHARED  package.json, package-lock.json, tsconfig.json, remotion.config.ts: updated while you have not edited them, otherwise kept and reported.
@@ -77,6 +81,43 @@ def history():
     return out
 
 
+def has_engine(p):
+    return (p / 'src/engine').is_dir()
+
+
+def not_checkout(root):
+    """why this copy of the scripts cannot update anything, or None"""
+    if root == SRC or (SRC / VERSION).is_file() or not all((SRC / m).exists() for m in ENGINE + SHARED):
+        return ('This copy of the script is not in a rilsmotion checkout (it is in a project, or the skill folder was copied alone). Run the checkout\'s:\n'
+                f'  python3 <rilsmotion>/skill/rilsmotion/scripts/{Path(sys.argv[0]).name} <project>')
+
+
+def is_legacy(root):
+    """the layout before rilsmotion: the cast sits inside the engine"""
+    f = root / 'src/engine/chars/charparts.ts'
+    return not (root / 'src/cast/cast.ts').is_file() and f.is_file() and 'export const LOOKS: Record<Who, Look> = {' in f.read_text(encoding='utf-8')
+
+
+def not_a_root(p):
+    """why p is no project root, and which folder probably is"""
+    if not p.is_dir(): return f'{p} does not exist or is not a folder.'
+    down = [d.parents[1] for pat in ('*/src/engine', '*/*/src/engine', '*/*/*/src/engine') for d in sorted(p.glob(pat)) if d.is_dir()]
+    down = [d for d in down if not any(x.startswith(('.', 'engine-edits-')) or x in JUNK for x in d.relative_to(p).parts)]
+    near = down + [d for d in list(p.parents)[:6] if has_engine(d)]
+    return (f'{p} is not a project root: the root is the folder that holds src/engine (and src/cast/cast.ts, package.json).\n'
+            + ('Found nearby, run it again with:\n' + '\n'.join(f'  {d}' + ('   (layout from before rilsmotion)' if is_legacy(d) else '') for d in near) if near
+               else 'None found in it (3 levels down) or above it.'))
+
+
+def not_clean(root):
+    """why it is not safe to write here, or None"""
+    r = subprocess.run(['git', '-C', str(root), 'status', '--porcelain', '--', '.', ':(exclude)node_modules'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    if r.returncode: return f'{root} is not in a git repository, so this could not be undone. First: git init && git add -A && git commit -m "before the engine update"'
+    n = r.stdout.decode('utf-8', 'replace').splitlines()
+    if n: return (f'{root} has uncommitted changes ({len(n)}):\n' + '\n'.join('  ' + x for x in n[:10]) + ('\n  ...' if len(n) > 10 else '')
+                  + '\nCommit or stash them first (git add -A && git commit, or git stash -u), then run this again. --check works without that.')
+
+
 def write_version(root, new):
     p = root / VERSION
     p.parent.mkdir(exist_ok=True)
@@ -88,26 +129,27 @@ def diff(a, b, a_name, b_name):
     return list(difflib.unified_diff(lines(a), lines(b), a_name, b_name, lineterm=''))
 
 
-def main():
+def main(argv=None, migrating=False):
+    """migrating: called by migrate_legacy.py, which has checked the git tree itself and is replacing the old engine"""
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('project', type=Path)
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument('--check', action='store_true')
     mode.add_argument('--replace-edits', action='store_true')
     mode.add_argument('--init', action='store_true', help='used by new_project.sh: record the version of a fresh copy')
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     root = a.project.resolve()
     stop = lambda msg: (print(msg, file=sys.stderr), sys.exit(2))
-    if root == SRC or (SRC / VERSION).is_file() or not all((SRC / m).exists() for m in ENGINE + SHARED):
-        stop('This copy of the script is not in a rilsmotion checkout (it is in a project, or the skill folder was copied alone). Run the checkout\'s:\n'
-             '  python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>')
-    if not (root / 'src/engine').is_dir() or not (root / 'src/cast/cast.ts').is_file():
-        stop(f'{root} is not a rilsmotion project (no src/engine or src/cast/cast.ts)')
+    if not_checkout(root): stop(not_checkout(root))
+    if not has_engine(root): stop(not_a_root(root))
+    legacy = is_legacy(root)
+    if not legacy and not (root / 'src/cast/cast.ts').is_file(): stop(f'{root} has src/engine but no src/cast/cast.ts: restore the project\'s cast first.')
     links = [m for m in ['src', 'skill', *ENGINE] if (root / m).is_symlink()]
     if links: stop(f'{", ".join(links)} is a symlink: updating would write outside the project. Replace it with a real copy first.')
 
     new = fingerprints(SRC)
     if a.init: return write_version(root, new)
+    dirty = None if a.check or migrating else not_clean(root)
     vfile = root / VERSION
     recorded = json.loads(vfile.read_text()) if vfile.is_file() else {}
     base, old = recorded.get('files', {}), recorded.get('version', 'not recorded')
@@ -139,31 +181,40 @@ def main():
             ['git', '-C', str(SRC), 'merge-base', '--is-ancestor', old.replace('-dirty', ''), 'HEAD'], stderr=subprocess.DEVNULL).returncode:
         print(f'WARNING: this checkout does not contain {old}: it may be OLDER than the project. Run git pull in {SRC} first.')
 
-    if edited:
+    if edited and not legacy and not migrating:
         for f in edited: print('\n'.join(['', *explain(f)]))
-        print(f'\nEDITED engine files ({len(edited)}):\n' + '\n'.join('  ' + f for f in edited))
-        if not a.replace_edits:
-            print('STOPPED: nothing was changed. The diffs above are not in the engine, and an update would lose them.\n'
-                  '  - The engine lacks something: report the diff to rilsmotion, and update once it is in there.\n'
-                  '  - Words for the story gates: move them to VERBS / NOUNS in src/cast/cast.ts. A new kit: its own folder in src/engine/kits/.\n'
-                  '  - Not needed any more, or already fixed upstream: run again with --replace-edits (keeps a copy of your files).')
-            return 1
-
-    done = {'added': add, 'updated': update + (edited if a.replace_edits else []), 'removed': remove}
-    done['removed'] += [f for f in done['updated'] if f not in new]
-    done['updated'] = [f for f in done['updated'] if f in new]
-    for what, fs in done.items():
-        if fs: print(f'{"would be " if a.check else ""}{what} ({len(fs)}):\n' + '\n'.join('  ' + f for f in fs))
-    if own: print(f'yours, kept ({len(own)}):\n' + '\n'.join('  ' + f for f in own))
-    for f in kept:
-        changed = new.get(f) != base.get(f)
-        print(f'yours, kept: {f}' + (' (you edited it, and the engine\'s version differs: merge what you need by hand)' if changed else ''))
-        if changed and f != 'package-lock.json' and f in new:
+        print()
+    for f in [] if legacy or migrating else kept:
+        if new.get(f) != base.get(f) and f != 'package-lock.json' and f in new:      # you edited it and the engine's version differs
             print('\n'.join(diff(canon(f, (root / f).read_bytes()), canon(f, (SRC / f).read_bytes()), f'project/{f}', f'engine/{f}')))
+
+    replace = a.replace_edits and not legacy
+    plan = {f: w for w, fs in [('new', add), ('overwrite', update), ('removed', remove), ('keep', own + kept),
+                               ('overwrite' if replace else 'conflict', edited)] for f in fs}
+    why = {**{f: 'yours' for f in own}, **{f: 'you edited it' + ('; merge what you need from the diff above' if new.get(f) != base.get(f) and not legacy and not migrating else '') for f in kept},
+           **{f: ('your edit is saved first' if replace else 'edited here, the update would lose it') if f in new else 'edited here, gone from the engine' for f in edited}}
+    if plan: print(f'PLAN{" (nothing is written)" if a.check else ""}, file by file; {len(set(new) & set(mine)) - len(set(plan) & set(new) & set(mine))} more are identical. Cast, style, videos, public and references are never touched:')
+    for f, w in sorted(plan.items(), key=lambda x: (['conflict', 'removed', 'overwrite', 'new', 'keep'].index(x[1]), x[0])):
+        print(f'  {w:10}{f}' + (f'   ({why[f]})' if f in why else ''))
+    if plan: print('  ' + ', '.join(f'{list(plan.values()).count(w)} {w}' for w in ['conflict', 'removed', 'overwrite', 'new', 'keep']))
+
+    if legacy:
+        print(f'STOPPED: nothing was changed. This project is from before rilsmotion: its cast is inside src/engine/chars*/charparts.ts and an update would wipe it.\n'
+              f'Move it over once (a dry run; add --apply to write):\n  python3 {Path(__file__).resolve().parent / "migrate_legacy.py"} {root}')
+        return 1
+    if edited and not replace:
+        print('STOPPED: nothing was changed. The diffs above (conflict) are not in the engine, and an update would lose them.\n'
+              '  - The engine lacks something: report the diff to rilsmotion, and update once it is in there.\n'
+              '  - Words for the story gates: move them to VERBS / NOUNS in src/cast/cast.ts. A new kit: its own folder in src/engine/kits/.\n'
+              '  - Not needed any more, or already fixed upstream: run again with --replace-edits (keeps a copy of your files).')
+        return 1
+
+    done = {'added': add, 'updated': [f for f in update + edited if f in new], 'removed': remove + [f for f in edited if f not in new]}
     changes = any(done.values())
     if a.check:
-        print('BEHIND: run the update before the next full render' if changes else 'UP TO DATE')
+        print('BEHIND: commit or stash your work, then run the update before the next full render' if changes else 'UP TO DATE')
         return 1 if changes else 0
+    if dirty and changes: stop('STOPPED: nothing was changed. ' + dirty)
 
     if edited:
         keep = root / time.strftime('engine-edits-%Y%m%d-%H%M%S')
@@ -181,6 +232,7 @@ def main():
     for f in done['removed']: (root / f).unlink()
     write_version(root, new)                          # last: an interrupted update can simply be run again
     if not changes: print('UP TO DATE'); return 0
+    if migrating: return 0
     print('UPDATED. Next:' + (' npm install;' if {'package.json', 'package-lock.json'} & set(done['added'] + done['updated']) else '')
           + ' types and gates of the act you are working on, then golden.py compare (references/pipeline.md).\n'
           'A STYLE failure now means the engine changed a locked part of the look: show the user stills before any --approve.')

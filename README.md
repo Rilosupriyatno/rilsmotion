@@ -38,7 +38,7 @@ Then follow [new-hero.md](skill/rilsmotion/references/new-hero.md): design, two 
 ## Update a project's engine
 ```bash
 git pull                                                                     # here, in rilsmotion
-python3 skill/rilsmotion/scripts/update_engine.py ~/my-channel --check       # what would change; without --check it updates
+python3 skill/rilsmotion/scripts/update_engine.py ~/my-channel --check       # what would change, file by file; without --check it updates (commit first)
 ```
 Your cast, style, videos, locks and own kits stay as they are. If an engine file was edited in the project it stops, writes nothing and shows the diff:
 send that to rilsmotion instead of keeping a private patch.
