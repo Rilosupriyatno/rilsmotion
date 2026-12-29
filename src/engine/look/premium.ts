@@ -117,6 +117,10 @@ const DEPTH_FNS = /* glsl */ `
 #include <packing>
 uniform sampler2D tDepth; uniform float cNear; uniform float cFar; uniform float p00; uniform float p11;
 float zAt(vec2 uv) { return -perspectiveDepthToViewZ(textureLod(tDepth, uv, 0.0).x, cNear, cFar); }
+// Centre of the full-res depth texel this pixel stands for. At half res a pixel centre lies exactly on the corner of 4 depth texels: which one NEAREST
+// takes is then rounding, it flips every few rows on Apple GPUs, and the point sits half a texel off its own surface = horizontal bands on a flat floor.
+// +0.25 keeps the floor() away from that tie at scale 1, 0.5 and 0.25.
+vec2 depthUv(vec2 uv) { vec2 n = vec2(textureSize(tDepth, 0)); return (floor(uv * n + 0.25) + 0.5) / n; }
 vec3 vpos(vec2 uv, float z) { vec2 n = uv * 2.0 - 1.0; return vec3(n.x * z / p00, n.y * z / p11, -z); }
 `;
 const AO_FRAG = DEPTH_FNS + /* glsl */ `
@@ -126,12 +130,13 @@ uniform float radius; uniform float bias; uniform float mode; uniform float gain
 varying vec2 vUv;
 #define TAPS 14
 void main() {
-  float d = textureLod(tDepth, vUv, 0.0).x;
+  vec2 uv0 = depthUv(vUv);
+  float d = textureLod(tDepth, uv0, 0.0).x;
   if (d >= 0.9999) { gl_FragColor = vec4(1.0); return; }
-  float z = zAt(vUv); vec3 P = vpos(vUv, z);
+  float z = zAt(uv0); vec3 P = vpos(uv0, z);
   vec2 dx = vec2(texel.x * 2.0, 0.0), dy = vec2(0.0, texel.y * 2.0);
-  vec3 r1 = vpos(vUv + dx, zAt(vUv + dx)) - P, l1 = P - vpos(vUv - dx, zAt(vUv - dx));
-  vec3 u1 = vpos(vUv + dy, zAt(vUv + dy)) - P, d1 = P - vpos(vUv - dy, zAt(vUv - dy));
+  vec3 r1 = vpos(uv0 + dx, zAt(uv0 + dx)) - P, l1 = P - vpos(uv0 - dx, zAt(uv0 - dx));
+  vec3 u1 = vpos(uv0 + dy, zAt(uv0 + dy)) - P, d1 = P - vpos(uv0 - dy, zAt(uv0 - dy));
   vec3 N = normalize(cross(dot(r1, r1) < dot(l1, l1) ? r1 : l1, dot(u1, u1) < dot(d1, d1) ? u1 : d1));
   if (dot(N, P) > 0.0) N = -N;
   if (mode > 1.5 && mode < 2.5) { gl_FragColor = vec4(vec3(fract(z / 4.0)), 1.0); return; }
@@ -142,7 +147,7 @@ void main() {
   for (int i = 0; i < TAPS; i++) {
     float rr = sqrt((float(i) + 0.5) / float(TAPS)) * rpx;
     float a = (float(i) + ign) * 2.39996323;
-    vec2 suv = vUv + vec2(cos(a), sin(a)) * rr / resAO;
+    vec2 suv = uv0 + vec2(cos(a), sin(a)) * rr / resAO;
     float zs = zAt(suv); vec3 v = vpos(suv, zs) - P;
     float vv = dot(v, v), vn = dot(v, N);
     occ += max(0.0, vn - bias * z) * inversesqrt(vv + 1e-4) * max(0.0, 1.0 - vv / (radius * radius));
@@ -152,8 +157,8 @@ void main() {
 const BLUR_FRAG = DEPTH_FNS + /* glsl */ `
 uniform sampler2D tAO; uniform vec2 dir; varying vec2 vUv;
 void main() {
-  float z0 = zAt(vUv), s = 0.0, w = 0.0;
-  for (int i = -4; i <= 4; i++) { vec2 uv = vUv + dir * float(i); float zz = zAt(uv);
+  vec2 uv0 = depthUv(vUv); float z0 = zAt(uv0), s = 0.0, w = 0.0;
+  for (int i = -4; i <= 4; i++) { vec2 uv = vUv + dir * float(i); float zz = zAt(uv0 + dir * float(i));
     float k = exp(-float(i * i) / 10.0) * max(0.0, 1.0 - abs(zz - z0) / (0.04 * z0 + 0.02)); s += texture2D(tAO, uv).r * k; w += k; }
   gl_FragColor = vec4(vec3(s / max(w, 1e-4)), 1.0);
 }`;
