@@ -14,6 +14,6 @@ FROM THE START
 
 STILLS: {{stills_how}}. Save them to {{video_folder}}/review/ and LOOK at them; fix until good.
 
-You MAY add kits, props, lexicon entries and effects. Do NOT change a region the STYLE gate locks. Do not render the full video, mix, record a voice, publish, commit, stop processes you did not start, or print secrets.
+You MAY add files (a new kit in its own folder in src/engine/kits/, props, effects) and lexicon rows (VERBS / NOUNS in src/cast/cast.ts). Do NOT edit an existing file in src/engine/: put what the engine lacks in the report. Do NOT change a region the STYLE gate locks. Do not render the full video, mix, record a voice, publish, commit, stop processes you did not start, or print secrets.
 
 REPORT (~15 lines): last gate line, tsc, the stills you looked at and your verdict, files added, the reveal shot, open problems.
