@@ -9,6 +9,7 @@
 import type {PersonP} from '../../chars/rig';
 import {realOf, type V3} from '../../core/clock';
 import {labOn} from './flag';
+import type {Seal} from './hands';
 
 export type Foot = [number, number, number];   // x ahead of the hip (side view), ankle lift, foot rotation (+ = toe up)
 export type Arm2 = [number, number, number];   // shoulder, elbow, wrist (+ = forward in side view, outward/up in front view)
@@ -21,6 +22,8 @@ export type LabPose = {
   roll: number;           // whole-body roll around the belly
   stL?: number; stR?: number;   // arm length (1 = the rig's own): a punch that stretches
   fist?: number;          // size of the right hand, the arm thickens with it (1 = the rig's own; keep the elbow straight)
+  seal?: Seal | '';       // both hands drawn as one sign between them (hands.ts) instead of two balls
+  fistL?: number; front?: boolean;   // the left hand; front = the right arm is drawn over the head (a fist at the camera)
   hide?: boolean;         // not drawn at all (between two places of a flash step)
   turn: number; look: number;   // face: 1.15 = side profile, 0 = to the camera, < 0 = back over the shoulder
 };
@@ -52,7 +55,7 @@ export const P = (o: Partial<LabPose>): LabPose => ({...REST, ...o});
 export function mixPose(a: LabPose, b: LabPose, k: number): LabPose {
   if (k <= 0) return a; if (k >= 1) return b;
   const o = {...a} as any;
-  for (const n of Object.keys(a) as (keyof LabPose)[]) o[n] = typeof a[n] === 'boolean' ? a[n] : Array.isArray(a[n]) ? mix3(a[n] as number[], b[n] as number[], k) : mix(a[n] as number, b[n] as number, k);
+  for (const n of Object.keys(a) as (keyof LabPose)[]) o[n] = typeof a[n] === 'boolean' || typeof a[n] === 'string' ? a[n] : Array.isArray(a[n]) ? mix3(a[n] as number[], b[n] as number[], k) : mix(a[n] as number, b[n] as number, k);
   return o;
 }
 

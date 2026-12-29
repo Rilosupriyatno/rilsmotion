@@ -2,11 +2,15 @@
 // numbers that work: README.md. Frames are absolute story frames (as in stage.ts), lengths are metres unless a comment says px.
 import type {V3} from '../../core/clock';
 import type {Over} from '../motion/flight';
+import type {LabPose} from '../motion/clips';
+import {labOn} from '../motion/flag';
+import type {PersonP} from '../../chars/rig';
 import {effectOn} from './flag';
 
 export type At = V3 | ((f: number) => V3);
 type Base = {f0: number; f1: number; at: At; color?: string; seed?: number;
-  on?: number};             // a new drawing every `on` frames (2 = on twos, 3 = on threes)
+  on?: number;              // a new drawing every `on` frames (2 = on twos, 3 = on threes)
+  body?: boolean};          // the light half of a power move (moves.ts): not drawn when the motion lab is off and nobody makes the move
 export type Charge = Base & {kind: 'charge'; radius?: number; core?: number; still?: number};   // energy pulled into a point; the last `still` frames hold their breath
 export type Shock = Base & {kind: 'shock'; radius?: number; amp?: number; ground?: boolean; impact?: boolean};   // amp = px on the 1920-high frame; impact = 2 two-tone frames
 export type Sheet = Base & {kind: 'sheet'; size?: number; sheet?: 'burst' | 'smoke'};
@@ -23,7 +27,7 @@ export type Slash = Base & {kind: 'slash'; to?: At; radius?: number; dir?: 1 | -
 export type Circle = Base & {kind: 'circle'; n?: V3; radius?: number; spin?: number; grow?: number; release?: number};   // n = the way it faces, spin = rad per frame, grow = frames to draw itself
 export type Debris = Base & {kind: 'debris'; n?: number; radius?: number; rise?: number; size?: number; drop?: number};   // stones float up; in the last `drop` frames they fall
 export type Rush = Base & {kind: 'rush'; to: At; n?: number; radius?: number; width?: number};   // speed lines along at -> to
-export type Ghost = Base & {kind: 'ghost'; to: At; n?: number; h?: number};   // n flat silhouettes left behind between two places, h = body height
+export type Ghost = Base & {kind: 'ghost'; to: At; who: PersonP['who']; pose: LabPose; view?: 'side' | 'front'; dir?: 1 | -1; n?: number};   // n silhouettes of `who` in `pose` (hat, hair and clothes) left behind between two places
 export type Cue = Charge | Shock | Sheet | Light | Decal | Bolt | Aura | Flow | Haze | Dim | Beam | Slash | Circle | Debris | Rush | Ghost;
 
 /** how many of each the picture pass can show at once (fixed shader arrays) */
@@ -32,7 +36,8 @@ export const DEFAULT_COLOR = '#5ab4ff';
 export const pos = (a: At, f: number): V3 => (typeof a === 'function' ? a(f) : a);
 export const cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const sm = (x: number) => { x = cl(x); return x * x * (3 - 2 * x); };
-export const live = (c: Cue, f: number) => f >= c.f0 && f < c.f1;
+const BODIES = labOn();
+export const live = (c: Cue, f: number) => f >= c.f0 && f < c.f1 && (!c.body || BODIES);
 /** frames since the cue began, held on twos / threes: the anime frame-step */
 export const held = (c: Cue, f: number, on = c.on ?? 2) => Math.floor((f - c.f0) / on + 1e-6) * on;
 /** 0..1 fade in and out of a cue */

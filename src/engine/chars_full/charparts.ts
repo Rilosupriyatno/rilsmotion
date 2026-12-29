@@ -697,17 +697,17 @@ export function hatTex(who: Who, view: View): PartTex | null {
 
 // ---------- face layers (shared by everybody; anchor = their own centre) ----------
 export type Expr = 'neutral' | 'happy' | 'fake' | 'sad' | 'smirk' | 'worried' | 'surprised' | 'closed' | 'wink' | 'angry' | 'smug' | 'tired' | 'proud'
-  | 'rage' | 'grin' | 'shock';   // FACES: peak-only expressions (teeth grid / big open mouth) - the defaults are small asymmetric mouths
+  | 'rage' | 'grin' | 'shock' | 'shout';   // FACES: peak-only expressions (teeth grid / big open mouth) - the defaults are small asymmetric mouths
 type EyeK = 'dot' | 'happy' | 'wide' | 'half' | 'closed' | 'wink' | 'tired' | 'blink' | 'lid';
 type BrowK = 'flat' | 'up' | 'high' | 'worried' | 'angry' | 'smirk';
-export type MouthK = 'line' | 'smile' | 'grin' | 'teeth' | 'frown' | 'smirk' | 'o' | 'wavy' | 'pant' | 'grit';
+export type MouthK = 'line' | 'smile' | 'grin' | 'teeth' | 'frown' | 'smirk' | 'o' | 'wavy' | 'pant' | 'grit' | 'shout';
 // FACES: ref default = lidded deadpan eye + thick angled brow + small (10-15 % HW) asymmetric mouth; teeth grids only for rage / fake / grin
 export const EXPR: Record<Expr, {e: EyeK; b: BrowK; m: MouthK}> = {
   neutral: {e: 'lid', b: 'flat', m: 'line'}, happy: {e: 'happy', b: 'up', m: 'smile'}, fake: {e: 'wide', b: 'high', m: 'teeth'},
   sad: {e: 'dot', b: 'worried', m: 'frown'}, smirk: {e: 'half', b: 'smirk', m: 'smirk'}, worried: {e: 'wide', b: 'worried', m: 'wavy'},
   surprised: {e: 'wide', b: 'high', m: 'o'}, closed: {e: 'closed', b: 'flat', m: 'smile'}, wink: {e: 'wink', b: 'smirk', m: 'smirk'},
   angry: {e: 'lid', b: 'angry', m: 'frown'}, smug: {e: 'half', b: 'smirk', m: 'smile'}, tired: {e: 'tired', b: 'worried', m: 'pant'}, proud: {e: 'lid', b: 'up', m: 'smirk'},
-  rage: {e: 'dot', b: 'angry', m: 'grit'}, grin: {e: 'wide', b: 'up', m: 'grin'}, shock: {e: 'wide', b: 'high', m: 'teeth'},
+  rage: {e: 'dot', b: 'angry', m: 'grit'}, grin: {e: 'wide', b: 'up', m: 'grin'}, shock: {e: 'wide', b: 'high', m: 'teeth'}, shout: {e: 'wide', b: 'angry', m: 'shout'},
 };
 export type Vis = 'M' | 'A' | 'E' | 'O';
 const EX = 0.075;   // eye half spacing
@@ -773,6 +773,14 @@ export function mouthTex(m: MouthK, v: Vis): PartTex {
       g.restore(); g.beginPath(); P(); inkS(g, L);
     };
     const talkOpen = v !== 'M';
+    if (m === 'shout') {   // a roar: wide open whatever he says, both rows of teeth, tongue at the bottom. Peak-only, like 'grit'
+      const P = () => { g.moveTo(-0.062, -0.045); g.quadraticCurveTo(0, -0.066, 0.062, -0.045); g.quadraticCurveTo(0.083, -0.036, 0.077, -0.004); g.quadraticCurveTo(0.066, 0.08, 0, 0.083); g.quadraticCurveTo(-0.066, 0.08, -0.077, -0.004); g.quadraticCurveTo(-0.083, -0.036, -0.062, -0.045); g.closePath(); };
+      g.beginPath(); P(); g.fillStyle = '#4a121c'; g.fill(); g.save(); g.beginPath(); P(); g.clip();
+      g.beginPath(); ell(g, 0, 0.075, 0.046, 0.04); g.fillStyle = '#e8737a'; g.fill();
+      g.fillStyle = '#fff'; g.fillRect(-0.09, -0.07, 0.18, 0.042); g.beginPath(); g.moveTo(-0.075, 0.045); g.quadraticCurveTo(0, 0.082, 0.075, 0.045); g.lineTo(0.075, 0.1); g.lineTo(-0.075, 0.1); g.closePath(); g.fill();
+      g.lineWidth = 0.005; g.strokeStyle = INK; g.beginPath(); g.moveTo(-0.09, -0.028); g.lineTo(0.09, -0.028); g.moveTo(-0.075, 0.045); g.quadraticCurveTo(0, 0.082, 0.075, 0.045); g.stroke();
+      g.restore(); g.beginPath(); P(); inkS(g, L); return;
+    }
     if (m === 'teeth' || m === 'grit') {
       const w = m === 'teeth' ? 0.06 : 0.048;   // FACES: peak-only (rage / fake / shock)
       teethBox(w, v === 'A' ? 0.06 : v === 'O' ? 0.055 : 0.042, v === 'A' ? 0.022 : v === 'O' ? 0.016 : v === 'E' ? 0.008 : 0);

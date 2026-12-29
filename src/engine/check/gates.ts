@@ -20,6 +20,7 @@
 //; a deliberate far reveal sets tinyOk on the setup
 //   EXTRA     extras without a story reason, too many, too big, in front of the cast (check_extras.ts)
 //   EFFECT    experimental effects: a cue that cannot run, too many at once, impact frames that strobe (check_effect.ts)
+//   MOVE      a beam or charge of a power move that starts away from every hand; soft `move`: head or hand of a posed person off screen (check_effect.ts)
 //   STYLE     locked look/motion code (ink, skeleton, hero, expressions, part painters, poses + acts, look pipeline, 2D layer)
 //             differs from references/style_lock.json
 //   DEPTH     a 2D card (kit KOTA_CARDS) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
@@ -45,7 +46,7 @@ import {effectIssues} from './check_effect';
 import {KOTA_CARDS, kotaSupports} from '../kits/kota/kota';
 import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
 
-const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'EFFECT', 'MISS'];
+const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'EFFECT', 'MOVE', 'MISS'];
 type G = {kind: string; key: string; f: number; msg: string};
 const out: G[] = [];
 
