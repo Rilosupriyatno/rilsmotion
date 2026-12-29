@@ -98,9 +98,9 @@ def main():
     a = ap.parse_args()
     root = a.project.resolve()
     stop = lambda msg: (print(msg, file=sys.stderr), sys.exit(2))
-    if root == SRC:
-        stop('This is the copy of the script inside the project (or rilsmotion itself). Run the one in your rilsmotion checkout:\n'
-             '  python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py ' + str(root))
+    if root == SRC or (SRC / VERSION).is_file() or not all((SRC / m).exists() for m in ENGINE + SHARED):
+        stop('This copy of the script is not in a rilsmotion checkout (it is in a project, or the skill folder was copied alone). Run the checkout\'s:\n'
+             '  python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>')
     if not (root / 'src/engine').is_dir() or not (root / 'src/cast/cast.ts').is_file():
         stop(f'{root} is not a rilsmotion project (no src/engine or src/cast/cast.ts)')
     links = [m for m in ['src', 'skill', *ENGINE] if (root / m).is_symlink()]
