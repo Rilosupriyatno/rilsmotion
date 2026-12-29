@@ -10,7 +10,7 @@ One method, any channel. What changes per project is the **profile** (hero, voic
 engine docs stay in English. `<skill>` below = this folder; the engine is two levels up from it when the skill is a symlink.
 
 ## Step 0: project, profile, hero
-1. **Project.** Ready when the root has `src/engine/`, `src/cast/cast.ts` and `AGENTS.md`. If not:
+1. **Project.** Ready when the root has `src/engine/`, `src/cast/cast.ts` and `AGENTS.md`. `src/engine/` without `cast.ts`: an old project, `references/migrate-legacy.md`. Nothing there:
    `bash <skill>/scripts/new_project.sh <dir>` (engine + placeholder cast + rules file; `--with-demo` adds the demo act and its cast).
 2. **Profile.** Look for `video-profile.md` in the root. Missing or still full of `<…>`: ask the user and fill it
    (`profiles/TEMPLATE.md`), then get their OK. Never invent a hero for them and never borrow the demo cast.
@@ -24,7 +24,11 @@ In a channel project, never edit a file that came with `src/engine/` or `skill/r
 Yours: `src/cast/` (also lexicon rows), `src/style/`, `src/videos/`, new kits in their own folder in `src/engine/kits/`. If the engine lacks something or has
 a bug, tell the user and report the gap (what, where, a proposed diff) to rilsmotion; then update.
 **Before every full render** update the engine, so nothing is rendered twice: `python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>`
-(from the rilsmotion checkout, not the project's copy). It never touches the project's files, and stops with a diff if an engine file was edited. Details: `references/pipeline.md`.
+(from the rilsmotion checkout, not the project's copy). `<project>` = the folder that holds `src/engine`, often a subfolder of the repo. Commit or stash first: it
+needs a clean git tree; `--check` does not, and prints what would happen to every file. It never touches the project's files, and stops with a diff if an engine
+file was edited. Details: `references/pipeline.md`.
+**Project from before rilsmotion** (`src/engine/` but no `src/cast/cast.ts`; its cast sits in `src/engine/chars*/charparts.ts`): never force the update, it would wipe the
+cast. Move it over once with `migrate_legacy.py` (dry run first, ⏸ stills approved): `references/migrate-legacy.md`.
 
 ## The pipeline
 The *director* is a strong subagent (Opus) that writes and builds; the *producer* is you: briefs, voice, renders, checks, delivery.

@@ -1,0 +1,33 @@
+# A project from before rilsmotion
+
+Signs: `src/engine/` exists, `src/cast/cast.ts` does not, and the characters (`LOOKS`, `SHAPES`) sit in `src/engine/chars/charparts.ts` and `chars_full/`.
+`update_engine.py --check` recognises it and stops: an update would wipe the cast. Move it over once, on a branch, between two videos:
+
+```bash
+cd <project>                                                    # the folder that holds src/engine
+git switch -c rilsmotion && git status                          # must be clean: commit, or git stash -u
+python3 <rilsmotion>/skill/rilsmotion/scripts/migrate_legacy.py .            # dry run: builds the result in a temporary folder and prints the plan
+python3 <rilsmotion>/skill/rilsmotion/scripts/migrate_legacy.py . --apply    # writes it, and updates the engine in the same run
+```
+Before `--apply`, render a few "before" stills: the lineup act from the front and the side, the hero in a real act, everybody with a painted costume or own hat.
+
+## What goes where
+| Was | Becomes |
+|---|---|
+| cast rows, own hats, own painters, `NAMES`, own gate words | `src/cast/cast.ts`, the rows copied as they were |
+| ink, line, brush, face values | `src/style/style.ts`. Light and colour are only compared: `DIFFERENT` = copy those values over by hand |
+| `src/engine/kits/` | `src/engine/kits_legacy/`, unchanged and yours. The acts import from there, so old sets look the same; new acts can use the current `src/engine/kits/` |
+| acts | same files; `tsconfig.json` gets the new aliases, `set.tsx` one line that turns the look and motion labs off. Remove the line in a new act to get them |
+| other edits in engine files | replaced by the engine; yours are in `engine-edits-<time>/` |
+| root config | the engine's, with your extra scripts and packages; the old files are in `references/before_rilsmotion/` |
+
+## Afterwards, before you commit
+1. `VIDEO=<act> npm run types` and `npm run gates` for the lineup, the newest act and one act per own kit. The gates are newer and stricter than the project's old ones:
+   compare with what the act gave before, and don't rebuild a published video for them. Types errors that were there before stay.
+2. Render the same stills and compare. Film grain differs by a hair; lines, colours, hats and costumes must not.
+3. Read `engine-edits-<time>/edits.patch`. Something you need that the engine lacks: report it to rilsmotion. Gates that knew your own kits' props are gone from the
+   engine: words go into `VERBS` / `NOUNS` in `cast.ts`, the rest you check by eye.
+4. ⏸ Show the user the stills. The STYLE lock starts empty (the old one names regions that no longer exist); lock again only after their OK, and approve new golden frames.
+5. Missing `AGENTS.md` rules or `video-profile.md`: take them from `scripts/AGENTS.template.md` and `profiles/TEMPLATE.md`.
+
+Undo before the commit: `git stash -u`. The script stops without writing when it does not recognise the layout; then move the cast by hand with `new-hero.md`.
