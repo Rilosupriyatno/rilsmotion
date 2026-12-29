@@ -9,7 +9,8 @@
   style       ink, line, brush and face values go to src/style/style.ts; the light and colour values are compared with it
   kits        src/engine/kits -> src/engine/kits_legacy: all your sets, exactly as they are, yours from now on; the acts' imports follow.
               The engine's current kits arrive in src/engine/kits
-  acts        tsconfig.json learns @cast and @style; set.tsx turns the look lab and the motion lab off, so finished acts keep their look
+  acts        tsconfig.json learns @cast and @style; set.tsx turns the look lab and the motion lab off, so finished acts keep their look;
+              solids.ts tells the gates what your kota kit lets people sit on
   engine      everything else becomes the current engine. Your version of each replaced file is kept in engine-edits-<time>/
 """
 import argparse, json, re, shutil, subprocess, sys, tempfile
@@ -18,6 +19,7 @@ import update_engine as ue
 
 SRC = ue.SRC
 CP = 'src/engine/{}/charparts.ts'
+SUPPORTS = "export {kotaSupports as SUPPORTS} from '../../engine/kits_legacy/kota/kota';   // what props may stand on and people sit on in this act's kit (gates FLOAT, SEAT)\n"
 LABS_OFF = 'export const LOOK_LAB = false, MOTION_LAB = false;   // made before the labs existed: remove this line to turn them on for this act\n'
 # old look.ts export -> src/style/style.ts export
 LOOK = {'LOOK_LIGHT': 'LIGHT', 'LOOK_FOG': 'FOG', 'LOOK_SKY': 'SKY', 'LOOK_BG': 'BACKGROUND', 'LOOK_CHAR_TINT': 'CHAR_TINT', 'LOOK_HALO': 'HALO', 'LOOK_PALETTE': 'PALETTE',
@@ -210,6 +212,9 @@ def migrate(root, cast, style):
         write(a / 'tsconfig.json', json.dumps(c) + '\n')
         s = a / 'set.tsx'
         if s.is_file() and 'LOOK_LAB' not in read(s) and 'MOTION_LAB' not in read(s): write(s, read(s).rstrip('\n') + '\n' + LABS_OFF)
+        s = a / 'solids.ts'
+        if s.is_file() and any('kits_legacy/kota/kota' in read(f) for f in a.glob('*.ts*')) and 'export function kotaSupports' in read(root / 'src/engine/kits_legacy/kota/kota.tsx'):
+            write(s, read(s).rstrip('\n') + '\n' + SUPPORTS)
 
     saved = root / 'references/before_rilsmotion'
     for f in ('tsconfig.json', 'remotion.config.ts', 'package.json'):
