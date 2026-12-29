@@ -22,7 +22,7 @@ export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number;
 export type Flow = Base & {kind: 'flow'; n?: number; len?: number; radius?: number; rise?: number; width?: number};   // free curl-noise ribbons round a point
 export type Haze = Base & {kind: 'haze'; radius?: number; amp?: number; attack?: number; release?: number};   // amp = px
 export type Dim = Base & {kind: 'dim'; k?: number; attack?: number; release?: number};
-export type Beam = Base & {kind: 'beam'; to: At; width?: number; reach?: number; tail?: number; attack?: number; release?: number};   // width = radius in m; reach = frames to get to `to`; tail = metres: a flying shot instead of a standing beam
+export type Beam = Base & {kind: 'beam'; to: At; width?: number; reach?: number; tail?: number; light?: number; attack?: number; release?: number};   // width = radius in m; reach = frames to get to `to`; tail = metres: a flying shot instead of a standing beam; light = how much it lights people and set (1), the shaft itself stays
 export type Slash = Base & {kind: 'slash'; to?: At; radius?: number; dir?: 1 | -1; thick?: number; tilt?: number};   // without `to`: the smear of the swing round `at`; with `to`: the crescent that flies off
 export type Circle = Base & {kind: 'circle'; n?: V3; radius?: number; spin?: number; grow?: number; release?: number};   // n = the way it faces, spin = rad per frame, grow = frames to draw itself
 export type Debris = Base & {kind: 'debris'; n?: number; radius?: number; rise?: number; size?: number; drop?: number};   // stones float up; in the last `drop` frames they fall
@@ -61,7 +61,9 @@ export function lightsAt(cues: Cue[], f: number): Lit[] {
     if (c.kind === 'aura') out.push({p: [p[0], p[1] + 0.7, p[2]], color, i: 0.75 * aur(c.power ?? 1) * env(c, f) * (0.88 + 0.12 * hash(h)), range: 3.2 * (1 + 0.2 * cl((c.power ?? 1) - 1)), back: true});
     if (c.kind === 'charge') { const u = (f - c.f0) / (c.f1 - c.f0); out.push({p, color, i: 1.3 * u * u, range: 1 + 2 * u, back: false}); }
     if (c.kind === 'bolt') { const u = (f - c.f0) / (c.f1 - c.f0), q = pos(c.to, f); out.push({p: [q[0], q[1] + 0.7, q[2] + 0.2], color, i: 2.2 * (1 - 0.6 * u) * (0.7 + 0.3 * hash(h)), range: 5, back: false}); }
-    if (c.kind === 'beam') { const q = beamAt(c, f), k = env(c, f, 2, 8) * (0.85 + 0.15 * hash(h)); if (c.tail === undefined) out.push({p, color, i: 1.7 * k, range: 3.4, back: false}); out.push({p: q.head, color, i: (c.tail === undefined ? 1.6 : 0.8) * k, range: 3.6, back: false}); }
+    if (c.kind === 'beam') { const q = beamAt(c, f), k = env(c, f, 2, 8) * (0.85 + 0.15 * hash(h)) * (c.light ?? 1), far = cl(Math.hypot(q.head[0] - p[0], q.head[1] - p[1], q.head[2] - p[2]) / 4);
+      // a standing beam lights at both ends. Near each other they are one light: the far end counts by its distance, or a short beam washes the caster's face out
+      if (c.tail === undefined) out.push({p, color, i: 1.4 * k, range: 3.4, back: false}); out.push({p: q.head, color, i: (c.tail === undefined ? 1.6 * far : 0.8) * k, range: 3.6, back: false}); }
     if (c.kind === 'slash' && c.to) out.push({p: slashAt(c, f), color, i: 1.5 * env(c, f, 2, 8), range: 3, back: false});
     if (c.kind === 'circle') out.push({p: [p[0], p[1] + 0.25, p[2]], color, i: (Math.abs((c.n ?? [0, 1, 0])[1]) > 0.7 ? 0.8 : 0.4) * env(c, f, c.grow ?? 24, c.release ?? 10), range: 2.6, back: Math.abs((c.n ?? [0, 1, 0])[1]) > 0.7});
     if (c.kind === 'sheet' && c.sheet !== 'smoke') { const u = (f - c.f0) / (c.f1 - c.f0); out.push({p, color, i: 2 * (1 - sm(u * 2.2)), range: 4.5, back: false}); }

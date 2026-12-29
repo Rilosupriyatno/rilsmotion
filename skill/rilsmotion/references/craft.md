@@ -51,7 +51,7 @@ Warning PACE measures the voice: words/s, a late first word, silence > 1.6 s out
 - Never switch a position alone inside a shot: cut the camera on that frame or walk there (gate FLICKER).
 - A prop somebody uses is in the hand (`reach`) and moves on cues. A prop at rest needs a registered support (`kotaSupports`).
 - Seated: `p[1] = sitY(who, seatTop)`. Fast moves: `gait`, `leap`, `fall`, `rise` from the motion lab (`src/engine/lab/motion/README.md`).
-- Magic and power moves (experimental, opt-in): `EFFECTS` in `stage.ts`: wind-up, shockwave, burst, light, scorch, bolts, aura, haze, frost (`src/engine/lab/effect/README.md`). Seven ready power moves with their own bodies in `moves.ts`: beam, power up, flying slash, magic circle, stretch punch, flash step, hand seals. Vary them; do not give two fighters the same one.
+- Magic and power moves (experimental, opt-in): `EFFECTS` in `stage.ts`: wind-up, shockwave, burst, light, scorch, bolts, aura, haze, frost (`src/engine/lab/effect/README.md`). Seven ready power moves, body and light in one call, in `moves.ts`: `beamMove`, `powerMove` (power up), `slashMove` (flying slash), `spellMove` (magic circle), `punchMove` (stretch punch), `flashMove` (flash step), `sealMove` (hand seals). They need the motion lab only. Vary them; do not give two fighters the same one.
 
 ```ts
 P.push({who: 'nara', p: [-0.5, 0, 4.8],

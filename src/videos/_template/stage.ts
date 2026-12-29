@@ -1,15 +1,16 @@
 // TEMPLATE staging: who / what is where, per frame. Copy this folder to src/videos/<id>/ (a name without a leading '_').
 import {TOTAL, shotAt, T, SHOT_REAL} from '../../engine/core/clock';
-import {autoGaze} from '../../engine/core/staging';
+import {autoGaze, type StageExtras, type StagePerson} from '../../engine/core/staging';
 import {HERO} from '@cast/cast';
-import {type PersonP, seq} from '../../engine/chars/rig';
+import {seq} from '../../engine/chars/rig';
 import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
 import type {KotaProps} from '../../engine/kits/kota/kota';
 export {TOTAL, shotAt};
-export type Stage = {people: PersonP[]; carts: CartP[]; extra: string[]; cars: CarP[]; meters: MeterP[]; things: Things; kota: KotaProps; clock: number; nStoryCars: number};
+/** StageExtras: the optional fields the engine reads (movers, floaters, hud, ui). Fields of your own go in the braces */
+export type Stage = StageExtras & {people: StagePerson[]; carts: CartP[]; extra: string[]; cars: CarP[]; meters: MeterP[]; things: Things; kota: KotaProps; clock: number; nStoryCars: number};
 export function stage(f: number): Stage {
-  const s = shotAt(f), lf = s.lf, n = s.name, P: PersonP[] = [];
+  const s = shotAt(f), lf = s.lf, n = s.name, P: StagePerson[] = [];
   /** local frame at which the k-th `word` of this shot is spoken */
   const w = (word: string, k = 1) => Math.round((T(n, word, k) - SHOT_REAL[n]) * 30);
   const kota: KotaProps = {scene: 'gang'};

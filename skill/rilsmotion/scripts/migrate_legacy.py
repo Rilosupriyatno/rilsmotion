@@ -3,16 +3,19 @@
 
   python3 <rilsmotion>/skill/rilsmotion/scripts/migrate_legacy.py <project>            dry run: builds the result in a temporary folder to look at
   python3 .../migrate_legacy.py <project> --apply                                      write it (COMMIT OR STASH FIRST: needs a clean git tree)
-  python3 .../migrate_legacy.py <project> --prove [--frames <act>:<frame>,...]         after --apply: renders the golden frames (and yours) with the old and the
+  python3 .../migrate_legacy.py <project> --prove [--frames <act>:<frame>,<frame>,...] after --apply: renders the golden frames (and yours) with the old and the
                                                                                        new engine on this machine; same pixels = the rest of the STYLE lock is valid again
   --hero <id>     who the STYLE lock protects, when the old check_style.ts does not say
+  --frames        <act>:<frame>, separated by commas; a number alone belongs to the act before it: 02_harbour:600,1400,_lineup:15
+
+Every run needs the project's node_modules (npm install or npm ci): the old and the new code are run to compare them.
 
   cast        Who, LOOKS, SHAPES, own hats, own painters, NAMES and own VERBS / NOUNS rows go, unchanged, to src/cast/cast.ts
   style       ink, line, brush and face values go to src/style/style.ts; the light and colour values are compared with it
   kits        src/engine/kits -> src/engine/kits_legacy: all your sets, exactly as they are, yours from now on; the acts' imports follow.
               The engine's current kits arrive in src/engine/kits
-  acts        tsconfig.json learns @cast and @style; set.tsx turns the look lab and the motion lab off, so finished acts keep their look;
-              solids.ts tells the gates what your kota kit lets people sit on
+  acts        tsconfig.json learns @cast and @style; set.tsx gets one line per lab (look, motion) that turns it off, so finished acts keep
+              their look; solids.ts tells the gates what your kota kit lets people sit on; stage.ts declares the engine fields it returns
   approvals   the STYLE lock and the golden frames are copied to references/ (the originals stay). A locked region whose code is the same stays
               approved under its new name; one whose code changed waits for --prove or the user's OK, and is listed
   engine      everything else becomes the current engine. Your version of each replaced file is kept in engine-edits-<time>/
@@ -25,7 +28,10 @@ import update_engine as ue
 SRC = ue.SRC
 CP = 'src/engine/{}/charparts.ts'
 SUPPORTS = "export {kotaSupports as SUPPORTS} from '../../engine/kits_legacy/kota/kota';   // what props may stand on and people sit on in this act's kit (gates FLOAT, SEAT)\n"
-LABS_OFF = 'export const LOOK_LAB = false, MOTION_LAB = false;   // made before the labs existed: remove this line to turn them on for this act\n'
+LABS_OFF = ('export const LOOK_LAB = false;     // made before the look lab existed: keeps the approved look. Remove this line to turn it on for this act\n'
+            'export const MOTION_LAB = false;   // made before the motion lab existed. Remove only this line to use its gaits and the power moves (*Move)\n')
+STAGE = ('export type Stage = {', "export type Stage = import('../../engine/core/staging').StageExtras & {")
+EXTRAS = ('movers', 'floaters', 'hud', 'ui')          # StageExtras in src/engine/core/staging.ts
 # old look.ts export -> src/style/style.ts export
 LOOK = {'LOOK_LIGHT': 'LIGHT', 'LOOK_FOG': 'FOG', 'LOOK_SKY': 'SKY', 'LOOK_BG': 'BACKGROUND', 'LOOK_CHAR_TINT': 'CHAR_TINT', 'LOOK_HALO': 'HALO', 'LOOK_PALETTE': 'PALETTE',
         'LOOK_GRADE': 'GRADE', 'LOOK_COLOUR': 'VIBRANCE', 'LOOK_BLACK': 'BLACK', 'LOOK_BLOOM': 'BLOOM', 'LOOK_NOISE': 'GRAIN', 'LOOK_PREM': 'PREMIUM'}
@@ -177,9 +183,8 @@ def make_style(root):
 
 
 def compare_look(root, act):
-    """run the old look.ts and the new style.ts side by side; needs node_modules"""
-    if not act or not (root / 'node_modules').exists():
-        return print('light   not compared with style.ts (no node_modules): look at stills before you go on')
+    """run the old look.ts and the new style.ts side by side"""
+    if not act: return print('light   not compared with style.ts (no act): look at stills before you go on')
     js = (f"import * as A from {json.dumps(str(root / 'src/engine/look/look.ts'))}; import * as B from {json.dumps(str(SRC / 'src/style/style.ts'))};\n"
           "const s = (x: any): any => Array.isArray(x) ? x.map(s) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, s(x[k])])) : x;\n"
           f"const M = {json.dumps(LOOK)}; const d: string[] = [];\n"
@@ -210,7 +215,6 @@ def fingerprint(text):
 
 def regions(root):
     """the text of every region this project's own check_style.ts looks at: {'<file> :: <name>': text}; None = it cannot run"""
-    if not (root / 'node_modules').exists(): return None
     js = ("const [,, mod, out] = process.argv; const {REGIONS} = require(mod), fs = require('fs'), path = require('path'); const o: any = {};\n"
           "for (const r of REGIONS) { const f = path.join(path.dirname(mod), '..', r.file); o[r.file + ' :: ' + r.name] = fs.existsSync(f) ? r.get(fs.readFileSync(f, 'utf8')) : null; }\n"
           "fs.writeFileSync(out, JSON.stringify(o));\n")
@@ -252,7 +256,7 @@ def carry(root, src, hero, commit):
         return write(dst / 'style_lock.json', json.dumps(empty, indent=1) + '\n')
     write(root / BEFORE / 'style_lock.json', json.dumps(lock, indent=1) + '\n')
     if old is None:
-        print(f'lock    NOT CARRIED: it needs node_modules to compare the {len(lock["regions"])} approved regions. Undo, npm install, and migrate again, or all of them need a new approval')
+        print(f'lock    NOT CARRIED: without check_style.ts the {len(lock["regions"])} approved regions cannot be compared. Undo, make it run, and migrate again, or all of them need a new approval')
         return write(dst / 'style_lock.json', json.dumps({**empty, 'history': lock.get('history', [])}, indent=1) + '\n')
 
     own = []                                          # your files the current engine does not lock by itself
@@ -294,17 +298,49 @@ def carry(root, src, hero, commit):
 
 def plain(text):
     """a file without the lines this script adds and with the old kit paths"""
-    return text.replace(LABS_OFF, '').replace(SUPPORTS, '').replace('kits_legacy/', 'kits/')
+    return text.replace(LABS_OFF, '').replace(SUPPORTS, '').replace(STAGE[1], STAGE[0]).replace('kits_legacy/', 'kits/')
 
 
-def prove(root, extra):
+def parse_frames(root, text):
+    """'a:600,1400,b:15' -> [('a', 600), ('a', 1400), ('b', 15)]"""
+    out, act, acts = [], None, sorted(p.parent.name for p in (root / 'src/videos').glob('*/stage.ts'))
+    for part in filter(None, (x.strip() for x in text.split(','))):
+        name, colon, n = part.rpartition(':')
+        act = name.strip() if colon else act
+        why = ('no frame number after it' if not colon and not n.isdigit() and n in acts else 'no act before it' if not act else f'no act {act} in src/videos ({", ".join(acts)})' if act not in acts
+               else 'the frame is not a whole number' if not re.fullmatch(r'[0-9]+', n.strip()) else '')
+        if why: stop(f'--frames: "{part}": {why}.\nUsage: --frames <act>:<frame>,<frame>,<act>:<frame>   for example  --frames 02_harbour:600,1400,_lineup:15')
+        out.append((act, int(n)))
+    return out
+
+
+def no_modules(root):
+    """why the project's packages cannot be used, or None"""
+    if ue.tracked_modules(root): return ue.tracked_modules(root)
+    d = root / 'node_modules'
+    if d.is_symlink() and not d.exists(): return f'{d} is a broken symlink (to {os.readlink(d)}). Remove it (rm node_modules), then run npm install (or npm ci) first.'
+    if not (d / '.bin/tsx').exists(): return f'{d} {"has no tsx" if d.is_dir() else "is missing"}: run npm install (or npm ci) in {root} first. The approved STYLE lock and the light can only be compared by running the code.'
+    return None
+
+
+def declare_extras(text):
+    """a stage.ts that returns fields the engine reads (movers, ...) without declaring them gets StageExtras in its Stage type"""
+    a = text.find(STAGE[0])
+    if a < 0: return text
+    b, depth = a + len(STAGE[0]), 1
+    while b < len(text) and depth: depth += {'{': 1, '}': -1}.get(text[b], 0); b += 1
+    missing = [k for k in EXTRAS if re.search(rf'\b{k}\s*[:,}}]', text[b:]) and not re.search(rf'\b{k}\??:', text[a:b])]
+    return text.replace(*STAGE, 1) if missing else text
+
+
+def prove(root, frames):
     mig = root / BEFORE / 'migration.json'
     if not mig.is_file(): stop(f'No {BEFORE}/migration.json: --prove comes after --apply.')
     info = json.loads(read(mig)); wait = info['pending']
     if not info['commit']: stop('The commit from before the migration is not recorded.')
     todo = [(f['video'], int(f['frame'])) for f in json.loads(read(root / 'references/golden_frames.json'))['frames']]
-    todo = list(dict.fromkeys(todo + [(a.rsplit(':', 1)[0], int(a.rsplit(':', 1)[1])) for a in extra.split(',') if a]))
-    if not todo: stop('No golden frames: name some with --frames <act>:<frame>,...')
+    todo = list(dict.fromkeys(todo + frames))
+    if not todo: stop('No golden frames: name some with --frames <act>:<frame>,<frame>,...')
     sys.path.insert(0, str(root / 'src/engine/tools'))
     import golden, numpy as np
     out, bad = root / 'out/prove', []
@@ -363,6 +399,8 @@ def migrate(root, cast, style):
         write(a / 'tsconfig.json', json.dumps(c) + '\n')
         s = a / 'set.tsx'
         if s.is_file() and 'LOOK_LAB' not in read(s) and 'MOTION_LAB' not in read(s): write(s, read(s).rstrip('\n') + '\n' + LABS_OFF)
+        s = a / 'stage.ts'
+        if s.is_file() and declare_extras(read(s)) != read(s): write(s, declare_extras(read(s)))
         s = a / 'solids.ts'
         if s.is_file() and any('kits_legacy/kota/kota' in read(f) for f in a.glob('*.ts*')) and 'export function kotaSupports' in read(root / 'src/engine/kits_legacy/kota/kota.tsx'):
             write(s, read(s).rstrip('\n') + '\n' + SUPPORTS)
@@ -391,12 +429,17 @@ def main():
     root = a.project.resolve()
     if ue.not_checkout(root): stop(ue.not_checkout(root))
     if not ue.has_engine(root): stop(ue.not_a_root(root))
-    if a.prove: sys.exit(prove(root, a.frames))
+    if a.frames and not a.prove: stop('--frames goes with --prove.')
+    if a.prove:
+        frames = parse_frames(root, a.frames)
+        if no_modules(root): stop('STOPPED: ' + no_modules(root))
+        sys.exit(prove(root, frames))
     if (root / 'src/cast/cast.ts').is_file(): stop(f'{root} already has src/cast/cast.ts: nothing to move. Use update_engine.py.')
     if not ue.is_legacy(root): stop(f'{root} has no src/cast/cast.ts, and no LOOKS in src/engine/chars/charparts.ts either: not a layout this script knows.')
     if (root / 'src/engine/kits_legacy').exists(): stop('src/engine/kits_legacy exists already: a migration was interrupted. Undo it with git first.')
     links = [m for m in ('src', 'src/engine', 'src/videos', 'references', 'skill') if (root / m).is_symlink()]
     if links: stop(f'{", ".join(links)} is a symlink: this would write outside the project. Replace it with a real copy first.')
+    if no_modules(root): stop('STOPPED: nothing was changed. ' + no_modules(root))
     dirty = ue.not_clean(root)
     if a.apply and dirty: stop('STOPPED: nothing was changed. ' + dirty)
 
@@ -408,7 +451,7 @@ def main():
     else:                                             # the same steps on a copy
         target = Path(tempfile.mkdtemp(prefix='rilsmotion-migration-')) / root.name
         shutil.copytree(root, target, ignore=lambda d, names: [n for n in names if n in ue.JUNK or n == '.git' or (Path(d) == root and n in ('out', 'public'))])
-        if (root / 'node_modules').exists(): (target / 'node_modules').symlink_to((root / 'node_modules').resolve())
+        (target / 'node_modules').symlink_to((root / 'node_modules').resolve())
     migrate(target, cast, style)
     carry(target, old, re.search(r"^export const HERO: Who = '(\w+)'", cast, re.M).group(1), commit)
     if a.apply:
@@ -416,7 +459,7 @@ def main():
               '  VIDEO=<act> npm run types && VIDEO=<act> npm run gates          for a finished act and your lineup act\n'
               '  VIDEO=<act> npm run still -- --frame=<n>                        compare with the same frame of the finished video\n'
               '  engine-edits-<time>/edits.patch: what you had changed in engine files; report what is still missing to rilsmotion\n'
-              '  python3 <this script> <project> --prove --frames <act>:<n>,...  same pixels with the old and the new engine: the listed regions stay approved\n'
+              '  python3 <this script> <project> --prove --frames <act>:<n>,<n>,...  same pixels with the old and the new engine: the listed regions stay approved\n'
               '  what is still open then needs the user: npx tsx src/engine/check/check_style.ts --approve "<reason>"')
     else:
         print(f'DRY RUN: the project was not touched. The result to look at: {target}\n  (start with src/cast/cast.ts; types and gates run there too)\n'

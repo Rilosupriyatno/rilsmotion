@@ -28,7 +28,9 @@ a bug, tell the user and report the gap (what, where, a proposed diff) to rilsmo
 needs a clean git tree; `--check` does not, and prints what would happen to every file. It never touches the project's files, and stops with a diff if an engine
 file was edited. Details: `references/pipeline.md`.
 **Project from before rilsmotion** (`src/engine/` but no `src/cast/cast.ts`; its cast sits in `src/engine/chars*/charparts.ts`): never force the update, it would wipe the
-cast. Move it over once with `migrate_legacy.py` (dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.
+cast. Move it over once with `migrate_legacy.py` (`npm install`, then a dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.
+**Power moves** (anime beam, aura, flash step, ...): call the `*Move` functions, `src/engine/lab/effect/README.md`. They need only the motion lab. An approved act from before the labs keeps
+`export const LOOK_LAB = false` in its `set.tsx`, so its look stays, and drops only `export const MOTION_LAB = false`.
 
 ## The pipeline
 The *director* is a strong subagent (Opus) that writes and builds; the *producer* is you: briefs, voice, renders, checks, delivery.
