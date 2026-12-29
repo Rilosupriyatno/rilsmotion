@@ -1,6 +1,6 @@
 # Pipeline commands
 
-Run from the project root. `<id>` = act id, `<work>` = the video's folder. Needs ffmpeg / ffprobe and python3 with numpy and Pillow.
+Run from the project root. `<id>` = act id, `<work>` = the video's folder. Needs ffmpeg / ffprobe and python3 with numpy and Pillow. The python tools call `ffmpeg` by name; set `FFMPEG=<full path>` where that name does not work (a Windows render host).
 
 ## Step 2: narration
 ```bash
@@ -25,7 +25,7 @@ VIDEO=<id> npm run types && VIDEO=<id> npm run gates
 python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py compare out/golden references/golden_frames   # after engine / kit / style changes
 python3 src/engine/tools/sound.py <id> out/<id>_sound                                                   # writes ..._mix.wav
 VIDEO=<id> REMOTION_LOOK=full npx remotion render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=2
-ffmpeg -y -i out/<id>_hd.mp4 -i out/<id>_sound_mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -shortest out/<id>_mux.mp4
+ffmpeg -y -i out/<id>_hd.mp4 -i out/<id>_sound_mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -af apad -shortest out/<id>_mux.mp4   # apad: a shorter mix must not cut video frames
 python3 src/engine/tools/sheet.py out/<id>_mux.mp4 out/sheet_<id>
 python3 src/engine/tools/flicker.py out/<id>_mux.mp4
 python3 src/engine/tools/look_check.py out/<id>_mux.mp4 src/style/look_ref.json

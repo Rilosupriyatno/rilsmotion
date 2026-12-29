@@ -11,7 +11,8 @@ of the reference's.
   python3 src/engine/tools/look_check.py --ref "<your best video.mp4>" ref.json      # once: write the reference numbers
   python3 src/engine/tools/look_check.py <video.mp4 | still.png ...> ref.json  # check a render (or a set of stills)
 """
-import json, subprocess, sys
+import json, subprocess, sys, os
+FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 import numpy as np
 
 W, H = 320, 180
@@ -25,7 +26,7 @@ def portrait(path):
 def frames(path):
     still = path.lower().endswith(('.png', '.jpg'))   # a still is one frame: no fps resampling
     w, h = (H, W) if portrait(path) else (W, H)
-    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', path, '-vf', ('' if still else 'fps=1,') + f'scale={w}:{h}', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    p = subprocess.Popen([FFMPEG, '-v', 'error', '-i', path, '-vf', ('' if still else 'fps=1,') + f'scale={w}:{h}', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     n = w * h * 3
     while True:
         b = p.stdout.read(n)

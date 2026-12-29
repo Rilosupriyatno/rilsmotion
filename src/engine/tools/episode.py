@@ -19,6 +19,7 @@
       YouTube chapter lines from the real act offsets (first chapter 0:00).
 """
 import json, re, subprocess, sys, difflib, os
+FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 
 def sh(*a): return subprocess.run(a, check=True, capture_output=True, text=True)
 def dur(path): return float(sh('ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path).stdout)
@@ -66,7 +67,7 @@ def _refix(wj, script, out, n):
     json.dump([{'w': w, 's': s, 'e': e} for w, s, e in out], open(wj, 'w'), ensure_ascii=False); return fix(wj, script)
 
 def silences(wav, db=-38, d=0.25):
-    err = subprocess.run(['ffmpeg', '-hide_banner', '-i', wav, '-af', f'silencedetect=n={db}dB:d={d}', '-f', 'null', '-'], capture_output=True, text=True).stderr
+    err = subprocess.run([FFMPEG, '-hide_banner', '-i', wav, '-af', f'silencedetect=n={db}dB:d={d}', '-f', 'null', '-'], capture_output=True, text=True).stderr
     st = [float(x) for x in re.findall(r'silence_start: ([\d.]+)', err)]; en = [float(x) for x in re.findall(r'silence_end: ([\d.]+)', err)]
     return list(zip(st, en))
 
@@ -90,7 +91,7 @@ def split(wav, wj, outdir, scripts):
     ends = starts[1:] + [total]
     for k, (a, e) in enumerate(zip(starts, ends)):
         o = f'{outdir}/B{k + 1}.wav'
-        sh('ffmpeg', '-y', '-v', 'error', '-i', wav, '-ss', f'{a:.3f}', '-to', f'{e:.3f}', '-c:a', 'pcm_s16le', o)
+        sh(FFMPEG, '-y', '-v', 'error', '-i', wav, '-ss', f'{a:.3f}', '-to', f'{e:.3f}', '-c:a', 'pcm_s16le', o)
         act = [{'w': w, 's': round(s - a, 3), 'e': round(x - a, 3)} for w, s, x in W if s >= a - 0.01 and s < e - 0.01]
         json.dump(act, open(f'{outdir}/words_B{k + 1}.json', 'w'), ensure_ascii=False)
         print(f'B{k + 1}: {a:8.3f} -> {e:8.3f}  ({e - a:6.2f} s, {len(act)} words)')
@@ -108,7 +109,7 @@ def join(out, acts, xf=0.3, bed=None, bed_db=-10.8):
         n = len(acts); inp += ['-stream_loop', '-1', '-i', bed]
         filt.append(f'[{n}:a]atrim=0:{acc:.3f},volume={bed_db}dB,afade=t=in:d=2,afade=t=out:st={acc - 3:.3f}:d=3[bed]')
         filt.append(f'{la}[bed]amix=inputs=2:duration=first:normalize=0[mix]'); la = '[mix]'
-    sh('ffmpeg', '-y', '-v', 'error', *inp, '-filter_complex', ';'.join(filt), '-map', lv, '-map', la,
+    sh(FFMPEG, '-y', '-v', 'error', *inp, '-filter_complex', ';'.join(filt), '-map', lv, '-map', la,
        '-c:v', 'libx264', '-crf', '18', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', out)
     json.dump({'dur': D, 'off': off}, open(out + '.offsets.json', 'w'))
     print(f'joined {len(acts)} acts -> {out}: {dur(out):.2f} s (expected {acc:.2f}); offsets {off}')

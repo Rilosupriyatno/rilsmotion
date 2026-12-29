@@ -13,13 +13,14 @@ test (zfight) looks at 12 frames at a time, camera moving or not: a compact patc
 colours there all the time. FAIL when that lasts 5 windows in a row (24 frames).
   python3 src/engine/tools/flicker.py out/<id>_full_hd.mp4 [--every 1]
 """
-import subprocess, sys
+import subprocess, sys, os
+FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 import numpy as np
 
 W, H, THR, MIN_AREA, CUT = 180, 320, 18, 0.004, 6.0   # CUT: mean change per frame above this = a cut or a camera move (textured pans fake flips)
 
 def frames(path):
-    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', path, '-vf', f'scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H},format=rgb24', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE)
+    p = subprocess.Popen([FFMPEG, '-v', 'error', '-i', path, '-vf', f'scale={W}:{H}:force_original_aspect_ratio=decrease,pad={W}:{H},format=rgb24', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE)
     n = W * H * 3
     while True:
         b = p.stdout.read(n)

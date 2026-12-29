@@ -5,11 +5,12 @@ usage: python3 sheet.py <video.mp4> <outdir> [every=0.5]
  -> outdir/motion.txt    frame-to-frame change per 1/10 s: CUT (hard change), POP (sudden local change = something
                          appears / jumps inside a take), FREEZE (> 1 s with no motion)"""
 import sys, os, subprocess, numpy as np
+FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 from PIL import Image, ImageDraw
 src, out = sys.argv[1], sys.argv[2]; every = float(sys.argv[3]) if len(sys.argv) > 3 else 0.5
 os.makedirs(out, exist_ok=True)
 def frames(fps, w):
-    p = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', src, '-vf', f'fps={fps},scale={w}:-2', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
+    p = subprocess.Popen([FFMPEG, '-v', 'error', '-i', src, '-vf', f'fps={fps},scale={w}:-2', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-'], stdout=subprocess.PIPE)
     h = None
     while True:
         if h is None:
