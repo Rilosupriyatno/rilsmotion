@@ -1,10 +1,13 @@
-// ENGINE lexicon for the story gates (check_story.ts): what the narration SAYS -> what must be SEEN. English + Indonesian; add yours.
-// Grow it with every video: when a review finds "the narrator said X but the picture didn't show it", add X here.
+// ENGINE lexicon for the story gates (check_story.ts): what the narration SAYS -> what must be SEEN. English + Indonesian.
+// Grow it with every video: when a review finds "the narrator said X but the picture didn't show it", add X to your project's cast.ts:
+//   export const VERBS = [{say: 'juggles', acts: ['conjure']}];   export const NOUNS = [{say: 'anvil', what: 'the anvil', need: (st: any) => !!st.anvil}];
+// Both are optional and are added to the rows below; this file belongs to the engine and is replaced by an engine update.
 //   NAMES  narration names -> cast ids (who a verb belongs to): they live with the cast, src/cast/cast.ts
 //   VERBS  a phrase (lowercase, words joined by spaces; '*' = any ending) -> acts that count as doing it (ACTION gate)
 //   NOUNS  a phrase -> a predicate over the stage that must hold while it is said (SCRIPT gate)
-import {NAMES as CAST_NAMES, type Who} from '@cast/cast';
-export const NAMES: [string, Who][] = CAST_NAMES;
+import * as CAST from '@cast/cast';
+import type {Who} from '@cast/cast';
+export const NAMES: [string, Who][] = CAST.NAMES;
 
 /** acts (rig ActName) that satisfy a narrated action; expr: an expression that also counts (e.g. sleeping = closed eyes) */
 export const VERBS: {say: string; acts: string[]; expr?: string[]; tool?: string}[] = [
@@ -21,6 +24,7 @@ export const VERBS: {say: string; acts: string[]; expr?: string[]; tool?: string
   {say: 'mencium', acts: ['present', 'eureka', 'think'], expr: ['surprised', 'shock']}, {say: 'tidur', acts: ['tired', 'slump'], expr: ['closed', 'tired']},
   {say: 'menatap', acts: ['lookSide', 'think', 'idle', 'slump']}, {say: 'menyelidiki', acts: ['walk', 'think', 'lookSide']},
   {say: 'memeriksa', acts: ['think', 'lookSide', 'point', 'walk']}, {say: 'melipat tangan*', acts: ['cross']}, {say: 'tertawa', acts: ['cheer', 'bounce'], expr: ['grin', 'happy']},
+  ...((CAST as any).VERBS ?? []),
 ];
 
 /** a stage predicate: given the stage (any act's Stage shape), is the named thing on screen? */
@@ -49,6 +53,7 @@ export const NOUNS: {say: string; need: Pred; what: string; at?: At; kit?: 'kota
   {say: 'mobil', kit: 'kota', what: 'a car', need: (st) => (st.cars?.length ?? 0) > 0, at: AT.cars}, {say: 'kereta', kit: 'kota', what: 'the train', need: (st) => ['kereta', 'stasiun'].includes(kota(st).scene)},
   {say: 'stasiun', kit: 'kota', what: 'the station', need: (st) => kota(st).scene === 'stasiun'}, {say: 'pasar', kit: 'kota', what: 'the market', need: (st) => kota(st).scene === 'pasar'},
   {say: 'kulkas*', kit: 'kota', what: 'the fridge', need: (st) => !!kota(st).rumah?.kulkas}, {say: 'genangan', kit: 'kota', what: 'a puddle', need: (st) => (kota(st).rumah?.genangan ?? []).some((g: any) => g.r > 0.05)},
+  ...((CAST as any).NOUNS ?? []),
 ];
 
 /** does a narration phrase match words starting at i? ('*' at a word's end = any ending) */

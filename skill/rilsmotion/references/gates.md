@@ -14,7 +14,7 @@
 | STILL / STIFF | one hold > 20 s; > 30 % of framed time in holds > 8 s |
 | TINY / PROP | subject under 15 % (9:16) / 10 % (16:9) of the frame height for 1 s; a KEY_PROP that never reads |
 | CARD / DEPTH / CROWD | the flat rig seen too steeply; 2D cards near the lens; flat crowds |
-| ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names in `cast.ts`) |
+| ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names and your own VERBS / NOUNS rows in `cast.ts`) |
 | FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
 | PULSE | no change for 12 s, hook > 6 s, no pause before the reveal, reveal outside 60-88 %, no echo at the end; no `PULSE` in solids.ts (a 16:9 act without the reveal says `PULSE = false`) |
 | LIVELOOK | set.tsx lacks `GROUND_AT`, `DOF_MIN` >= 15 or `MOTION_BLUR` |
@@ -24,7 +24,7 @@ FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. In 
 check those by eye.
 
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
-(numbers and reasons: craft.md, Pace). When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
+(numbers and reasons: craft.md, Pace). When a review finds a new kind of flaw, add a lexicon row in `cast.ts`; a new gate is an engine change (report it to rilsmotion).
 
 After the render: `flicker.py` (strobing, and z-fighting with a still or a moving camera; `Z-FIGHT` lines give frames and place, open those frames. Fast tumbling or flying counts as motion. It can miss z-fighting that is shorter than 0.8 s, smaller than about 0.5 % of the frame or between two similar colours), `look_check.py` (contrast, colour, detail, flat area against `src/style/look_ref.json`), `golden.py compare`.
 When flat fails, look_check says where: the screen band, the worst seconds, and how many of them are dark. Mostly normal brightness means an untextured surface in that band (texture the set); mostly dark means the dim or night is too strong or too long. Fix what it names; don't guess.

@@ -19,6 +19,13 @@ engine docs stay in English. `<skill>` below = this folder; the engine is two le
    the rig exists; no act is built before it.
 4. Read the project's `AGENTS.md` (its rules win over this skill) and `references/fix-up-front.md`.
 
+## The engine is not yours to patch
+In a channel project, never edit a file that came with `src/engine/` or `skill/rilsmotion/`: the next update stops on it, and no other project gets the fix.
+Yours: `src/cast/` (also lexicon rows), `src/style/`, `src/videos/`, new kits in their own folder in `src/engine/kits/`. If the engine lacks something or has
+a bug, tell the user and report the gap (what, where, a proposed diff) to rilsmotion; then update.
+**Before every full render** update the engine, so nothing is rendered twice: `python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>`
+(from the rilsmotion checkout, not the project's copy). It never touches the project's files, and stops with a diff if an engine file was edited. Details: `references/pipeline.md`.
+
 ## The pipeline
 The *director* is a strong subagent (Opus) that writes and builds; the *producer* is you: briefs, voice, renders, checks, delivery.
 
@@ -28,7 +35,7 @@ The *director* is a strong subagent (Opus) that writes and builds; the *producer
 | 2 | producer | one TTS call, whisper, align, split per act, timeline | one TTS call, whisper, align, timeline `--tail 4` | timeline.ts written |
 | 3 | director | `briefs/long_02_cast_sets_props.md` -> ASSETS.md | (inside step 4) | ⏸ lineup + set stills approved |
 | 4 | director | `briefs/long_03_act.md` x5, in parallel | `briefs/short_02_build.md` | `GATES: PASS hard=0`, stills looked at |
-| 5 | producer | golden, mix, HD render, mux, sheet, flicker, LOOK; join; srt + chapters; thumbnail | same, one act | all PASS, sheets opened |
+| 5 | producer | engine update, golden, mix, HD render, mux, sheet, flicker, LOOK; join; srt + chapters; thumbnail | same, one act | all PASS, sheets opened |
 | 6 | producer | ⏸ user reviews, then publish / schedule | same | read back from the platform |
 
 Commands: `references/pipeline.md`. Rules of the craft: `references/craft.md`. Gates: `references/gates.md`.

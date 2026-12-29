@@ -10,6 +10,8 @@ Read this before working here; it holds for every model and tool. Order of truth
 - Secrets: never print, log, commit or send keys. The TTS key is read from GEMINI_API_KEY or GEMINI_KEY_FILE.
 - Gates pass before a render. "Done" means proof: gate line, render checks, contact sheets opened.
 - The engine (`src/engine/`) holds no character and no channel names: cast in `src/cast/`, style in `src/style/`.
+- Never edit a file that came with `src/engine/` or `skill/rilsmotion/`: report the gap to rilsmotion, then run its `update_engine.py` (skill, `references/pipeline.md`).
+  New kits go in their own folder in `src/engine/kits/`. Update before a full render.
 
 ## Map
 | Path | What |
@@ -20,7 +22,7 @@ Read this before working here; it holds for every model and tool. Order of truth
 | `src/engine/` | rig, camera, look, labs, kits, gates, tools |
 | `videos/<title>/` | design, script, metadata, review stills per video |
 | `briefs/` | every filled brief that was sent |
-| `references/` | style lock, golden frames |
+| `references/` | style lock, golden frames, engine version |
 
 ## Machines and publishing
 <fill in: "render locally, publish by hand", or the render host and publishing tool>

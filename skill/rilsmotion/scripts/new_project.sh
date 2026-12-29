@@ -28,5 +28,6 @@ fi
 cp "$SKILL/scripts/AGENTS.template.md" "$DEST/AGENTS.md"
 DEST_SED=$(printf '%s' "$DEST" | sed 's/[\\&#]/\\&/g')   # a path may hold & # or a backslash
 sed "s#^project_root: .*#project_root: $DEST_SED#" "$SKILL/profiles/TEMPLATE.md" > "$DEST/video-profile.md"
+python3 "$SKILL/scripts/update_engine.py" "$DEST" --init          # what the engine shipped: update_engine.py tells your edits from old versions by it
 echo "created $DEST"
 echo "next: cd \"$DEST\" && git init && npm install && npm run gates; then fill video-profile.md and AGENTS.md, and make your character (skill/rilsmotion/references/new-hero.md)"

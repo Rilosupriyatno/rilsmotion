@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Bring a project's engine to the version of this rilsmotion checkout.
+
+  python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>                  update
+  python3 .../update_engine.py <project> --check           change nothing; exit 1 when the engine is behind or was edited
+  python3 .../update_engine.py <project> --replace-edits   save edited engine files to engine-edits-<time>/, then take the engine's version
+
+ENGINE  owns src/engine, src/index.ts, src/Root.tsx, src/types.d.ts, skill/rilsmotion. An edited one stops the update before anything is written.
+SHARED  package.json, package-lock.json, tsconfig.json, remotion.config.ts: updated while you have not edited them, otherwise kept and reported.
+PROJECT owns everything else (cast, style, videos, public, references, profile, AGENTS.md) and every file it ADDED under src/engine
+        (your own kits). Those are never written or deleted.
+
+references/engine_version.json holds the fingerprint of every file as the engine shipped it; that is how an edit is told from an old version.
+A project made before that file existed is compared with the git history of the rilsmotion checkout instead.
+"""
+import argparse, difflib, hashlib, json, os, shutil, subprocess, sys, time
+from pathlib import Path
+
+SRC = Path(__file__).resolve().parents[3]
+ENGINE = ['src/engine', 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'skill/rilsmotion']
+SHARED = ['package.json', 'package-lock.json', 'tsconfig.json', 'remotion.config.ts']
+STARTER = {'package.json', 'remotion.config.ts'}      # new_project.sh points these at _template when the demo is left out
+VERSION = 'references/engine_version.json'
+JUNK = {'__pycache__', '.DS_Store', 'node_modules'}
+
+
+def canon(path, data):
+    data = data.replace(b'\r\n', b'\n')               # a Windows checkout is not an edit
+    return data.replace(b'demo_short', b'_template') if path in STARTER else data
+
+
+def sha(path, data):
+    """git's blob id, so a fingerprint can also be looked up in the checkout's history"""
+    data = canon(path, data)
+    return hashlib.sha1(b'blob %d\0' % len(data) + data).hexdigest()
+
+
+def git(*args):
+    r = subprocess.run(['git', '-C', str(SRC), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    return r.stdout if r.returncode == 0 else b''
+
+
+def files(root):
+    out = set()
+    for m in ENGINE + SHARED:
+        p = root / m
+        if p.is_file(): out.add(m)
+        for d, dirs, names in os.walk(p):
+            dirs[:] = [x for x in dirs if x not in JUNK]
+            out.update((Path(d) / n).relative_to(root).as_posix() for n in names if n not in JUNK and not n.endswith('.pyc'))
+    return out
+
+
+def fingerprints(root):
+    return {f: sha(f, (root / f).read_bytes()) for f in sorted(files(root))}
+
+
+def has_git():
+    top = git('rev-parse', '--show-toplevel').decode().strip()
+    return bool(top) and Path(top).resolve() == SRC
+
+
+def version():
+    if not has_git(): return 'unknown'
+    return git('rev-parse', '--short=10', 'HEAD').decode().strip() + ('-dirty' if git('status', '--porcelain', '--', *ENGINE, *SHARED).strip() else '')
+
+
+def history():
+    """path -> {fingerprint: blob id} of every version the checkout's git history knows"""
+    out = {}
+    if not has_git(): return out
+    for line in git('-c', 'core.quotepath=off', 'log', '--all', '-m', '--raw', '--no-renames', '--no-abbrev', '--format=', '--', *ENGINE, *SHARED).decode().splitlines():
+        meta, path = line.split('\t', 1)
+        for blob in meta.split()[2:4]:
+            if set(blob) != {'0'} and blob not in out.setdefault(path, {}).values():
+                out[path][sha(path, git('cat-file', 'blob', blob)) if path in STARTER else blob] = blob
+    return out
+
+
+def write_version(root, new):
+    p = root / VERSION
+    p.parent.mkdir(exist_ok=True)
+    p.write_text(json.dumps({'note': 'written by update_engine.py; do not edit', 'version': version(), 'files': new}, indent=1) + '\n')
+
+
+def diff(a, b, a_name, b_name):
+    lines = lambda x: x.decode('utf-8', 'replace').splitlines()
+    return list(difflib.unified_diff(lines(a), lines(b), a_name, b_name, lineterm=''))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('project', type=Path)
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument('--check', action='store_true')
+    mode.add_argument('--replace-edits', action='store_true')
+    mode.add_argument('--init', action='store_true', help='used by new_project.sh: record the version of a fresh copy')
+    a = ap.parse_args()
+    root = a.project.resolve()
+    stop = lambda msg: (print(msg, file=sys.stderr), sys.exit(2))
+    if root == SRC:
+        stop('This is the copy of the script inside the project (or rilsmotion itself). Run the one in your rilsmotion checkout:\n'
+             '  python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py ' + str(root))
+    if not (root / 'src/engine').is_dir() or not (root / 'src/cast/cast.ts').is_file():
+        stop(f'{root} is not a rilsmotion project (no src/engine or src/cast/cast.ts)')
+    links = [m for m in ['src', 'skill', *ENGINE] if (root / m).is_symlink()]
+    if links: stop(f'{", ".join(links)} is a symlink: updating would write outside the project. Replace it with a real copy first.')
+
+    new = fingerprints(SRC)
+    if a.init: return write_version(root, new)
+    vfile = root / VERSION
+    recorded = json.loads(vfile.read_text()) if vfile.is_file() else {}
+    base, old = recorded.get('files', {}), recorded.get('version', 'not recorded')
+    mine, hist = fingerprints(root), history()
+
+    add, update, remove, edited, kept, own = [], [], [], [], [], []
+    for f in sorted(set(new) | set(mine)):
+        m, n = mine.get(f), new.get(f)
+        shipped = m is not None and (m == base.get(f) or m in hist.get(f, {}))      # exactly as some engine version shipped it
+        if m == n: continue
+        elif m is None: add.append(f)
+        elif shipped: (update if n else remove).append(f)
+        elif f in SHARED: kept.append(f)
+        elif n or f in base or f in hist: edited.append(f)
+        else: own.append(f)
+
+    def explain(f):
+        """the project's edit as a diff against the version it was made on (or the nearest one known)"""
+        now = canon(f, (root / f).read_bytes())
+        blobs = [b for b in ([hist.get(f, {}).get(base[f], base[f])] if f in base else hist.get(f, {}).values())]
+        olds = [canon(f, t) for t in (git('cat-file', 'blob', b) for b in blobs) if t]
+        if olds: return min((diff(t, now, f'engine/{f}', f'project/{f}') for t in olds), key=len)
+        return diff(canon(f, (SRC / f).read_bytes()) if f in new else b'', now, f'current engine/{f}', f'project/{f}')
+
+    ver = version()
+    print(f'engine: {old} -> {ver}')
+    if ver.endswith('-dirty'): print('note: the rilsmotion checkout has uncommitted changes; they are part of this update')
+    if old not in ('not recorded', 'unknown') and has_git() and subprocess.run(
+            ['git', '-C', str(SRC), 'merge-base', '--is-ancestor', old.replace('-dirty', ''), 'HEAD'], stderr=subprocess.DEVNULL).returncode:
+        print(f'WARNING: this checkout does not contain {old}: it may be OLDER than the project. Run git pull in {SRC} first.')
+
+    if edited:
+        for f in edited: print('\n'.join(['', *explain(f)]))
+        print(f'\nEDITED engine files ({len(edited)}):\n' + '\n'.join('  ' + f for f in edited))
+        if not a.replace_edits:
+            print('STOPPED: nothing was changed. The diffs above are not in the engine, and an update would lose them.\n'
+                  '  - The engine lacks something: report the diff to rilsmotion, and update once it is in there.\n'
+                  '  - Words for the story gates: move them to VERBS / NOUNS in src/cast/cast.ts. A new kit: its own folder in src/engine/kits/.\n'
+                  '  - Not needed any more, or already fixed upstream: run again with --replace-edits (keeps a copy of your files).')
+            return 1
+
+    done = {'added': add, 'updated': update + (edited if a.replace_edits else []), 'removed': remove}
+    done['removed'] += [f for f in done['updated'] if f not in new]
+    done['updated'] = [f for f in done['updated'] if f in new]
+    for what, fs in done.items():
+        if fs: print(f'{"would be " if a.check else ""}{what} ({len(fs)}):\n' + '\n'.join('  ' + f for f in fs))
+    if own: print(f'yours, kept ({len(own)}):\n' + '\n'.join('  ' + f for f in own))
+    for f in kept:
+        changed = new.get(f) != base.get(f)
+        print(f'yours, kept: {f}' + (' (you edited it, and the engine\'s version differs: merge what you need by hand)' if changed else ''))
+        if changed and f != 'package-lock.json' and f in new:
+            print('\n'.join(diff(canon(f, (root / f).read_bytes()), canon(f, (SRC / f).read_bytes()), f'project/{f}', f'engine/{f}')))
+    changes = any(done.values())
+    if a.check:
+        print('BEHIND: run the update before the next full render' if changes else 'UP TO DATE')
+        return 1 if changes else 0
+
+    if edited:
+        keep = root / time.strftime('engine-edits-%Y%m%d-%H%M%S')
+        for f in edited:
+            (keep / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(root / f, keep / f)
+        (keep / 'edits.patch').write_text('\n'.join(l for f in edited for l in explain(f)) + '\n', encoding='utf-8')
+        print(f'your edited files are saved in {keep}')
+    starter = b'demo_short' not in (root / 'package.json').read_bytes() if (root / 'package.json').is_file() else True
+    for f in done['added'] + done['updated']:
+        data = (SRC / f).read_bytes()
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_bytes(canon(f, data) if starter else data)
+        shutil.copymode(SRC / f, root / f)
+    for f in done['removed']: (root / f).unlink()
+    write_version(root, new)                          # last: an interrupted update can simply be run again
+    if not changes: print('UP TO DATE'); return 0
+    print('UPDATED. Next:' + (' npm install;' if {'package.json', 'package-lock.json'} & set(done['added'] + done['updated']) else '')
+          + ' types and gates of the act you are working on, then golden.py compare (references/pipeline.md).\n'
+          'A STYLE failure now means the engine changed a locked part of the look: show the user stills before any --approve.')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
