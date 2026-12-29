@@ -12,7 +12,7 @@ import {InkPass, GradeEffect, GradeParams, LensBlur} from '../look/ink';
 import {LOOK_LIGHT, LOOK_FOG, LOOK_CHAR_TINT, LOOK_HALO, LOOK_GRADE, LOOK_BLACK, LOOK_BLOOM, LOOK_NOISE, LOOK_DOF, LOOK_BG, LOOK_PREM, LOOK_COLOUR, todAt, X, XV} from '../look/look';
 import {AOPass, PREM, ColourEffect} from '../look/premium';
 import {TOTAL, shotAt, type V3, warp} from '../core/clock';
-import {stage, velocities} from '../core/staging';
+import {type Mover, stage, velocities} from '../core/staging';
 import {camAt, applyCam, flashAt, Cam} from '../camera/camera';
 import {Character, setCharTint} from '../chars/rig';
 import {setFaceLight, sunOffset} from '../chars/faceLight';   // engine v2: face light (no-op in the lite tier)
@@ -20,8 +20,8 @@ import {WORDS, CAPS} from '@story/timeline';
 import {INTERIOR} from '@story/look';
 import {AUDIO, SetBefore, SetAfter, useSetData} from '@story/set';
 import * as STORY_SET from '@story/set';
-import {Hud, type HudP} from './hud';
-import {PopCaption, Pills, type ShortsUIP, type ShortsUIConf} from './shortsui';
+import {Hud} from './hud';
+import {PopCaption, Pills, type ShortsUIConf} from './shortsui';
 /** opt-in Shorts overlay (an act exports SHORTS_UI from its set.tsx); undefined = the classic caption, nothing else changes */
 const SUI = (STORY_SET as {SHORTS_UI?: ShortsUIConf}).SHORTS_UI;
 /** LIVE LOOK. All opt-in per act via its set.tsx:
@@ -279,20 +279,17 @@ export const frameSpeed = (f: number, rt: number): number => {
   const st = stage(f), vel = velocities(f, st);
   let v = 0;
   vel.forEach((x) => { if (x) v = Math.max(v, x.length()); });
-  const fl = (st as {floaters?: {v: V3; tau: number}[]}).floaters, f0 = stage(Math.max(0, f - 1)) as {floaters?: {tau: number}[]};
+  const fl = st.floaters, f0 = stage(Math.max(0, f - 1));
   if (fl && f0.floaters && f0.floaters.length === fl.length) fl.forEach((x, i) => { if (x.tau !== f0.floaters![i].tau) v = Math.max(v, Math.hypot(x.v[0], x.v[2], x.v[1] - 9.8 * x.tau) / 30); });
   // the camera is NOT counted: camera moves get their own whip blur (camera.ts), and averaging a moving camera smeared whole frames
   return v;
 };
 
-/** a thing the act's set draws itself (a kit creature, a wheel, a thrown prop). The engine cannot see how it moves, so stage() lists it as
- *  `movers` (same order every frame): p = pivot, rx / ry / rz = turn (rad), r = pivot to rim in metres (0.5 if not given) */
-export type Mover = {p: V3; rx?: number; ry?: number; rz?: number; r?: number};
 /** speed of the fastest rim in metres per frame: movers, and the body roll of a flying person (`float.roll`). A spin on the spot counts.
  *  Both half frames must agree: a jump, a snap to a new pose or a cut is not a move and gives 0 */
 export const rimSpeed = (f: number): number => {
   if (f < 0.5 || f >= TOTAL - 1 || shotAt(f - 0.5).name !== shotAt(f + 0.5).name) return 0;
-  const at = (t: number) => { const s = stage(t); return new Map<string, Mover>([...((s as {movers?: Mover[]}).movers ?? []).map((m, i): [string, Mover] => [`#${i}`, m]),
+  const at = (t: number) => { const s = stage(t); return new Map<string, Mover>([...(s.movers ?? []).map((m, i): [string, Mover] => [`#${i}`, m]),
     ...s.people.filter((q) => q.float?.roll !== undefined).map((q): [string, Mover] => [q.who, {p: q.p, rz: q.float!.roll! * q.float!.k, r: 1.1}])]); };
   const B = at(f); if (!B.size) return 0;
   const A = at(f - 0.5), C = at(f + 0.5), turn = (a = 0, b = 0) => Math.atan2(Math.sin(b - a), Math.cos(b - a));   // -2 pi -> 0 is no turn
@@ -332,8 +329,8 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
       {AUDIO.bed && <Audio src={staticFile(AUDIO.bed)} />}
       <Scene f={f} rt={rt} width={width} height={height} velAt={MB ? f : undefined} subs={subs} />
       {fl > 0 && <AbsoluteFill style={{backgroundColor: '#fff', opacity: fl}} />}
-      {(st as {hud?: HudP}).hud && <Hud h={(st as {hud?: HudP}).hud!} f={f} width={width} height={height} />}
-      {SUI && (st as {ui?: ShortsUIP}).ui && <Pills ui={(st as {ui?: ShortsUIP}).ui!} width={width} height={height} />}
+      {st.hud && <Hud h={st.hud} f={f} width={width} height={height} />}
+      {SUI && st.ui && <Pills ui={st.ui} width={width} height={height} />}
       {captions && (SUI ? <PopCaption f={f} width={width} height={height} words={WORDS} caps={CAPS} conf={SUI} /> : <Caption f={f} width={width} height={height} />)}
     </AbsoluteFill>
   );

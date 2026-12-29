@@ -17,7 +17,7 @@ PROJECT owns everything else (cast, style, videos, public, references, profile, 
 references/engine_version.json holds the fingerprint of every file as the engine shipped it; that is how an edit is told from an old version.
 A project made before that file existed is compared with the git history of the rilsmotion checkout instead.
 """
-import argparse, difflib, hashlib, json, os, shutil, subprocess, sys, time
+import argparse, difflib, hashlib, json, os, shlex, shutil, subprocess, sys, time
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[3]
@@ -109,10 +109,24 @@ def not_a_root(p):
                else 'None found in it (3 levels down) or above it.'))
 
 
+def tracked_modules(root):
+    """node_modules in git (often a symlink: the ignore rule `node_modules/` only covers a folder), or None"""
+    r = subprocess.run(['git', '-C', str(root), 'ls-files', '-s', '--', 'node_modules'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    n = r.stdout.decode('utf-8', 'replace').splitlines() if r.returncode == 0 else []
+    if not n: return None
+    p = root / 'node_modules'
+    what = ('a symlink' + ('' if p.exists() else ', and it is broken') if n[0].startswith('120000') else f'{len(n)} files')
+    return (f'node_modules is tracked by git in {root} ({what}). Untrack it, then install:\n'
+            f'  cd {shlex.quote(str(root))} && git rm -r -q --cached node_modules' + (' && rm node_modules' if p.is_symlink() and not p.exists() else '') + '\n'
+            '  echo node_modules >> .gitignore          (without a slash: node_modules/ does not match a symlink)\n'
+            '  git add .gitignore && git commit -m "Untrack node_modules" && npm install')
+
+
 def not_clean(root):
     """why it is not safe to write here, or None"""
     r = subprocess.run(['git', '-C', str(root), 'status', '--porcelain', '--', '.', ':(exclude)node_modules'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     if r.returncode: return f'{root} is not in a git repository, so this could not be undone. First: git init && git add -A && git commit -m "before the engine update"'
+    if tracked_modules(root): return tracked_modules(root)
     n = r.stdout.decode('utf-8', 'replace').splitlines()
     if n: return (f'{root} has uncommitted changes ({len(n)}):\n' + '\n'.join('  ' + x for x in n[:10]) + ('\n  ...' if len(n) > 10 else '')
                   + '\nCommit or stash them first (git add -A && git commit, or git stash -u), then run this again. --check works without that.')

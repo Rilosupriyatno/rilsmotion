@@ -5,7 +5,12 @@ import {shotAt, TOTAL, sm01, type V3} from './clock';
 import type {PersonP} from '../chars/rig';
 import {LEG_DROP} from '../chars/charparts';
 import type {CarP, MeterP} from '../kits/downtown/street';
-import {stage} from '@story/stage';
+import type {Floater} from '../fx/floaters';
+import type {Over} from '../lab/motion/flight';
+import type {LabPerson} from '../lab/motion/clips';
+import type {HudP} from '../render/hud';
+import type {ShortsUIP} from '../render/shortsui';
+import {stage as storyStage} from '@story/stage';
 
 /** car path: list of [frame, x, z] keys, smooth-stepped between keys; yaw follows the path tangent (front = (cos ry, -sin ry)) */
 export type Key = [number, number, number];
@@ -38,7 +43,16 @@ export function autoGaze(P: PersonP[], Mt: MeterP[]) {
     if (best) a.gaze = best;
   });
 }
-export type Stage = ReturnType<typeof stage>;
+/** a thing the act's set draws itself (a kit creature, a wheel, a thrown prop): p = pivot, rx / ry / rz = turn (rad), r = pivot to rim in
+ *  metres (0.5 if not given). The engine cannot see how it moves, so stage() lists it as `movers`, same order every frame */
+export type Mover = {p: V3; rx?: number; ry?: number; rz?: number; r?: number};
+/** the optional fields the engine reads from what stage(f) returns, next to people, carts, extra, cars, meters and things. An act's own type
+ *  starts from it: `export type Stage = StageExtras & {people: StagePerson[]; ...}` */
+export type StageExtras = {movers?: Mover[]; floaters?: Floater[]; hud?: HudP; ui?: ShortsUIP};
+/** a person with the poses of the motion lab: `over` (windUp, flight.ts) and `lab` (clips.ts, the body of a power move) */
+export type StagePerson = PersonP & {over?: Over; lab?: LabPerson['lab']};
+export type Stage = ReturnType<typeof storyStage> & StageExtras;
+export function stage(f: number): Stage { return storyStage(f); }
 /** per-person velocity (m/frame) from the neighbouring frame of the same shot -> walk direction / view choice */
 export function velocities(f: number, st: Stage) {
   // velocity over a +-3 frame window inside the beat (per frame): a one-frame difference stutters near the end of an ease
@@ -50,6 +64,4 @@ export function velocities(f: number, st: Stage) {
   return st.people.map((p) => { const q0 = A.people.find((x) => x.who === p.who), q1 = Bs.people.find((x) => x.who === p.who); if (!q0 || !q1) return null;
     const v = new THREE.Vector3((q1.p[0] - q0.p[0]) / n, 0, (q1.p[2] - q0.p[2]) / n); return v.length() > 1 ? new THREE.Vector3() : v; });
 }
-export {stage};
-
 export {SIT_HIP, sitY} from './seat';
