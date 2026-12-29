@@ -3,6 +3,8 @@
 
   python3 <rilsmotion>/skill/rilsmotion/scripts/migrate_legacy.py <project>            dry run: builds the result in a temporary folder to look at
   python3 .../migrate_legacy.py <project> --apply                                      write it (COMMIT OR STASH FIRST: needs a clean git tree)
+  python3 .../migrate_legacy.py <project> --prove [--frames <act>:<frame>,...]         after --apply: renders the golden frames (and yours) with the old and the
+                                                                                       new engine on this machine; same pixels = the rest of the STYLE lock is valid again
   --hero <id>     who the STYLE lock protects, when the old check_style.ts does not say
 
   cast        Who, LOOKS, SHAPES, own hats, own painters, NAMES and own VERBS / NOUNS rows go, unchanged, to src/cast/cast.ts
@@ -11,9 +13,12 @@
               The engine's current kits arrive in src/engine/kits
   acts        tsconfig.json learns @cast and @style; set.tsx turns the look lab and the motion lab off, so finished acts keep their look;
               solids.ts tells the gates what your kota kit lets people sit on
+  approvals   the STYLE lock and the golden frames are copied to references/ (the originals stay). A locked region whose code is the same stays
+              approved under its new name; one whose code changed waits for --prove or the user's OK, and is listed
   engine      everything else becomes the current engine. Your version of each replaced file is kept in engine-edits-<time>/
 """
-import argparse, json, re, shutil, subprocess, sys, tempfile
+import argparse, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import update_engine as ue
 
@@ -189,6 +194,152 @@ def compare_look(root, act):
     else: print('light   light, sky, palette, grade and post equal the default style')
 
 
+TOKEN = re.compile(r"""('(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`)|//[^\n]*|/\*.*?\*/""", re.S)
+BEFORE = 'references/before_rilsmotion'
+STYLE_KEY = '../style/style.ts :: whole file'
+
+
+def code(text):
+    """the text without comments and layout"""
+    return re.sub(r'\s+', ' ', TOKEN.sub(lambda m: m.group(1) or ' ', text)).strip()
+
+
+def fingerprint(text):
+    return hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]          # as check_style.ts does it
+
+
+def regions(root):
+    """the text of every region this project's own check_style.ts looks at: {'<file> :: <name>': text}; None = it cannot run"""
+    if not (root / 'node_modules').exists(): return None
+    js = ("const [,, mod, out] = process.argv; const {REGIONS} = require(mod), fs = require('fs'), path = require('path'); const o: any = {};\n"
+          "for (const r of REGIONS) { const f = path.join(path.dirname(mod), '..', r.file); o[r.file + ' :: ' + r.name] = fs.existsSync(f) ? r.get(fs.readFileSync(f, 'utf8')) : null; }\n"
+          "fs.writeFileSync(out, JSON.stringify(o));\n")
+    with tempfile.TemporaryDirectory() as t:
+        write(Path(t) / 'probe.ts', js); out = Path(t) / 'out.json'
+        r = subprocess.run(['npx', '--no-install', 'tsx', f'{t}/probe.ts', str(root / 'src/engine/check/check_style.ts'), str(out)], cwd=root, capture_output=True, text=True)
+        if out.is_file(): return json.loads(read(out))
+    print('lock    check_style.ts could not be read: ' + (r.stderr.strip().splitlines() or ['?'])[-1])
+    return None
+
+
+def approvals(root):
+    """the approved lock and golden frames of the old project, wherever its check_style.ts looks for them"""
+    f = root / 'src/engine/check/check_style.ts'
+    m = re.search(r"path\.resolve\(ENGINE, '([^']*)/style_lock\.json'\)", read(f)) if f.is_file() else None
+    refs = (root / 'src/engine' / m.group(1)).resolve() if m else root / 'references'
+    lock = json.loads(read(refs / 'style_lock.json')) if (refs / 'style_lock.json').is_file() else {}
+    return {'refs': refs, 'lock': lock, 'old': regions(root) if lock.get('regions') else None}
+
+
+def history(lock, reason):
+    return [*lock.get('history', []), {'date': datetime.date.today().isoformat(), 'reason': reason}]
+
+
+def carry(root, src, hero, commit):
+    """write references/style_lock.json: the approved regions that are still the same code, under their new names"""
+    refs, lock, old = src['refs'], src['lock'], src['old']
+    write(root / BEFORE / 'migration.json', json.dumps({'commit': commit, 'pending': {}}, indent=1) + '\n')
+    dst = root / 'references'
+    if (refs / 'golden_frames.json').is_file():
+        if refs.resolve() != dst.resolve():
+            shutil.copy2(refs / 'golden_frames.json', dst / 'golden_frames.json')
+            if (refs / 'golden_frames').is_dir(): shutil.copytree(refs / 'golden_frames', dst / 'golden_frames', dirs_exist_ok=True)
+        print(f'golden  {len(json.loads(read(dst / "golden_frames.json"))["frames"])} approved frames: {refs} -> references/ (copied, the originals stay)')
+    elif not (dst / 'golden_frames.json').is_file(): write(dst / 'golden_frames.json', '{"frames": []}\n')
+    empty = {'approved': None, 'reason': 'nothing locked yet', 'regions': {}, 'history': []}
+    if not lock.get('regions'):
+        print('lock    the old project had no STYLE lock: it starts empty')
+        return write(dst / 'style_lock.json', json.dumps(empty, indent=1) + '\n')
+    write(root / BEFORE / 'style_lock.json', json.dumps(lock, indent=1) + '\n')
+    if old is None:
+        print(f'lock    NOT CARRIED: it needs node_modules to compare the {len(lock["regions"])} approved regions. Undo, npm install, and migrate again, or all of them need a new approval')
+        return write(dst / 'style_lock.json', json.dumps({**empty, 'history': lock.get('history', [])}, indent=1) + '\n')
+
+    own = []                                          # your files the current engine does not lock by itself
+    for key in lock['regions']:
+        f, t = key.split(' :: ')[0], old.get(key)
+        p = root / 'src/engine' / f.replace('kits/', 'kits_legacy/', 1) if f.startswith('kits/') else root / 'src/engine' / f
+        if t and p.is_file() and (f.startswith(('kits/', '../videos/')) or not (SRC / 'src/engine' / f).is_file()):
+            now = plain(read(p)); whole = now.rstrip('\n') == plain(t).rstrip('\n')
+            if whole or now.startswith(plain(t)):
+                own.append((key, {'file': os.path.relpath(p, root / 'src/engine').replace(os.sep, '/'), **({} if whole else {'lines': t.count('\n') + 1})}))
+    write(dst / 'style_lock.json', json.dumps({**empty, 'files': [e for _, e in own]}, indent=1) + '\n')
+    new = regions(root)
+    if new is None: stop('STOPPED while carrying the STYLE lock: the new check_style.ts does not run. Undo with git stash -u.')
+
+    good, wait, lapsed, lost = {}, {}, [], []
+    for key, h in lock['regions'].items():
+        t = old.get(key); f, name = key.split(' :: ')
+        if t is None or fingerprint(t) != h: lapsed.append(key); continue
+        to = [f'{e["file"]} :: project file' for k, e in own if k == key]
+        good.update({k: key for k in to})
+        if key in new:
+            if code(t) == code(new[key] or ''): good[key] = key
+            else: wait.setdefault(key, []).append(key)
+        elif name in ('INK', 'INK_DX'): wait.setdefault(STYLE_KEY, []).append(key)
+        elif t.startswith(f'  {hero}:'):
+            k = '../cast/cast.ts :: hero ' + ('look' if '{skin' in t else 'shape')
+            if new.get(k) == t: good[k] = key
+            else: wait.setdefault(k, []).append(key)
+        elif not to: lost.append(key)
+    regs = {k: fingerprint(new[k]) for k in good if k not in wait}
+    write(dst / 'style_lock.json', json.dumps({**lock, 'regions': regs, 'files': [e for _, e in own],
+          'history': history(lock, f'carried over by migrate_legacy.py, no new approval: {len(regs)} regions whose code did not change')}, indent=1, ensure_ascii=False) + '\n')
+    write(root / BEFORE / 'migration.json', json.dumps({'commit': commit, 'pending': wait}, indent=1) + '\n')
+    print(f'lock    {refs / "style_lock.json"} -> references/ (copied, the original stays): approved {lock.get("approved")}, {len(lock["regions"])} old regions; {len(regs)} regions still approved and locked')
+    if wait: print(f'        {len(wait)} regions have different code, NOT locked yet: --prove (same pixels) or the user\'s OK:\n' + '\n'.join('          ' + k for k in wait))
+    if lapsed: print('        changed since their approval, before this migration; they need the user\'s OK:\n' + '\n'.join('          ' + k for k in lapsed))
+    if lost: print('        no counterpart in the current engine; the user has to approve anew:\n' + '\n'.join('          ' + k for k in lost))
+
+
+def plain(text):
+    """a file without the lines this script adds and with the old kit paths"""
+    return text.replace(LABS_OFF, '').replace(SUPPORTS, '').replace('kits_legacy/', 'kits/')
+
+
+def prove(root, extra):
+    mig = root / BEFORE / 'migration.json'
+    if not mig.is_file(): stop(f'No {BEFORE}/migration.json: --prove comes after --apply.')
+    info = json.loads(read(mig)); wait = info['pending']
+    if not info['commit']: stop('The commit from before the migration is not recorded.')
+    todo = [(f['video'], int(f['frame'])) for f in json.loads(read(root / 'references/golden_frames.json'))['frames']]
+    todo = list(dict.fromkeys(todo + [(a.rsplit(':', 1)[0], int(a.rsplit(':', 1)[1])) for a in extra.split(',') if a]))
+    if not todo: stop('No golden frames: name some with --frames <act>:<frame>,...')
+    sys.path.insert(0, str(root / 'src/engine/tools'))
+    import golden, numpy as np
+    out, bad = root / 'out/prove', []
+    with tempfile.TemporaryDirectory(prefix='rilsmotion-old-') as t:
+        tar = subprocess.run(['git', '-C', str(root), 'archive', info['commit']], capture_output=True)
+        if tar.returncode or subprocess.run(['tar', 'xf', '-', '-C', t], input=tar.stdout).returncode: stop(f'cannot read the old engine from commit {info["commit"]}: {tar.stderr.decode()}')
+        if not (Path(t) / 'node_modules').exists(): (Path(t) / 'node_modules').symlink_to((root / 'node_modules').resolve())
+        def still(job):
+            cwd, look, act, n, png = job
+            if png.exists(): png.unlink()
+            r = subprocess.run(['npx', '--no-install', 'remotion', 'still', 'src/index.ts', 'Video', str(png), f'--frame={n}', '--scale=0.3', f'--public-dir={root / "public"}'],
+                               cwd=cwd, env={**os.environ, 'VIDEO': act, 'REMOTION_LOOK': look}, capture_output=True, text=True)
+            if not png.is_file(): print(f'{act} {n} ({look}) did not render: ' + (r.stderr or r.stdout).strip()[-300:])
+        with ThreadPoolExecutor(2) as pool:
+            for look in ('full', 'lite'):
+                for act, n in todo:
+                    pair = [out / f'{side}_{look}' / f'{act}_{n}.png' for side in ('old', 'new')]
+                    for p in pair: p.parent.mkdir(parents=True, exist_ok=True)
+                    list(pool.map(still, [(t, look, act, n, pair[0]), (str(root), look, act, n, pair[1])]))
+                    a, b = (golden.load(str(p)).astype(np.int16) for p in pair)
+                    if not a.size or a.size != b.size: bad.append(act); continue
+                    d = np.abs(a - b); same = d.mean() <= golden.THR and (d > 12).mean() < 0.0005      # grain alone: mean ~0.3, max 3
+                    if not same: bad.append(act)
+                    print(f'{"same" if same else "DIFFERENT"}  {act} {n} {look}: mean {d.mean():.2f}, max {d.max()}', flush=True)
+    if bad: print(f'NOT PROVEN, the lock is unchanged: {", ".join(dict.fromkeys(bad))}. Show the user {out}.'); return 1
+    lock = json.loads(read(root / 'references/style_lock.json')); now = regions(root) or stop('check_style.ts does not run')
+    names = [k for k in wait if now.get(k)]
+    lock['regions'].update({k: fingerprint(now[k]) for k in names})
+    lock['history'] = history(lock, f'migrate_legacy.py --prove, no new approval: same pixels before and after in {len(todo)} frames (full and lite), so {len(names)} more regions stay approved: ' + ', '.join(names))
+    write(root / 'references/style_lock.json', json.dumps(lock, indent=1, ensure_ascii=False) + '\n')
+    write(mig, json.dumps({**info, 'pending': {k: v for k, v in wait.items() if k not in names}}, indent=1) + '\n')
+    print(f'PROVEN: same pixels in {len(todo)} frames, full and lite. {len(names)} more regions are locked, {len(lock["regions"])} in all.\nStills: {out}')
+    return 0
+
+
 def migrate(root, cast, style):
     write(root / 'src/cast/cast.ts', cast)
     write(root / 'src/style/style.ts', style)
@@ -225,10 +376,6 @@ def migrate(root, cast, style):
     for k in ('scripts', 'dependencies', 'devDependencies'): pkg[k] = {**pkg.get(k, {}), **new[k]}
     write(root / 'package.json', json.dumps(pkg, indent=2, ensure_ascii=False) + '\n')
 
-    lock = root / 'references/style_lock.json'
-    if lock.is_file(): lock.rename(saved / 'style_lock.json')          # its regions do not exist any more
-    write(lock, '{"approved": null, "reason": "nothing locked yet", "regions": {}, "history": []}\n')
-    if not (root / 'references/golden_frames.json').is_file(): write(root / 'references/golden_frames.json', '{"frames": []}\n')
     print(f'kits    src/engine/kits -> src/engine/kits_legacy (yours); acts: {len(acts)} updated; package.json merged; the old config files are in references/before_rilsmotion/')
     ue.main([str(root), '--replace-edits'], migrating=True)
 
@@ -238,10 +385,13 @@ def main():
     ap.add_argument('project', type=Path)
     ap.add_argument('--apply', action='store_true')
     ap.add_argument('--hero', default='')
+    ap.add_argument('--prove', action='store_true')
+    ap.add_argument('--frames', default='')
     a = ap.parse_args()
     root = a.project.resolve()
     if ue.not_checkout(root): stop(ue.not_checkout(root))
     if not ue.has_engine(root): stop(ue.not_a_root(root))
+    if a.prove: sys.exit(prove(root, a.frames))
     if (root / 'src/cast/cast.ts').is_file(): stop(f'{root} already has src/cast/cast.ts: nothing to move. Use update_engine.py.')
     if not ue.is_legacy(root): stop(f'{root} has no src/cast/cast.ts, and no LOOKS in src/engine/chars/charparts.ts either: not a layout this script knows.')
     if (root / 'src/engine/kits_legacy').exists(): stop('src/engine/kits_legacy exists already: a migration was interrupted. Undo it with git first.')
@@ -252,20 +402,22 @@ def main():
 
     cast, style = make_cast(root, a.hero), make_style(root)
     compare_look(root, next((p.parent for p in sorted((root / 'src/videos').glob('*/tsconfig.json'))), None))
+    old = approvals(root)
+    commit = subprocess.run(['git', '-C', str(root), 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()
     if a.apply: target = root
     else:                                             # the same steps on a copy
         target = Path(tempfile.mkdtemp(prefix='rilsmotion-migration-')) / root.name
         shutil.copytree(root, target, ignore=lambda d, names: [n for n in names if n in ue.JUNK or n == '.git' or (Path(d) == root and n in ('out', 'public'))])
         if (root / 'node_modules').exists(): (target / 'node_modules').symlink_to((root / 'node_modules').resolve())
     migrate(target, cast, style)
-    lock = next((p for p in (root.parent / 'references/style_lock.json', target / 'references/before_rilsmotion/style_lock.json') if p.is_file()), None)
-    if lock: print(f'NOTE: your STYLE lock ({lock}) cannot be compared with the current engine, so STYLE is unlocked now. Lock it again after you have seen the stills.')
+    carry(target, old, re.search(r"^export const HERO: Who = '(\w+)'", cast, re.M).group(1), commit)
     if a.apply:
         print('MIGRATED. Next, before you commit (undo everything: git stash -u):\n'
               '  VIDEO=<act> npm run types && VIDEO=<act> npm run gates          for a finished act and your lineup act\n'
               '  VIDEO=<act> npm run still -- --frame=<n>                        compare with the same frame of the finished video\n'
               '  engine-edits-<time>/edits.patch: what you had changed in engine files; report what is still missing to rilsmotion\n'
-              '  the user approves the stills, then: npx tsx src/engine/check/check_style.ts --approve "<reason>"')
+              '  python3 <this script> <project> --prove --frames <act>:<n>,...  same pixels with the old and the new engine: the listed regions stay approved\n'
+              '  what is still open then needs the user: npx tsx src/engine/check/check_style.ts --approve "<reason>"')
     else:
         print(f'DRY RUN: the project was not touched. The result to look at: {target}\n  (start with src/cast/cast.ts; types and gates run there too)\n'
               + (f'Before --apply: {dirty}\n' if dirty else '') + 'Then run the same command with --apply.')

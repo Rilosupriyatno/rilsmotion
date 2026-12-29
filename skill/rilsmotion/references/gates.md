@@ -16,7 +16,7 @@
 | FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
 | PULSE | no change for 12 s, hook > 6 s, no pause before the reveal, reveal outside 60-88 %, no echo at the end; no `PULSE` in solids.ts (a 16:9 act without the reveal says `PULSE = false`) |
 | LIVELOOK | set.tsx lacks `GROUND_AT`, `DOF_MIN` >= 15 or `MOTION_BLUR` |
-| STYLE | a region you locked has changed (empty lock = passes), or can no longer be found |
+| STYLE | a region you locked has changed (empty lock = passes), or can no longer be found. Your own files (a kit, a finished act) join the lock through `"files"` in `style_lock.json` (check_style.ts) |
 
 FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. (An act on your own version of that kit exports its supports in solids.ts: `export {kotaSupports as SUPPORTS} from '<your kit>'`.) In other sets the run prints `NOT CHECKED for this kit` with the shots:
 check those by eye.
