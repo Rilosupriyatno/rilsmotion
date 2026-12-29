@@ -136,7 +136,7 @@ const FX: React.FC<{f: number; people: {p: V3; lift?: string; float?: unknown}[]
   const ry = (p: V3) => Math.atan2(cam.x - p[0], cam.z - p[2]);
   return (<>
     {carts.map((c, i) => <mesh key={'c' + i} geometry={plane} material={mats.contact} rotation={[-Math.PI / 2, 0, 0]} position={[c.p[0], 0.008, c.p[2]]} scale={[1.0, 0.7, 1]} renderOrder={1} />)}
-    {people.map((p, i) => <group key={'p' + i}>
+    {people.map((p, i) => (p as {lab?: {hide?: boolean}}).lab?.hide ? null : <group key={'p' + i}>
       {(() => {   // on the surface under the feet (a person standing on a prop keeps it at the feet); in the air it shrinks with height
         const g = groundAt(p.p[0], p.p[2]), surf = p.lift === 'air' ? g : Math.max(g, p.p[1]), sh = 1 / (1 + Math.max(0, p.p[1] - surf) * 1.2);
         return <mesh geometry={plane} material={mats.contact} rotation={[-Math.PI / 2, 0, 0]} position={[p.p[0], surf + 0.009, p.p[2]]} scale={[0.95 * sh, 0.55 * sh, 1]} renderOrder={1} />;

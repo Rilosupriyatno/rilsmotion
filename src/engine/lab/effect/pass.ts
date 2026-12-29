@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import {Pass} from 'postprocessing';
 import {burstSheet, frostMap} from './bake';
-import {cl, type Cue, DEFAULT_COLOR, env, held, lightsAt, live, MAX, pos, sm} from './cues';
+import {beamAt, cl, type Cue, DEFAULT_COLOR, env, held, lightsAt, live, MAX, pos, slashAt, sm} from './cues';
 import {hash, NOISE_GLSL} from './noise';
 import {bolt, Ribbons, strand, strandFade} from './ribbon';
 import type {V3} from '../../core/clock';
@@ -68,6 +68,36 @@ const QUADS = {
     vec3 smoke = mix(vec3(0.34, 0.33, 0.48), vec3(0.74, 0.73, 0.84), cut(0.44, li)); smoke = mix(smoke, vec3(1.02, 1.0, 0.98), cut(0.62, li)); smoke = mix(smoke, smoke * mix(col, vec3(1.0), 0.45), 0.55);
     vec3 c = mix(smoke, col * 1.05, cut(0.16, heat)); c = mix(c, mix(col, vec3(1.0), 0.45) * 1.5, cut(0.34, heat)); c = mix(c, vec3(2.4), cut(0.56, heat));
     al *= b.z * seen(vZ, 0.12); gl_FragColor = vec4(c * al, al); }`,
+  // a beam along x: a ball at the hands, a boiling shaft, a blunt head. a = time, seed, thickness 0..1, tail m (0 = standing beam); b = quad w, h, radius, head m
+  beam: `void main() { float t = a.x, R = b.z * a.z, pad = b.z * 3.0, x = vUv.x * b.x - pad, y = (vUv.y - 0.5) * b.y, H = b.w; if (R < 1e-4) discard;
+    float n = vn(vec2(x * 2.2 - t * 0.55 + a.y, sign(y) * 3.0 + a.y)) - 0.5, m = vn(vec2(x * 7.0 - t * 1.3, sign(y) * 7.0 + a.y)) - 0.5, d;
+    float hd = length(vec2((x - H) * (x > H ? 1.0 : 0.55), y)) - R * (1.45 + 0.25 * m);
+    if (a.w > 0.0) { float u = clamp(1.0 + (x - H) / a.w, 0.0, 1.0); d = x > H ? 9.0 : abs(y) - R * 1.3 * pow(u, 1.6) * (1.0 + 0.9 * m); d = min(d, hd); if (x < H - a.w) discard; }
+    else { float body = abs(y) - R * (0.62 + 0.38 * smoothstep(0.0, R * 4.0, x)) * (1.0 + 0.34 * n + 0.22 * m); body = max(body, max(-x, x - H)); d = min(min(body, hd), length(vec2(x, y)) - R * (1.25 + 0.2 * m)); }
+    float s = -d / R, e0 = cut(-0.34 - 0.5 * m, s), e1 = cut(0.0, s), e2 = cut(0.24, s), e3 = cut(0.46, s); if (e0 < 0.01) discard;
+    vec3 c = mix(col * 0.85, col * 1.35, e1); c = mix(c, mix(col, vec3(1.0), 0.6) * 1.6, e2); c = mix(c, vec3(2.3), e3); float al = mix(0.42, 1.0, e1) * e0 * seen(vZ, 0.06); gl_FragColor = vec4(c * al, al); }`,
+  // a crescent, belly toward +x. a = time, seed, swept 0..1, thickness; b = opacity, tear, 0, 0
+  slash: `void main() { vec2 p = (vUv - 0.5) * 2.5; float r = length(p), g = atan(p.y, p.x), half_ = 1.45, u = g / half_; if (abs(u) > 0.99 || r < 0.35) discard; float to = 1.0 - 2.0 * a.z;
+    float prof = pow(max(cos(u * 1.5708), 0.0), 0.75) * smoothstep(0.0, 0.12, u - to), w = a.w * prof, n = vn(vec2(g * 9.0 + a.y, a.x * 0.2)) - 0.5, n2 = vn(vec2(g * 26.0 + a.y * 3.0, r * 1.5 + a.x * 0.35)); if (w < 0.004) discard;
+    float out_ = 1.0 - r, inn = out_ - w * (1.0 + 0.5 * n); float body = cut(0.0, out_) * (1.0 - cut(0.0, inn)); float tr = cut(0.0, out_) * (1.0 - cut(w * (0.9 + 1.6 * n2), out_ - w * 0.6)) * step(0.42, n2) * b.y;
+    float hot = 1.0 - cut(w * 0.38, out_), mid = 1.0 - cut(w * 0.7, out_); vec3 c = mix(col * 0.95, mix(col, vec3(1.0), 0.5) * 1.5, mid); c = mix(c, vec3(2.4), hot); float al = max(body, tr * 0.55) * b.x * seen(vZ, 0.05); if (al < 0.01) discard; gl_FragColor = vec4(c * al, al); }`,
+  // a magic circle: two rims, a turning star, marks between the rims. a = time, seed, drawn 0..1, turn; b = opacity, flare, 0, 0
+  circle: `float ln(float d, float w) { float f = fwidth(d) + 1e-4; return 1.0 - smoothstep(w, w + f * 1.2, abs(d)); }
+    float star(vec2 p, float n, float r) { float g = atan(p.y, p.x), s = 6.28318 / n; g = mod(g, s) - s * 0.5; return length(p) * cos(g) - r; }
+    void main() { vec2 p = (vUv - 0.5) * 2.1; float r = length(p); if (r > 1.04) discard; float g = atan(p.y, p.x) / 6.28318 + 0.5, k = a.z, on = step(g, k), c1 = cos(a.w), s1 = sin(a.w); vec2 q = mat2(c1, -s1, s1, c1) * p, q2 = mat2(c1, s1, -s1, c1) * p;
+      float l = max(ln(r - 0.98, 0.014), ln(r - 0.76, 0.009)) * on; l = max(l, ln(r - 0.36, 0.010) * step(1.0 - g, k));
+      float in_ = step(r, 0.76) * smoothstep(0.35, 0.8, k); l = max(l, ln(star(q, 3.0, 0.375), 0.009) * in_); l = max(l, ln(star(-q, 3.0, 0.375), 0.009) * in_); l = max(l, ln(star(q2, 4.0, 0.25), 0.007) * step(r, 0.36) * smoothstep(0.6, 1.0, k));
+      float N = 22.0, ga = fract(atan(q2.y, q2.x) / 6.28318 + 1.0) * N, id = floor(ga); vec2 m = vec2(fract(ga) - 0.5, (r - 0.87) / 0.085); float h = h21(vec2(id, a.y)), h2 = h21(vec2(id, a.y + 7.0)), h3 = h21(vec2(id, a.y + 13.0));
+      float ru = step(abs(m.x + 0.14), 0.07) * step(abs(m.y), 0.75); ru = max(ru, step(abs(m.y - (h * 1.2 - 0.6)), 0.14) * step(abs(m.x), 0.22)); ru = max(ru, step(0.4, h2) * step(abs(m.x - 0.15), 0.07) * step(abs(m.y - 0.35 * sign(h3 - 0.5)), 0.4)); l = max(l, ru * on * step(h21(vec2(id, 3.0)), k * 1.4));
+      float fill = (0.10 + 0.10 * step(0.76, r) + 0.5 * b.y * (1.0 - r)) * step(r, 0.98) * smoothstep(0.75, 1.0, k); float al = max(l, fill) * b.x * seen(vZ, 0.06); if (al < 0.01) discard; vec3 c = mix(col, mix(col, vec3(1.0), 0.55 + 0.4 * b.y) * (1.7 + b.y), l); gl_FragColor = vec4(c * al, al); }`,
+  // one stone: a hashed polygon in three flat tones, lit from below by the power. a = angle, seed, opacity, 0
+  rock: `void main() { vec2 p = (vUv - 0.5) * 2.0; float c1 = cos(a.x), s1 = sin(a.x); vec2 q = mat2(c1, -s1, s1, c1) * p; float d = -9.0; vec2 bn = vec2(0.0); for (int i = 0; i < 7; i++) { float g = (float(i) + 0.7 * h21(vec2(float(i), a.y))) * 0.8976; vec2 n = vec2(cos(g), sin(g)); float e = dot(q, n) - (0.55 + 0.3 * h21(vec2(float(i), a.y + 5.0))); if (e > d) { d = e; bn = n; } }
+    float al = (1.0 - cut(0.0, d)) * a.z * seen(vZ, 0.05); if (al < 0.01) discard; vec2 n = vec2(dot(bn, vec2(c1, s1)), dot(bn, vec2(-s1, c1))); float in_ = 1.0 - cut(-0.32, d); vec3 c = mix(vec3(0.20, 0.17, 0.23), vec3(0.42, 0.37, 0.42), cut(-0.1, n.y)); c = mix(c, vec3(0.30, 0.26, 0.32), in_); c = mix(c, col * 1.1, (1.0 - in_) * (1.0 - cut(-0.45, n.y))); gl_FragColor = vec4(c * al, al); }`,
+  // a body left behind: head, trunk, legs as one flat shape torn into strips. a = time, seed, strength, lean; b = quad w, h, tear, dir
+  ghost: `float cap(vec2 p, vec2 s, vec2 e, float r) { vec2 q = p - s, v = e - s; return length(q - v * clamp(dot(q, v) / dot(v, v), 0.0, 1.0)) - r; }
+    void main() { vec2 p = vec2((vUv.x - 0.5) * b.x, vUv.y * b.y) / (b.y / 1.42); float row = floor(p.y * 46.0), tr = h21(vec2(row, a.y)); p.x += b.w * b.z * tr * tr * 0.7; p.x -= a.w * p.y;
+      float d = length((p - vec2(0.0, 1.07)) / vec2(1.12, 1.0)) - 0.225; d = min(d, cap(p, vec2(0.0, 0.5), vec2(0.0, 0.72), 0.17)); d = min(d, cap(p, vec2(-0.05, 0.4), vec2(-0.21, 0.04), 0.03)); d = min(d, cap(p, vec2(0.05, 0.4), vec2(0.18, 0.03), 0.03)); d = min(d, cap(p, vec2(-0.13, 0.75), vec2(-0.24, 0.42), 0.026)); d = min(d, cap(p, vec2(0.13, 0.75), vec2(0.24, 0.42), 0.026));
+      float al = (1.0 - cut(0.0, d)) * step(b.z * 0.95, h21(vec2(row, a.y + 9.0)) + 0.25) * a.z * seen(vZ, 0.05); if (al < 0.01) discard; float rim = cut(-0.03, d); vec3 c = mix(col * 0.55, mix(col, vec3(1.0), 0.5) * 1.5, rim); gl_FragColor = vec4(c * al, al); }`,
 };
 const R_VERT = 'attribute vec4 tint; attribute vec2 edge; varying vec4 vT; varying vec2 vE; varying float vZ; void main() { vT = tint; vE = edge; vec4 m = modelViewMatrix * vec4(position, 1.0); vZ = -m.z; gl_Position = projectionMatrix * m; }';
 const R_FRAG = `varying vec4 vT; varying vec2 vE; varying float vZ;\n${DEPTH}
@@ -104,6 +134,10 @@ void main() {
       vec3 b = mix(c, c * vec3(0.50, 0.44, 0.46), s1 * keep); b = mix(b, c * vec3(0.24, 0.20, 0.24), s2 * keep); b = mix(b, c * vec3(0.10, 0.08, 0.11), s3 * keep); c = b;
       float cr = abs(vn(q * 6.5 + Q.w * 3.0) - 0.5) + 0.10 * vn(q * 21.0); float hot = 1.0 - st(0.012 + 0.085 * Q.y, cr, 0.012); float rim = (1.0 - st(0.030 * Q.y, abs(l - e * 0.78 + 0.08 * (n2 - 0.5)), 0.008)) * step(0.35, n2);
       float h = max(hot * s2, rim * s1) * step(0.02, Q.y); glowAdd += mix(dC[i], vec3(1.0), 0.18 * Q.y * Q.y) * h * (0.5 + 1.6 * Q.y); c *= 1.0 - 0.7 * h; }
+    else if (dN[i].w > 1.5) { // cracks: Q = grow, heat, keep, seed. Jagged spokes of unlike length that thin out, with side forks
+      float g = atan(q.y, q.x) / 6.28318 * 11.0, wob = (vn(q * 5.0 + Q.w) - 0.5) * 1.5 + (vn(q * 17.0 + Q.w) - 0.5) * 0.45, sg = g + wob * smoothstep(0.02, 0.4, l), id = mod(floor(sg), 11.0), len = (0.5 + 0.5 * h21(vec2(id, Q.w))) * Q.x, w = 0.030 * (1.0 - l / max(len, 1e-3));
+      float sd = abs(fract(sg) - 0.5) * l * 0.571, cr = step(l, len) * (1.0 - st(w, sd, aa * 0.7)); float fk = abs(vn(q * 7.0 + Q.w * 2.0) - 0.5); cr = max(cr, (1.0 - st(0.022, fk, 0.02)) * step(l, len * 0.7) * step(0.12, l) * (1.0 - st(0.16, sd, 0.02)));
+      cr = max(cr, 1.0 - st(0.07 * Q.x, l + 0.05 * wob, aa)) * Q.z; c = mix(c, c * vec3(0.10, 0.08, 0.12), cr); glowAdd += mix(dC[i], vec3(1.0), 0.08) * cr * Q.y * 1.25; }
     else { // frost: Q = front 0..1, unused, keep, seed
       float sr = Q.w; mat2 m = mat2(cos(sr), -sin(sr), sin(sr), cos(sr)); vec4 f = textureLod(tFrost, m * q * 0.5 + 0.5, 0.0); float tone = fract(f.g * 41.0), keep = 1.0 - st(Q.z, 0.12 + 0.8 * tone, 0.03);
       float plate = 1.0 - st(Q.x, f.g, 0.008), fern = (1.0 - st(Q.x * 1.12, f.r, 0.006)) * f.b; plate *= keep; fern *= keep; float edge = plate * (1.0 - st(0.055, f.a, 0.03)), front = plate * st(Q.x - 0.045, f.g, 0.01) * step(Q.x, 0.999);
@@ -153,15 +187,17 @@ export class EffectLabPass extends Pass {
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.comp); this.quad.frustumCulled = false; this.fsS.add(this.quad);
   }
   /** a pooled quad: billboard round the vertical axis ('up'), full billboard ('cam') or flat on the ground ('flat') */
-  private q(kind: Kind, p: V3, w: number, h: number, col: THREE.Color, a: number[], b: number[], face: 'up' | 'cam' | 'flat', order = 0) {
+  private q(kind: Kind, p: V3, w: number, h: number, col: THREE.Color, a: number[], b: number[], face: 'up' | 'cam' | 'flat' | THREE.Quaternion, order = 0) {
     let m = this.quads.slice(this.used).find((x) => x.userData.kind === kind);
     if (!m) { m = new THREE.Mesh(this.plane, new THREE.ShaderMaterial({vertexShader: Q_VERT, fragmentShader: Q_HEAD + QUADS[kind], uniforms: {...this.depthU, col: {value: new THREE.Color()}, a: {value: new THREE.Vector4()}, b: {value: new THREE.Vector4()}, ...(kind === 'sheet' ? {tSheet: {value: burstSheet()}} : {})},
       transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false})); m.userData.kind = kind; m.frustumCulled = false; this.world.add(m); this.quads.push(m); }
     const i = this.quads.indexOf(m); [this.quads[i], this.quads[this.used]] = [this.quads[this.used], m]; this.used++;
     const u = m.material.uniforms; u.col.value.copy(col); u.a.value.set(...(a as [number, number, number, number])); u.b.value.set(...(b as [number, number, number, number]));
     m.visible = true; m.renderOrder = order; m.position.set(...p); m.scale.set(w, h, 1); m.rotation.set(0, 0, 0);
-    if (face === 'flat') m.rotation.x = -Math.PI / 2; else if (face === 'cam') m.quaternion.copy(this.cam.quaternion); else m.rotation.y = Math.atan2(this.cam.position.x - p[0], this.cam.position.z - p[2]);
+    if (typeof face !== 'string') m.quaternion.copy(face); else if (face === 'flat') m.rotation.x = -Math.PI / 2; else if (face === 'cam') m.quaternion.copy(this.cam.quaternion); else m.rotation.y = Math.atan2(this.cam.position.x - p[0], this.cam.position.z - p[2]);
   }
+  /** a quad whose x runs along `d` and that turns its flat side to the camera */
+  private along(p: V3, d: V3): THREE.Quaternion { const x = new THREE.Vector3(...d).normalize(), z = this.cam.position.clone().sub(v3.set(...p)); z.addScaledVector(x, -z.dot(x)).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, z.clone().cross(x), z)); }
   /** once per picture; f = story frame (whole: effects are drawings, motion-blur layers share one) */
   set(f0: number) {
     const f = Math.round(f0), on = this.cues.filter((c) => live(c, f)), u = this.comp.uniforms, cam = this.cam; this.enabled = on.length > 0; if (!this.enabled) return;
@@ -199,8 +235,27 @@ export class EffectLabPass extends Pass {
           break; }
         case 'flow': this.strands(p, c.n ?? 14, T, c.len ?? 18, c.radius ?? 1, c.rise ?? 0.012, 0.5, c.width ?? 0.018, col, env(c as Cue, f), eye, seed); break;
         case 'haze': if (nh < MAX.haze) { const s = scr(p), z = depth(p), r = c.radius ?? 0.8; (u.hP.value as THREE.Vector4[])[nh].set(s[0], s[1], z - 0.1, tall(r, z)); (u.hQ.value as THREE.Vector4[])[nh++].set((c.amp ?? 30) * env(c, f, 8, 12), 0, 1.35, seed * 3.1); } break;
-        case 'burn': case 'frost': if (nd < MAX.decal) { const fr = c.kind === 'frost', grow = c.grow ?? (fr ? 45 : 4), left = c.f1 - f, keep = cl(left / (c.fade ?? 30)), g = cl((t + 1) / grow); (u.dP.value as THREE.Vector4[])[nd].set(p[0], p[1], p[2], c.radius ?? 1); (u.dN.value as THREE.Vector4[])[nd].set(...(c.n ?? [0, 1, 0]), fr ? 1 : 0); (u.dC.value as THREE.Color[])[nd].copy(color(c.color ?? (fr ? '#9fd8ff' : '#ff6a1c')));
+        case 'burn': case 'frost': case 'crack': if (nd < MAX.decal) { const fr = c.kind === 'frost', grow = c.grow ?? (fr ? 45 : 4), left = c.f1 - f, keep = cl(left / (c.fade ?? 30)), g = cl((t + 1) / grow); (u.dP.value as THREE.Vector4[])[nd].set(p[0], p[1], p[2], c.radius ?? 1); (u.dN.value as THREE.Vector4[])[nd].set(...(c.n ?? [0, 1, 0]), fr ? 1 : c.kind === 'crack' ? 2 : 0); (u.dC.value as THREE.Color[])[nd].copy(color(c.color ?? (fr ? '#9fd8ff' : '#ff6a1c')));
           (u.dQ.value as THREE.Vector4[])[nd++].set(fr ? 1.02 * (1 - Math.pow(1 - g, 1.7)) : 1 - Math.pow(1 - g, 3), fr ? 0 : Math.pow(cl(1 - t / (c.hot ?? 45)), 1.3), keep, seed * 1.7); } break;
+        case 'beam': { const to = pos(c.to, f), d: V3 = [to[0] - p[0], to[1] - p[1], to[2] - p[2]], L = Math.hypot(...d), n: V3 = [d[0] / L, d[1] / L, d[2] / L], {k} = beamAt(c, f), R0_ = c.width ?? 0.2, H = L * k, thick = env(c, f, c.attack ?? 3, c.release ?? 9) * (0.94 + 0.12 * (Math.floor(T / 2) % 2));
+          const pad = R0_ * 3, w = H + pad * 2, m = (w / 2 - pad), at: V3 = [p[0] + n[0] * m, p[1] + n[1] * m, p[2] + n[2] * m], Q = this.along(at, d); this.q('beam', at, w, R0_ * 6, col, [T, seed, thick, c.tail ?? 0], [w, R0_ * 6, R0_, H], Q, 14);
+          // coils round the shaft (standing beam) or sparks shed by the shot
+          const U = new THREE.Vector3(0, 1, 0).applyQuaternion(Q), W = new THREE.Vector3(0, 0, 1).applyQuaternion(Q), pt = (x: number, g: number, r: number): V3 => [p[0] + n[0] * x + U.x * Math.sin(g) * r + W.x * Math.cos(g) * r, p[1] + n[1] * x + U.y * Math.sin(g) * r + W.y * Math.cos(g) * r, p[2] + n[2] * x + U.z * Math.sin(g) * r + W.z * Math.cos(g) * r];
+          if (c.tail === undefined) { for (let i = 0; i < 9; i++) { const a = T / 13 + hash(i * 3.1 + seed), h = i * 7.3 + Math.floor(a) * 3.7 + seed, x0 = (a % 1) * L * 1.15 - 0.2, l = 0.45 + 0.5 * hash(h), g0 = hash(h + 1) * 6.283, P: V3[] = []; for (let j = 0; j <= 10; j++) { const x = x0 + l * j / 10; if (x > 0.05 && x < H) P.push(pt(x, g0 + x * 4.2, R0_ * (1.45 + 0.35 * hash(h + 2)))); } R.add(P, (y) => 0.016 * Math.sin(y * Math.PI), col, thick, 0.5, eye); } }
+          for (let i = 0; i < 12; i++) { const a = T / 9 + hash(i * 5.7 + seed), x = a % 1, h = i * 4.9 + Math.floor(a) * 6.1 + seed, g = hash(h) * 6.283, r = R0_ * (1.1 + 2.2 * x * hash(h + 1)), x1 = c.tail === undefined ? -R0_ * 0.6 * x : H - c.tail * (0.2 + 0.9 * x); R.add([pt(x1 - 0.12 * (1 - x), g, r * 0.9), pt(x1, g, r)], (y) => 0.012 * (1 - x) * (0.3 + y), col, thick, 0.6, eye); }
+          break; }
+        case 'slash': { const s = c.dir ?? 1, r = c.radius ?? 0.8, fly = !!c.to, at = slashAt(c, f), to = c.to ? pos(c.to, f) : p, d: V3 = fly ? [to[0] - p[0], to[1] - p[1], to[2] - p[2]] : [s, 0, 0], Q = this.along(at, d), rollBy = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), (c.tilt ?? 0) * (d[0] < 0 ? -1 : 1)); Q.multiply(rollBy); const k = fly ? sm((c.f1 - f) / 6) : 1 - sm((v - 0.45) / 0.55), g = fly ? 1 : cl((t + 1) / Math.max(1, len * 0.35));
+          const flip = d[0] < 0 ? -1 : 1; this.q('slash', at, r * 2.5, r * 2.5 * flip, col, [T, seed, g, (c.thick ?? 0.42) * (fly ? 0.7 + 0.3 * sm(t / 5) : 1 - 0.75 * sm(v * 1.3))], [k, fly ? 1 : 0, 0, 0], Q, 13);
+          if (fly) { const L = Math.hypot(...d), n = d.map((x) => x / L) as V3, U = new THREE.Vector3(0, 1, 0).applyQuaternion(Q); for (let i = 0; i < 12; i++) { const h = i * 5.1 + Math.floor(T / 2) * 3.3 + seed, y = (hash(h) * 2 - 1) * r * 0.85, b = Math.sqrt(1 - (y / r) ** 2) * r * 0.62 - r * 0.2, l = Math.min(0.25 + 0.7 * hash(h + 1), 0.1 + t * L / len), at2 = (x: number): V3 => [at[0] + U.x * y + n[0] * (b - x), at[1] + U.y * y + n[1] * (b - x), at[2] + U.z * y + n[2] * (b - x)]; R.add([at2(l), at2(l / 2), at2(0)], (x) => 0.011 * x, col, k * 0.8, 0.4, eye); } } break; }
+        case 'circle': { const n = new THREE.Vector3(...(c.n ?? [0, 1, 0])).normalize(), Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n), r = c.radius ?? 1, grow = c.grow ?? 24, k = sm((t + 1) / grow), o = sm((c.f1 - f) / (c.release ?? 10)), fl = Math.exp(-Math.max(0, t - grow) / 5) * (t >= grow ? 1 : 0);
+          this.q('circle', p, r * 2.1 * (0.85 + 0.15 * k), r * 2.1 * (0.85 + 0.15 * k), col, [T, seed, k, t * (c.spin ?? 0.03)], [o, fl, 0, 0], Q, Math.abs(n.y) > 0.7 ? 1 : 11);
+          if (Math.abs(n.y) > 0.7) for (let i = 0; i < 16; i++) { const a = T / 26 + hash(i * 3.7 + seed), x = a % 1, h = i * 6.7 + Math.floor(a) * 4.3, g = hash(h) * 6.283, q = r * (0.75 + 0.25 * hash(h + 1)), y = 0.05 + 1.1 * x * (0.5 + hash(h + 2)), l = 0.07 + 0.1 * hash(h + 3), at = (z: number): V3 => [p[0] + Math.cos(g) * q, p[1] + y + z, p[2] + Math.sin(g) * q]; R.add([at(0), at(l / 2), at(l)], (z) => 0.012 * Math.sin(z * Math.PI), col, k * o * Math.sin(x * Math.PI), 0.6, eye); } break; }
+        case 'debris': { const N = c.n ?? 14, r = c.radius ?? 1.2, up = c.rise ?? 1.1, dr = c.drop ?? 10; for (let i = 0; i < N; i++) { const h = i * 6.3 + seed, d0 = hash(h) * 14, q = T - d0; if (q < 0) continue; const g = (i + 0.6 * hash(h + 1)) / N * 6.283, rr = r * (0.55 + 0.45 * hash(h + 2)), s = (c.size ?? 0.09) * (0.45 + 0.9 * hash(h + 3) ** 2), fall = Math.max(0, T - (len - dr)), top = up * (0.25 + 0.75 * hash(h + 4)), y = Math.max(s * 0.5, top * (1 - Math.exp(-q / 16)) + 0.03 * Math.sin(q * 0.3 + h) - 0.011 * fall * fall);
+            if (Math.sin(g) > 0 && Math.abs(Math.cos(g)) * rr < 0.45) continue;   // never in front of the person
+            const at: V3 = [p[0] + Math.cos(g) * rr, p[1] + y, p[2] + Math.sin(g) * rr * 0.8]; this.q('rock', at, s * 2, s * 2, col, [hash(h + 5) * 6 + q * 0.05 * (hash(h + 6) - 0.5), h, sm((c.f1 - f) / 4), 0], [0, 0, 0, 0], 'cam', Math.sin(g) > 0 ? 6 : -2); } break; }
+        case 'rush': { const to = pos(c.to, f), d: V3 = [to[0] - p[0], to[1] - p[1], to[2] - p[2]], L = Math.hypot(...d) || 1, Q = this.along(p, d), U = new THREE.Vector3(0, 1, 0).applyQuaternion(Q), W = new THREE.Vector3(0, 0, 1).applyQuaternion(Q), r = c.radius ?? 0.3, k = sm((c.f1 - f) / 5);
+          for (let i = 0; i < (c.n ?? 16); i++) { const h = i * 4.7 + Math.floor(T / 2) * 7.9 + seed, g = hash(h) * 6.283, q = r * (0.35 + 0.65 * hash(h + 1)), x0 = hash(h + 2) * 0.7, l = 0.2 + 0.4 * hash(h + 3), at = (x: number): V3 => { const j = x0 + l * x; return [p[0] + d[0] * j + (U.x * Math.sin(g) + W.x * Math.cos(g)) * q, p[1] + d[1] * j + (U.y * Math.sin(g) + W.y * Math.cos(g)) * q, p[2] + d[2] * j + (U.z * Math.sin(g) + W.z * Math.cos(g)) * q]; }; if (L > 0.05) R.add([at(0), at(0.5), at(1)], (x) => (c.width ?? 0.014) * Math.sin(Math.min(1, x + 0.1) * Math.PI), col, k, 0.55, eye); } break; }
+        case 'ghost': { const to = pos(c.to, f), n = c.n ?? 4, h = c.h ?? 1.42, s = to[0] >= p[0] ? 1 : -1; for (let i = 0; i < n; i++) { const u = i / n, born = 3 * u, q = t - born; if (q < 0) continue; const x = cl(q / (len - born)), k = (1 - x) * (0.95 - 0.35 * (1 - u) * (i ? 1 : 0)); this.q('ghost', [p[0] + (to[0] - p[0]) * u, p[1] + (to[1] - p[1]) * u + h / 2, p[2] + (to[2] - p[2]) * u - 0.05], h * 0.95, h, col, [T, seed + i * 3.1 + Math.floor(T / 3), k, i ? 0.16 * s : 0], [h * 0.95, h, x < 0.15 ? 0 : 1.1 * (x - 0.15), s], 'up', 3 + i); } break; }
         case 'light': if (c.orb) { const k = env(c, f, 3, 12), B = c.orb * 10; this.q('core', p, B, B, col, [T, seed, k, 0], [B, B, 0.2 * (0.9 + 0.2 * hash(T)), 0.05], 'cam', 20); } break;
       }
     }

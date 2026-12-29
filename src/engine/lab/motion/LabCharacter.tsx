@@ -34,6 +34,7 @@ export const LabCharacter: React.FC<CP> = (props) => {
   const {c, f, cam, vel} = props, lab = (c as LabPerson).lab, over = (c as {over?: Over}).over;
   if (over && !lab) return <Overlay {...props} o={over} />;
   if (!lab) return <Character {...props} />;
+  if (lab.hide) return null;
   const {view, dir} = viewOf(c, cam, vel), side = view === 'side', sg = side ? 1 : -1, k = lab.k, S = LOOKS[c.who].scale ?? 1, hk = LOOKS[c.who].headK ?? 1;
   // explicit look: pupils are chosen inside the rig (at k = 0 the act keeps its own)
   const c2 = {...c, view, dir, ...(k > 0.5 && c.look === undefined ? {look: lab.look} : {})}, b = computePose(c2, f, view, dir, cam);
@@ -46,14 +47,14 @@ export const LabCharacter: React.FC<CP> = (props) => {
   const [blob, body] = kids(root) as El[], hips = kids(body)[0] as El, [legL, legR, tor] = kids(hips) as El[], [bodyPart, armL, armR, neck] = kids(tor) as El[];
   const leg = (e: El, l: Leg, s: number) => { const [th, kn] = kids(e) as El[], [sh, ft] = kids(kn) as El[];
     return set(e, {rotation: [0, 0, s * l[0]]}, [set(th, {sy: 1 - l[3]}), set(kn, {position: [0, -SK.T * (1 - l[3]), 0], rotation: [0, 0, s * l[1]]}, [sh, set(ft, {rotation: [0, 0, -s * (l[0] + l[1]) + s * l[2]]})])]); };
-  const arm = (e: El, a: number[], s: number) => { const [up, el] = kids(e) as El[], [fo, ha] = kids(el) as El[];
-    return set(e, {rotation: [0, 0, s * a[0]]}, [up, set(el, {rotation: [0, 0, s * a[1]]}, [fo, set(ha, {rotation: [0, 0, s * a[2]]})])]); };
+  const arm = (e: El, a: number[], s: number, st = 1, fist = 1) => { const [up, el] = kids(e) as El[], [fo, ha] = kids(el) as El[], n = lerp(1, st, k), big = lerp(1, fist, k), wide = 1 + 0.45 * (big - 1), long = (x: El) => (n === 1 ? x : set(x, {sy: (x.props.sy ?? 1) * n})), at = (x: El) => (n === 1 ? {} : {position: [0, x.props.position[1] * n, 0]});
+    return set(e, {rotation: [0, 0, s * a[0]], ...(big === 1 ? {} : {scale: [wide, 1, 1]})}, [long(up), set(el, {...at(el), rotation: [0, 0, s * a[1]]}, [long(fo), set(ha, {...at(ha), rotation: [0, 0, s * a[2]], ...(big === 1 ? {} : {scale: [big / wide, big, 1]})})])]); };
   const head = kids(neck)[0] as El, parts = kids(head), t0 = side ? 1.15 : b.turn, turn = lerp(t0, lab.turn, side || lab.turn !== 0 ? k : 0);
   const parts2 = view === 'back' ? parts : parts.map((e: El, i: number) => (i === 1 && e.type === 'group'   // the face group slides round the ball head
     ? set(e, {position: [(side ? 0.12 : 0.16) * turn * hk, e.props.position[1], 0.002], scale: [hk * (1 - 0.22 * Math.min(1, Math.abs(turn))), hk, 1]}) : e));
   const np = neck.props.position as number[];
   const neck2 = set(neck, {position: [0, np[1] + (lab.hy - b.hy) * k, np[2]], rotation: [0, 0, lerp(b.hd, lab.hd, k)]}, [set(head, {}, parts2)]);
-  const tor2 = set(tor, {position: [lerp(b.x, 0, k), 0, 0], rotation: [0, 0, torso]}, [bodyPart, arm(armL, aL, sg), arm(armR, aR, 1), neck2]);
+  const tor2 = set(tor, {position: [lerp(b.x, 0, k), 0, 0], rotation: [0, 0, torso]}, [bodyPart, arm(armL, aL, sg, lab.stL), arm(armR, aR, 1, lab.stR, lab.fist), neck2]);
   const bs = body.props.scale as number[], q = Math.sqrt(sq), mid = 0.55 * S;
   const body2 = set(body, {scale: [bs[0] / q, bs[1] * sq, bs[2]]}, [set(hips, {position: [0, hip, 0]}, [leg(legL, lL, sg), leg(legR, lR, 1), tor2])]);
   // the rig's own floor blob stays on the ground and shrinks while the person is in the air

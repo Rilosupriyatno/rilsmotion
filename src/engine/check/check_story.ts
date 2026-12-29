@@ -5,7 +5,7 @@
 //            (lexicon.ts NOUNS; in the camera's view when the noun has `at`, else only staged: rain, a scene, the fridge, puddles)
 //   SAFE     moving things never pass through each other: people, cats, the motorbike, cars (>= 4 frames)
 //   MOTION   things in contact move together: a person walking on while a touching cat stays put (it slides through him)
-//   FLICKER  a pose/expression that flips A -> B -> A within 4 frames, a person or cat that jumps > 0.4 m in one frame
+//   FLICKER  a pose/expression that flips A -> B -> A within 4 frames, a person or cat that jumps > 0.4 m in one frame (not while a flash step hides him)
 //            inside a shot, a set layer (0..1) that jumps > 0.5 in one frame (pops instead of animating)
 //   FLOAT    a prop that hangs in the air: it must rest on the floor, on a kit support ('top' / 'seat', kotaSupports), against a
 //            'wall', sit in a hand (a person within reach), or hang from the balloon line
@@ -134,7 +134,7 @@ export function storyIssues(): Issue[] {
     // people: A->B->A flips and one-frame jumps
     for (const p of S[fr].people ?? []) {
       const q = S[fr - 1].people?.find((x: any) => x.who === p.who); if (!q) continue;
-      if (Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]) > far && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} jumps ${Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]).toFixed(2)} m in one frame`});
+      if (!(p.lab?.hide && q.lab?.hide) && Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]) > far && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} jumps ${Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]).toFixed(2)} m in one frame`});
       for (let k = 2; k <= 4 && fr - k >= 0; k++) {
         const r = S[fr - k].people?.find((x: any) => x.who === p.who); if (!r) continue;
         const mid = S[fr - 1].people.find((x: any) => x.who === p.who);
