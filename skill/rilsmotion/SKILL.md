@@ -26,7 +26,8 @@ In a channel project, never edit a file that came with `src/engine/` or `skill/r
 Yours: `src/cast/` (also lexicon rows), `src/style/`, `src/videos/`, new kits in their own folder in `src/engine/kits/`. If the engine lacks something or has
 a bug, tell the user and report the gap (what, where, a proposed diff) to rilsmotion; then update.
 **Before every full render** update the engine, so nothing is rendered twice: `python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>`
-(from the rilsmotion checkout, not the project's copy). `<project>` = the folder that holds `src/engine`, often a subfolder of the repo. Commit or stash first: it
+(from the rilsmotion checkout, not the project's copy). Like `new_project.sh` it takes the checkout's `main`, whatever branch is checked out there, and never switches it;
+`--ref <branch|tag|commit>` = another version. Never run `git switch` in the user's checkout for this. `<project>` = the folder that holds `src/engine`, often a subfolder of the repo. Commit or stash first: it
 needs a clean git tree; `--check` does not, and prints what would happen to every file. It also brings the engine's showcase acts, when that version has any (`src/videos/_*`
 besides `_template` and `_lineup`; they play with the project's cast; don't edit them, copy them). It never touches the project's files, and stops with a diff if an engine
 file was edited. Details: `references/pipeline.md`.

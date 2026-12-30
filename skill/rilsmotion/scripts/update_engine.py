@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
-"""Bring a project's engine to the version of this rilsmotion checkout.
+"""Bring a project's engine to the version on this rilsmotion checkout's main branch.
 
   python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>                  update
   python3 .../update_engine.py <project> --check           change nothing, print what would happen to every file; exit 1 when the engine is behind or was edited
   python3 .../update_engine.py <project> --replace-edits   save edited engine files to engine-edits-<time>/, then take the engine's version
+  ... --ref <branch|tag|commit>                            another version than main; --ref . = the checkout's files as they are now, uncommitted ones too
+
+The checkout may have any branch checked out: the version is read from git into a temporary folder, and the checkout itself is never switched or changed.
+(A copy of rilsmotion without git, e.g. an unpacked zip, is used as it is.)
 
 <project> is the folder that holds src/engine (often not the top of the repo; a wrong folder gets a suggestion). COMMIT OR STASH FIRST: apart
 from --check it only runs on a clean git tree, so that git diff shows the update and git can undo it.
@@ -19,10 +23,11 @@ PROJECT owns everything else (cast, style, all other videos, public, references,
 references/engine_version.json holds the fingerprint of every file as the engine shipped it; that is how an edit is told from an old version.
 A project made before that file existed is compared with the git history of the rilsmotion checkout instead.
 """
-import argparse, difflib, hashlib, json, os, re, shlex, shutil, subprocess, sys, time
+import argparse, atexit, difflib, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
-SRC = Path(__file__).resolve().parents[3]
+CHECKOUT = Path(__file__).resolve().parents[3]      # where git is asked
+SRC, REF = CHECKOUT, None      # the engine files that are copied, and the commit they come from (None = the checkout's files as they are): use_ref()
 
 
 def showcase(root):
@@ -37,8 +42,9 @@ def first_bar(root):
     return next((a for a in acts if (root / a).is_dir()), 'none')
 
 
+OWNED = ['src/engine', 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'skill/rilsmotion']
 SHOWCASE = showcase(SRC)
-ENGINE = ['src/engine', 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'skill/rilsmotion', *SHOWCASE]
+ENGINE = [*OWNED, *SHOWCASE]
 SHARED = ['package.json', 'package-lock.json', 'tsconfig.json', 'remotion.config.ts']
 STARTER = {'package.json', 'remotion.config.ts'}      # new_project.sh points these at _template when the demo is left out
 VERSION = 'references/engine_version.json'
@@ -57,7 +63,7 @@ def sha(path, data):
 
 
 def git(*args):
-    r = subprocess.run(['git', '-C', str(SRC), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    r = subprocess.run(['git', '-C', str(CHECKOUT), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     return r.stdout if r.returncode == 0 else b''
 
 
@@ -78,11 +84,46 @@ def fingerprints(root):
 
 def has_git():
     top = git('rev-parse', '--show-toplevel').decode().strip()
-    return bool(top) and Path(top).resolve() == SRC
+    return bool(top) and Path(top).resolve() == CHECKOUT
+
+
+def halt(msg):
+    print(msg, file=sys.stderr); sys.exit(2)          # 1 = --check says behind
+
+
+def use_ref(ref=None, into=None, quiet=False):
+    """take the engine from a branch, tag or commit of the checkout (default: main) instead of from the files lying there; '.' = those files"""
+    global SRC, REF, SHOWCASE, ENGINE
+    note = lambda msg: quiet or print('note: ' + msg, file=sys.stderr)
+    if not has_git():
+        if ref not in (None, '.'): halt(f'STOPPED: nothing was changed. --ref {ref}: {CHECKOUT} is not a git checkout, so it has only the version that lies there.')
+        return
+    on = git('symbolic-ref', '--short', '-q', 'HEAD').decode().strip()
+    here = f'has branch {on} checked out' if on else 'has no branch checked out'
+    if ref == '.': return note(f'taking the files of {CHECKOUT} as they are; it {here}')
+    find = lambda r: git('rev-parse', '--verify', '-q', r + '^{commit}').decode().strip()
+    name = ref or next((r for r in ('main', 'origin/main') if find(r)), 'main')
+    commit = find(name)
+    if not commit:
+        halt(f'STOPPED: nothing was changed. {CHECKOUT} {here} and knows no {name}. Name a version: --ref <branch, tag or commit>, or --ref . for the files as they are.')
+    if not into:
+        into = tempfile.mkdtemp(prefix='rilsmotion-engine-')
+        atexit.register(shutil.rmtree, into, ignore_errors=True)
+    into = Path(into)
+    if not quiet and on != name: note(f'{CHECKOUT} {here}; the engine is taken from {name}, and the checkout stays as it is')
+    if git('status', '--porcelain', '--', *ENGINE, *SHARED).strip(): note('the checkout has uncommitted changes; they are not part of this (--ref . takes them)')
+    behind = git('rev-list', '--count', 'main..origin/main').decode().strip() if name == 'main' else ''
+    if behind not in ('', '0'): note(f'main is {behind} commits behind origin/main: git pull on main, or --ref origin/main')
+    if subprocess.run(['tar', 'xf', '-', '-C', str(into)], input=git('archive', commit)).returncode: halt(f'STOPPED: nothing was changed. Cannot read {name} from {CHECKOUT}.')
+    gone = [m for m in OWNED + SHARED if not (into / m).exists()]
+    if gone: halt(f'STOPPED: nothing was changed. {name} is no rilsmotion engine version: it lacks {", ".join(gone)}.')
+    SRC, REF, SHOWCASE = into, commit, showcase(into)
+    ENGINE = [*OWNED, *SHOWCASE]
 
 
 def version():
     if not has_git(): return 'unknown'
+    if REF: return git('rev-parse', '--short=10', REF).decode().strip()
     return git('rev-parse', '--short=10', 'HEAD').decode().strip() + ('-dirty' if git('status', '--porcelain', '--', *ENGINE, *SHARED).strip() else '')
 
 
@@ -104,7 +145,7 @@ def has_engine(p):
 
 def not_checkout(root):
     """why this copy of the scripts cannot update anything, or None"""
-    if root == SRC or (SRC / VERSION).is_file() or not all((SRC / m).exists() for m in ENGINE + SHARED):
+    if root == CHECKOUT or (CHECKOUT / VERSION).is_file() or not all((CHECKOUT / m).exists() for m in ENGINE + SHARED):
         return ('This copy of the script is not in a rilsmotion checkout (it is in a project, or the skill folder was copied alone). Run the checkout\'s:\n'
                 f'  python3 <rilsmotion>/skill/rilsmotion/scripts/{Path(sys.argv[0]).name} <project>')
 
@@ -185,15 +226,16 @@ def main(argv=None, migrating=False):
     mode.add_argument('--check', action='store_true')
     mode.add_argument('--replace-edits', action='store_true')
     mode.add_argument('--init', action='store_true', help='used by new_project.sh: record the version of a fresh copy')
+    ap.add_argument('--ref', help='branch, tag or commit of the checkout to take the engine from (default: main); . = its files as they are')
     a = ap.parse_args(argv)
     root = a.project.resolve()
-    stop = lambda msg: (print(msg, file=sys.stderr), sys.exit(2))
-    if not_checkout(root): stop(not_checkout(root))
-    if not has_engine(root): stop(not_a_root(root))
+    if not_checkout(root): halt(not_checkout(root))
+    if not has_engine(root): halt(not_a_root(root))
+    if not migrating: use_ref(a.ref, quiet=a.init)      # migrate_legacy.py has chosen it already
     legacy = is_legacy(root)
-    if not legacy and not (root / 'src/cast/cast.ts').is_file(): stop(f'{root} has src/engine but no src/cast/cast.ts: restore the project\'s cast first.')
+    if not legacy and not (root / 'src/cast/cast.ts').is_file(): halt(f'{root} has src/engine but no src/cast/cast.ts: restore the project\'s cast first.')
     links = [m for m in ['src', 'src/videos', 'skill', *ENGINE] if (root / m).is_symlink()]
-    if links: stop(f'{", ".join(links)} is a symlink: updating would write outside the project. Replace it with a real copy first.')
+    if links: halt(f'{", ".join(links)} is a symlink: updating would write outside the project. Replace it with a real copy first.')
 
     new = fingerprints(SRC)
     if a.init: return write_version(root, new)
@@ -230,8 +272,8 @@ def main(argv=None, migrating=False):
     for d in theirs: print(f'note: {d} is an act of your own, so it is left alone. To get the engine\'s showcase act, rename yours and run this again')
     if ver.endswith('-dirty'): print('note: the rilsmotion checkout has uncommitted changes; they are part of this update')
     if old not in ('not recorded', 'unknown') and has_git() and subprocess.run(
-            ['git', '-C', str(SRC), 'merge-base', '--is-ancestor', old.replace('-dirty', ''), 'HEAD'], stderr=subprocess.DEVNULL).returncode:
-        print(f'WARNING: this checkout does not contain {old}: it may be OLDER than the project. Run git pull in {SRC} first.')
+            ['git', '-C', str(CHECKOUT), 'merge-base', '--is-ancestor', old.replace('-dirty', ''), REF or 'HEAD'], stderr=subprocess.DEVNULL).returncode:
+        print(f'WARNING: {ver} does not contain {old}: it may be OLDER than the project. Bring main up to date in {CHECKOUT} (git pull there, on main), or name the right version with --ref.')
 
     if edited and not legacy and not migrating:
         for f in edited: print('\n'.join(['', *explain(f)]))
@@ -268,7 +310,7 @@ def main(argv=None, migrating=False):
     if a.check:
         print('BEHIND: commit or stash your work, then run the update before the next full render' if changes else 'UP TO DATE')
         return 1 if changes else 0
-    if dirty and changes: stop('STOPPED: nothing was changed. ' + dirty)
+    if dirty and changes: halt('STOPPED: nothing was changed. ' + dirty)
 
     if edited:
         keep = root / time.strftime('engine-edits-%Y%m%d-%H%M%S')

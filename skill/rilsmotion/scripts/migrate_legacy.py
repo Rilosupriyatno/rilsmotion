@@ -6,6 +6,8 @@
   python3 .../migrate_legacy.py <project> --prove [--frames <act>:<frame>,<frame>,...] after --apply: renders the golden frames (and yours) with the old and the
                                                                                        new engine on this machine; same pixels = the rest of the STYLE lock is valid again
   --hero <id>     who the STYLE lock protects, when the old check_style.ts does not say
+  --ref <ref>     the engine version to move to: a branch, tag or commit of the rilsmotion checkout (default: main, whatever is checked out there); . = its files
+                  as they are
   --frames        <act>:<frame>, separated by commas; a number alone belongs to the act before it: 02_harbour:600,1400,_lineup:15
 
 Every run needs the project's node_modules (npm install or npm ci): the old and the new code are run to compare them.
@@ -25,7 +27,6 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import update_engine as ue
 
-SRC = ue.SRC
 CP = 'src/engine/{}/charparts.ts'
 SUPPORTS = "export {kotaSupports as SUPPORTS} from '../../engine/kits_legacy/kota/kota';   // what props may stand on and people sit on in this act's kit (gates FLOAT, SEAT)\n"
 LABS_OFF = ('export const LOOK_LAB = false;     // made before the look lab existed: keeps the approved look. Remove this line to turn it on for this act\n'
@@ -95,7 +96,7 @@ def make_cast(root, hero):
     camera, rig = read(root / 'src/engine/camera/camera.ts'), read(root / 'src/engine/chars_full/rig.tsx') if (root / 'src/engine/chars_full/rig.tsx').is_file() else ''
     top, w, brim = table(camera, 'HAT_TOP'), table(camera, 'HAT_W'), table(rig, 'BRIM')
     own = {k: '{top: %s, w: %s%s}' % (top[k], w.get(k, '1.2'), f', brim: {brim[k]}' if k in brim else '') for k in top}
-    engine = dict(re.findall(r'(\w+): (\{top: [^{}]*(?:\{[^}]*\})?\})', read(SRC / 'src/engine/chars/hats.ts')))
+    engine = dict(re.findall(r'(\w+): (\{top: [^{}]*(?:\{[^}]*\})?\})', read(ue.SRC / 'src/engine/chars/hats.ts')))
     hats = {k: v for k, v in own.items() if engine.get(k) != v}
 
     # the painters added over a part
@@ -107,7 +108,7 @@ def make_cast(root, hero):
         imp = f"import {{{m.group(1)}}} from '../{path}';\n"
         paint = f"export const paintExtra = (key: string, H: PaintKit): ExtraPaint | null => {m.group(1)}(key, H);"
 
-    lex, now = read(root / 'src/engine/check/lexicon.ts'), read(SRC / 'src/engine/check/lexicon.ts')
+    lex, now = read(root / 'src/engine/check/lexicon.ts'), read(ue.SRC / 'src/engine/check/lexicon.ts')
     names = block(lex, 'NAMES')
     verbs, nouns = block(lex, 'VERBS'), block(lex, 'NOUNS')
     helpers = lex[lex.index(verbs) + len(verbs):lex.index(nouns)].strip()
@@ -159,7 +160,7 @@ export const NOUNS: {{say: string; need: (st: any) => boolean; what: string; kit
 
 def make_style(root):
     """the engine's default style with this project's drawn-line values"""
-    out, style = [], read(SRC / 'src/style/style.ts')
+    out, style = [], read(ue.SRC / 'src/style/style.ts')
     full, lite = read(root / CP.format('chars_full')), read(root / CP.format('chars'))
     val = lambda text, name: (re.search(rf"^(?:export )?const (?:[^\n]*, )?{name} = ('[^']*'|-?[\d.]+)", text, re.M) or [None, None])[1]
     def put(pattern, new, name):
@@ -185,7 +186,7 @@ def make_style(root):
 def compare_look(root, act):
     """run the old look.ts and the new style.ts side by side"""
     if not act: return print('light   not compared with style.ts (no act): look at stills before you go on')
-    js = (f"import * as A from {json.dumps(str(root / 'src/engine/look/look.ts'))}; import * as B from {json.dumps(str(SRC / 'src/style/style.ts'))};\n"
+    js = (f"import * as A from {json.dumps(str(root / 'src/engine/look/look.ts'))}; import * as B from {json.dumps(str(ue.SRC / 'src/style/style.ts'))};\n"
           "const s = (x: any): any => Array.isArray(x) ? x.map(s) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, s(x[k])])) : x;\n"
           f"const M = {json.dumps(LOOK)}; const d: string[] = [];\n"
           "for (const [a, b] of Object.entries(M)) if (JSON.stringify(s((A as any)[a])) !== JSON.stringify(s((B as any)[b]))) d.push(b);\n"
@@ -263,7 +264,7 @@ def carry(root, src, hero, commit):
     for key in lock['regions']:
         f, t = key.split(' :: ')[0], old.get(key)
         p = root / 'src/engine' / f.replace('kits/', 'kits_legacy/', 1) if f.startswith('kits/') else root / 'src/engine' / f
-        if t and p.is_file() and (f.startswith(('kits/', '../videos/')) or not (SRC / 'src/engine' / f).is_file()):
+        if t and p.is_file() and (f.startswith(('kits/', '../videos/')) or not (ue.SRC / 'src/engine' / f).is_file()):
             now = plain(read(p)); whole = now.rstrip('\n') == plain(t).rstrip('\n')
             if whole or now.startswith(plain(t)):
                 own.append((key, {'file': os.path.relpath(p, root / 'src/engine').replace(os.sep, '/'), **({} if whole else {'lines': t.count('\n') + 1})}))
@@ -380,7 +381,7 @@ def migrate(root, cast, style):
     write(root / 'src/cast/cast.ts', cast)
     write(root / 'src/style/style.ts', style)
     old_ref = root / 'src/engine/tools/look_ref.json'
-    shutil.copy2(old_ref if old_ref.is_file() else SRC / 'src/style/look_ref.json', root / 'src/style/look_ref.json')
+    shutil.copy2(old_ref if old_ref.is_file() else ue.SRC / 'src/style/look_ref.json', root / 'src/style/look_ref.json')
 
     if (root / 'src/engine/kits').is_dir(): (root / 'src/engine/kits').rename(root / 'src/engine/kits_legacy')
     for p in [*(root / 'src/videos').rglob('*.ts*'), *(root / 'src/engine').rglob('*.ts*')]:
@@ -408,8 +409,8 @@ def migrate(root, cast, style):
     saved = root / 'references/before_rilsmotion'
     for f in ('tsconfig.json', 'remotion.config.ts', 'package.json'):
         if (root / f).is_file(): write(saved / f, read(root / f))
-        if f != 'package.json': write(root / f, ue.canon(f, (SRC / f).read_bytes()).decode())
-    new = json.loads(ue.canon('package.json', (SRC / 'package.json').read_bytes()))
+        if f != 'package.json': write(root / f, ue.canon(f, (ue.SRC / f).read_bytes()).decode())
+    new = json.loads(ue.canon('package.json', (ue.SRC / 'package.json').read_bytes()))
     pkg = json.loads(read(root / 'package.json')) if (root / 'package.json').is_file() else {'name': root.name, 'private': True}
     for k in ('scripts', 'dependencies', 'devDependencies'): pkg[k] = {**pkg.get(k, {}), **new[k]}
     write(root / 'package.json', json.dumps(pkg, indent=2, ensure_ascii=False) + '\n')
@@ -425,6 +426,7 @@ def main():
     ap.add_argument('--hero', default='')
     ap.add_argument('--prove', action='store_true')
     ap.add_argument('--frames', default='')
+    ap.add_argument('--ref')
     a = ap.parse_args()
     root = a.project.resolve()
     if ue.not_checkout(root): stop(ue.not_checkout(root))
@@ -443,6 +445,7 @@ def main():
     dirty = ue.not_clean(root)
     if a.apply and dirty: stop('STOPPED: nothing was changed. ' + dirty)
 
+    ue.use_ref(a.ref)
     cast, style = make_cast(root, a.hero), make_style(root)
     compare_look(root, next((p.parent for p in sorted((root / 'src/videos').glob('*/tsconfig.json'))), None))
     old = approvals(root)

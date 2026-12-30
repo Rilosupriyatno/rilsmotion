@@ -38,9 +38,10 @@ Then follow [new-hero.md](skill/rilsmotion/references/new-hero.md): design, two 
 
 ## Update a project's engine
 ```bash
-git pull                                                                     # here, in rilsmotion
+git pull                                                                     # here, in rilsmotion, on main
 python3 skill/rilsmotion/scripts/update_engine.py ~/my-channel --check       # what would change, file by file; without --check it updates (commit first)
 ```
+Both scripts take the engine from `main`, whatever branch this checkout is on, and never switch it. `--ref <branch|tag|commit>` picks another version, `--ref .` the files as they are.
 `~/my-channel` = the project root: the folder that holds `src/engine`, also when that is a subfolder of its repo. The update also keeps the engine's showcase acts
 current, when it has any (`src/videos/_*` besides `_template` and `_lineup`). Your cast, style, own videos, locks and own kits stay as they are. If an engine file was edited in the project it stops, writes nothing and shows the diff:
 send that to rilsmotion instead of keeping a private patch.
