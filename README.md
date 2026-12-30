@@ -51,8 +51,7 @@ send that to rilsmotion instead of keeping a private patch.
 Nothing is locked at first. When you like how it looks:
 ```bash
 npx tsx src/engine/check/check_style.ts --approve "why"          # fingerprints the style; the STYLE gate then fails on any change
-# list your best frames in references/golden_frames.json, then:
-python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py approve out/golden
+python3 src/engine/tools/golden.py propose <act id>              # three frames of an act you approved, and the line that makes them the reference
 python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py compare out/golden references/golden_frames
 ```
 

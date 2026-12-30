@@ -484,6 +484,8 @@ def main(argv=None, migrating=False):
     print('UPDATED. Next:' + (' npm install;' if {'package.json', 'package-lock.json'} & set(done['added'] + done['updated']) else '')
           + ' types, gates and npm run style of the act you are working on, then golden.py compare: required before the next full render (references/pipeline.md).\n'
           'A STYLE failure now means the engine changed a locked part of the look: show the user stills before any --approve.')
+    gold = root / 'references/golden_frames.json'
+    if gold.is_file() and not json.loads(gold.read_text(encoding='utf-8')).get('frames'): print('GOLDEN: no reference frames yet, so nothing can tell whether this update changed the look. Is there an act the user approved? python3 src/engine/tools/golden.py propose <act id>')
     if warning: print(warning)
     return 0
 

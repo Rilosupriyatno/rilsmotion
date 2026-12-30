@@ -73,5 +73,5 @@ After the user's OK, and never before:
 npx tsx src/engine/check/check_style.ts --approve "hero and style approved by the user"
 ```
 Locked: style.ts, the hero's two rows, skeleton, expressions, painters, base poses, look pipeline. New cast, acts, kits and props can still be added.
-`paintExtra` painters are protected by golden frames, not by the lock. Once the first act is approved, list 1-3 of its best frames in
-`references/golden_frames.json`, then `golden.py render`, `golden.py approve out/golden` (see pipeline.md). From then on a visual change is a decision.
+`paintExtra` painters are protected by golden frames, not by the lock. Once the first act is approved, run
+`golden.py propose <act id>`, show the user the sheet, and after his OK the `approve` line it prints (pipeline.md). From then on a visual change is a decision; before that nothing is compared.
