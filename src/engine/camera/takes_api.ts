@@ -1,5 +1,6 @@
 // ENGINE camera/takes_api: the types a story uses to write its camera TAKES (see camera.ts for how they run).
 import type {V3} from '../core/clock';
+import type {CamLabOpts} from '../lab/camera/options';
 export type Size = 'ECU' | 'CU' | 'MCU' | 'MS' | 'FS' | 'WS' | 'EWS';
 export type Setup = {
   at: number;            // real seconds (absolute) of the cut into this setup; 0 / first = shot start
@@ -20,7 +21,7 @@ export type Setup = {
   why?: string;
   // ---- continuous takes (v4): how the camera travels INTO this key from the previous key of the take ----
   move?: Move; lead?: number; dur?: number; bump?: number; blur?: number;
-};
+} & CamLabOpts;   // experimental, opt-in: shake, handheld, truck, pushIn, dollyZoom, rack, ramp (engine/lab/camera/README.md)
 export type Move = 'arc' | 'pullpush' | 'pan' | 'dolly' | 'whip';
 const U = (at: number, sub: string | string[], size: Size, az: number, el: number, fov: number, o: Partial<Setup> = {}): Setup =>
   ({at, sub: Array.isArray(sub) ? sub : [sub], size, az, el, fov, ...o});

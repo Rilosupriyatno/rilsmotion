@@ -4,7 +4,7 @@
 //   extra (soft)  a row like an audience; a reaction that goes on too long; staged but never seen; background people without a reason in an older act
 //   SCRIPT / ACTION for what the narrator says about people: check_story.ts (PEOPLE, DOES in lexicon.ts)
 import * as THREE from 'three';
-import {applyCam, ASPECT, camAt, charPts, setupAt, oldF} from '../camera/camera';
+import {applyCam, ASPECT, camAt, charPts, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
 import {mostExtras} from '../core/crowd';
 import {stage} from '../core/staging';
@@ -22,7 +22,7 @@ export function extraIssues(): Issue[] {
   const staged = new Map<string, {n: number; seen: number; f: number}>();
   let last: {shot: string; at: Map<string, {x: number; z: number; mood: string}>} | null = null; const busy = new Map<string, number>();
   for (let fr = 0; fr < TOTAL; fr += 2) {
-    const rt = fr / 30, f = oldF(rt), st = stage(f), all = st.people as PersonP[], X = all.filter((p) => p.extra), S = setupAt(rt) as ReturnType<typeof setupAt> & {moving?: boolean};
+    const rt = fr / 30, f = storyF(rt), st = stage(f), all = st.people as PersonP[], X = all.filter((p) => p.extra), S = setupAt(rt) as ReturnType<typeof setupAt> & {moving?: boolean};
     if (!X.length) { last = null; continue; }
     const c = camAt(rt); applyCam(cam, c); cam.updateMatrixWorld(); const fw = cam.getWorldDirection(new THREE.Vector3()), shot = c.shot;
     for (const p of X) if ((p.extra!.why ?? '').trim().length < 12 && !once.has(shot + p.who)) { once.add(shot + p.who); out.push({kind: 'EXTRA', key: shot, f: fr, msg: `${p.extra!.role ?? p.who} has no story reason: say in \`why\` what the story needs him for, or leave him out`}); }

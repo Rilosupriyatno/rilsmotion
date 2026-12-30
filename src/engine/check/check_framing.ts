@@ -10,7 +10,7 @@
 //   MISS   a subject that is not in the staging             EDGE  a standing non-subject face half cut by the frame edge
 //   FGBLOCK a non-subject in the foreground covering the subject; OCCL by passing people only counts if it lasts >= 5 frames
 import * as THREE from 'three';
-import {camAt, applyCam, oldF, setupAt, charPts, findPerson, inWhip, ASPECT, FRAME, HW_K, Setup, propBox, KICKS} from '../camera/camera';
+import {camAt, applyCam, storyF, setupAt, charPts, findPerson, inWhip, ASPECT, FRAME, HW_K, Setup, propBox, KICKS} from '../camera/camera';
 import {TOTAL, type V3} from '../core/clock';
 import {stage, velocities} from '../core/staging';
 import {SOLIDS} from '@story/solids';
@@ -47,7 +47,7 @@ export function check(step = 2, from = 0, to = TOTAL) {
     const rt = fr / 30; if (inWhip(rt)) continue;
     const c = camAt(rt);
     applyCam(cam, c);
-    const {s, t0, moving} = setupAt(rt) as ReturnType<typeof setupAt> & {moving?: boolean}, lt = rt - t0, settling = lt < (s.settle?.[1] ?? 0.45) && (s.settle?.[0] ?? 0) > 0.15, f = oldF(rt), st = stage(f), vel = velocities(f, st);
+    const {s, t0, moving} = setupAt(rt) as ReturnType<typeof setupAt> & {moving?: boolean}, lt = rt - t0, settling = lt < (s.settle?.[1] ?? 0.45) && (s.settle?.[0] ?? 0) > 0.15, f = storyF(rt), st = stage(f), vel = velocities(f, st);
     const add = (kind: string, msg: string) => out.push({f: fr, t: +rt.toFixed(2), key: c.key, kind, msg});
     const P = (v: THREE.Vector3) => v.clone().project(cam);
     const isIn = (n: THREE.Vector3, m = 0) => n.z < 1 && Math.abs(n.x) <= 1 - m && Math.abs(n.y) <= 1 - m;
