@@ -28,6 +28,23 @@ python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/word
 - Whisper mishears names and writes digits: `episode.py fix` puts the script's words back (the script is right, whisper gives the times). Check its output before `timeline.py`.
 - Long: `episode.py split <voice.wav> <words.json> <outdir> <B1_marked.txt> ... <B5_marked.txt>`, then normalise and build a timeline per act; `--tail 4` on the last.
 
+### SCENE mode: a voice for each character
+For a script with `Mode: SCENE` (`script.md`, section 7) these replace `tts.py`, `episode.py check / fix / pause / split` and loudnorm:
+```bash
+python3 src/engine/tools/scene.py voice <work>/script/<code>_marked.txt <work>/voice --dry-run                  # who says what with which voice; sends nothing
+python3 src/engine/tools/scene.py voice <work>/script/<code>_marked.txt <work>/voice                            # one TTS call per line, then <work>/voice/voice_raw.wav
+python3 src/engine/tools/fw_transcribe.py <work>/voice/voice_raw.wav <work>/voice.json --lang <code> [--device cpu --model small]
+python3 src/engine/tools/scene.py align <work>/voice <work>/voice.json public/<id>/voice.wav                    # words.json + the finished voice
+python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/voice/words.json public/<id>/voice.wav src/videos/<id>/timeline.ts --tail 4
+```
+- **Voices** are set by the user in `video-profile.md`: `voices: nara=Kore, tomo=Puck` (names or ids of cast.ts) and `voice:` for the narrator. For one video: `--voices "..."`. A speaker without a voice stops the run before anything is sent.
+- **One call per line**: a Short of 16 lines is 16 requests. If the free quota runs out in the middle, the lines so far are kept; the same command later goes on. A changed line, voice or intent records only that line. `--redo 3,7` = these again.
+- **The intent** (`NARA (whispering): ...`) is sent as the style instruction, never as text. If a voice reads it aloud anyway, `align` finds it and cuts it out of that line. It also sets the loudness of the line (-4 to +3 dB); a common intent in Indonesian is translated.
+- `[silent 5s]` is real silence in the voice; between other lines there is 0.5 s; the pause before the reveal comes from `PULSE = {pause}` in DESIGN.md.
+- The voice gets one gain to -14 LUFS and a limiter, not loudnorm, which would make a whisper as loud as a shout. `sound.py` mixes it like any other.
+- `timeline.py` also writes who talks (`SPEAK`): with `SHORTS_UI` in set.tsx each speaker's captions have their own colour (`speakers: {nara: '#7fd8ff'}` sets them). Put music or effects into the wordless beats: they are silent otherwise.
+- Another TTS: `--cmd '<command>'` with `$TTS_TEXT`, `$TTS_VOICE`, `$TTS_STYLE`, `$TTS_OUT`. A free draft on a Mac, to judge the timing before any quota is spent: `--voices "nara=Samantha, tomo=Daniel" --voice Karen --cmd 'say -v "$TTS_VOICE" --data-format=LEI16@24000 -o "$TTS_OUT" "$TTS_TEXT"'`.
+
 ## Engine update: before step 5, and never between the acts of one episode
 ```bash
 git -C <rilsmotion> branch --show-current                                               # the checkout the skill was installed from

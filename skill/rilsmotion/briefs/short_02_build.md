@@ -13,6 +13,8 @@ FROM THE START
 - Check EVERY character's head against the frame edge. A prop in use is in the hand and moves on cues. Test visible story rules per frame.
 - The hero looks exactly like the profile: {{hero_look}}; NEVER: {{hero_never}}.
 
+SCENE mode (`Mode: SCENE` in DESIGN.md, `SPEAK` in timeline.ts): who talks gestures and is in the picture, the one who listens reacts; the wordless beats (`QUIET`) are the big action, with several new things to see and an effect or music in sound.json; `twist: '<beat>'` in PULSE; captions in the speakers' colours (SHORTS_UI).
+
 STILLS: {{stills_how}}. Save them to {{video_folder}}/review/ and LOOK at them; fix until good.
 
 You MAY add files (a new kit in its own folder in src/kits/ (src/engine/kits/README.md), props, effects) and lexicon rows (VERBS / NOUNS in src/cast/cast.ts). Do NOT edit an existing file in src/engine/: put what the engine lacks in the report. Do NOT change a region the STYLE gate locks. Do not render the full video, mix, record a voice, publish, commit, stop processes you did not start, or print secrets.

@@ -21,7 +21,7 @@
       The silence before the reveal, for real: a voice hardly ever leaves it by itself. Opens the gap before the first word of [beat] to
       `seconds` (default 1.0) and moves the later words, in both files. Run it before loudnorm and timeline.py. A gap that is long enough stays.
   srt    <out.srt> <offsets.json> <words_B1.json> <words_B2.json> ...
-      Sentence subtitles for the joined video. A cue ends at . ? ! (or at , ; : once it has 7+ words, or at 16 words).
+      Sentence subtitles for the joined video (SCENE mode: one speaker per cue). A cue ends at . ? ! (or at , ; : once it has 7+ words, or at 16 words).
   chapters <offsets.json> "Title 1" "Title 2" ...
       YouTube chapter lines from the real act offsets (first chapter 0:00).
 """
@@ -48,7 +48,35 @@ def words(src, out):
         for w in seg.get('words', []): W.append({'w': w['word'].strip(), 's': round(w['start'], 3), 'e': round(w['end'], 3)})
     json.dump(W, open(out, 'w'), ensure_ascii=False); print(len(W), 'words ->', out)
 
-def script_words(p): return [t for t in open(p, encoding='utf-8').read().split() if not re.fullmatch(r'\[\w+\]', t)]
+LINE_GAP = 0.5   # SCENE mode: seconds between two lines when the script writes no silence (check_script.ts LINE_GAP)
+SILENT = re.compile(r'\[(?:silent|silence|quiet|pause|diam|hening|jeda)\s+(\d+(?:[.,]\d+)?)\s*s?\]', re.I)
+
+def parse_scene(text):
+    """The marked script of a SCENE (script.md, section 7), in order: {'beat', 'quiet': seconds} or {'beat', 'who': name as written, lower case; None = narrator, 'intent', 'text'}.
+    [] when no line has a speaker: then it is a NARRATOR script. Same reading in TypeScript: check_script.ts parseScene"""
+    out, beat, scene = [], 'start', False
+    for line in text.split('\n'):
+        who, intent = None, ''
+        for part in filter(None, (x.strip() for x in re.split(r'(\[[^\]]*\])', line))):
+            q, b = SILENT.fullmatch(part), re.fullmatch(r'\[(\w+)\]', part)
+            if q: out.append({'beat': beat, 'quiet': float(q[1].replace(',', '.'))}); continue
+            if b: beat = b[1]; continue
+            m = re.fullmatch(r'([^\W\d_][^:()"“]*?)\s*(?:\(([^)]*)\))?\s*:\s*(.*)', part)
+            if m and m[1] == m[1].upper():
+                scene = True; intent = (m[2] or '').strip(); who = None if m[1].lower() in ('narrator', 'narator') else m[1].lower(); part = m[3]
+            part = part.strip().strip('"“”').strip()
+            if re.search(r'\w', part): out.append({'beat': beat, 'who': who, 'intent': intent, 'text': part})
+    return out if scene else []
+
+def script_words(p):
+    text = open(p, encoding='utf-8').read(); scene = parse_scene(text)
+    return [t for x in scene for t in x.get('text', '').split()] if scene else [t for t in text.split() if not re.fullmatch(r'\[\w+\]', t)]
+
+def plan_of(script):
+    """the DESIGN.md next to a script, or one folder up ('' = none), and its PULSE: (text, reveal beat, pause)"""
+    d = os.path.dirname(os.path.abspath(script)); plan = next((open(f, encoding='utf-8').read() for f in (os.path.join(d, 'DESIGN.md'), os.path.join(d, '..', 'DESIGN.md')) if os.path.exists(f)), '')
+    m = re.search(r"PULSE[^}]*", plan); p = m and re.search(r"reveal['\"]?\s*:\s*['\"](\w+)", m[0]); w = m and re.search(r"pause['\"]?\s*:\s*([\d.]+)", m[0])
+    return plan, p and p[1], float(w[1]) if w else None
 
 def strangers(W, toks):
     """(words before the script starts, [(kind, i, j)] longer stretches inside: 'extra' = i..j of W, 'missing' = i..j of the script)"""
@@ -200,8 +228,9 @@ def join(out, acts, xf=0.3, bed=None, bed_db=-10.8):
 def srt(out, offj, wfiles, soft=7, hard=16):
     off = json.load(open(offj))['off']; cues = []
     for k, wf in enumerate(wfiles):
-        cur = []
-        for w, s, e in load_words(wf):
+        cur = []; J = json.load(open(wf)); line = [x.get('line') if isinstance(x, dict) else None for x in J] if isinstance(J, list) else []
+        for i, (w, s, e) in enumerate(load_words(wf)):
+            if cur and line and line[i] != line[i - 1]: cues.append(cur); cur = []   # SCENE mode: somebody else talks
             cur.append((w, s + off[k], e + off[k]))
             end = re.search(r'[.?!]["”]?$', w) or (re.search(r'[,;:]["”]?$', w) and len(cur) >= soft) or len(cur) >= hard
             if end: cues.append(cur); cur = []

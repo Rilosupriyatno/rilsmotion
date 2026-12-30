@@ -17,6 +17,7 @@ import {camAt, applyCam, flashAt, storyF, storySpeed, Cam} from '../camera/camer
 import {Character, setCharTint} from '../chars/rig';
 import {setFaceLight, sunOffset} from '../chars/faceLight';   // engine v2: face light (no-op in the lite tier)
 import {WORDS, CAPS} from '@story/timeline';
+import * as TIMELINE from '@story/timeline';
 import {INTERIOR} from '@story/look';
 import {AUDIO, SetBefore, SetAfter, useSetData} from '@story/set';
 import * as STORY_SET from '@story/set';
@@ -24,6 +25,8 @@ import {Hud} from './hud';
 import {PopCaption, Pills, type ShortsUIConf} from './shortsui';
 /** opt-in Shorts overlay (an act exports SHORTS_UI from its set.tsx); undefined = the classic caption, nothing else changes */
 const SUI = (STORY_SET as {SHORTS_UI?: ShortsUIConf}).SHORTS_UI;
+/** SCENE mode: who says which words (timeline.py) */
+const SPEAK = (TIMELINE as {SPEAK?: [string, number, number][]}).SPEAK;
 /** LIVE LOOK. All opt-in per act via its set.tsx:
  *  GROUND_AT(x, z) = height of the walkable surface (rug, stage) so contact shadows sit on it, not under it;
  *  DOF_MIN = minimum background blur (camera cInf) in every shot; MOTION_BLUR = sub-frame accumulation on fast frames. */
@@ -346,7 +349,7 @@ const Inner: React.FC<{f: number; rt: number; width: number; height: number}> = 
       {fl > 0 && <AbsoluteFill style={{backgroundColor: '#fff', opacity: fl}} />}
       {st.hud && <Hud h={st.hud} f={f} width={width} height={height} />}
       {SUI && st.ui && <Pills ui={st.ui} width={width} height={height} />}
-      {captions && (SUI ? <PopCaption f={f0} width={width} height={height} words={WORDS} caps={CAPS} conf={SUI} /> : <Caption f={f0} width={width} height={height} />)}
+      {captions && (SUI ? <PopCaption f={f0} width={width} height={height} words={WORDS} caps={CAPS} conf={SUI} speak={SPEAK} /> : <Caption f={f0} width={width} height={height} />)}
     </AbsoluteFill>
   );
 };

@@ -78,6 +78,28 @@ def ask_where(vals):
     return None
 
 
+def ask_voices(vals, root, brief):
+    """(the question to the user while SCENE mode lacks voices or None, stop?). A project with one narrator (no `voices`, no mode=SCENE) is never stopped"""
+    val, scene = vals.get('voices', '').strip(), vals.get('mode', '').strip().upper() == 'SCENE'
+    if '{{voices}}' not in brief and not scene:
+        return None, False
+    has = {} if val.lower() in ('', 'none', '-') else {k.strip().lower() for k in re.findall(r'([^,;={}:]+)[=:]', val)}
+    cast = root / 'src/cast/cast.ts'
+    m = re.search(r'export const NAMES[^=]*=\s*\[(.*?)\];', cast.read_text(encoding='utf-8'), re.S) if cast.is_file() else None
+    ids = {}
+    for name, who in re.findall(r"\[\s*['\"]([^'\"]+)['\"]\s*,\s*['\"](\w+)['\"]\s*\]", m[1] if m else ''):
+        ids.setdefault(who, []).append(name.lower())
+    lack = [names[0] for who, names in ids.items() if who.lower() not in has and not has & set(names)]
+    if not has and not scene:      # maybe a narrator is all they want: `voices: none` says so and ends the question
+        return None if val.lower() == 'none' else f'SCENE mode (characters talk) needs `voices:` in {PROFILE}: ask the user which TTS voice each character has, or write `voices: none` (one narrator)', False
+    if not lack and (has or ids):
+        return None, False
+    who = ', '.join(lack) or 'each character who talks'
+    return (f'ASK THE USER, then run this again: "In SCENE mode every character has a voice of their own. Which TTS voice do these have: {who}? (the narrator keeps `voice`)"\n'
+            f'  Write the answer into {PROFILE}:  voices: ' + (', '.join(f'{n}=<voice>' for n in lack) or '<name>=<voice>') + (' (after the ones that are there)' if has else '')
+            + '\n  Voices of the default TTS: https://ai.google.dev/gemini-api/docs/speech-generation#voices'), scene
+
+
 def find_profile(arg):
     """the profile and its project root, or stop and say where it belongs"""
     p = Path(arg).resolve()
@@ -134,6 +156,11 @@ def main():
         args[k] = v
     vals = {'skill_dir': str(SKILL), **read_profile(path), **args}
     bad, optional = check(vals, args, root)
+    ask, stop = ask_voices(vals, root, brief)
+    if ask and stop:
+        bad.append(ask)
+    elif ask:
+        print(f'warning: {ask}', file=sys.stderr)
     vals = {**vals, **{k: v for k, v in optional.items() if not vals.get(k)}}
     # A missing required key is reported above, not a second time as a placeholder. Test the brief, not the result: a value may hold braces.
     left = sorted(k for k in set(re.findall(r'\{\{(\w+)\}\}', brief)) if k not in vals and not any(f'  {k}: ' in b for b in bad))
