@@ -61,6 +61,29 @@ The clips above replace the whole body, so anything held through `reach` would c
 - `caption_check.ts` lists captions that sit on a face; `SHORTS_UI.top(f)` moves them.
 - Dust must stay near white: the AO pass darkens any other colour in patches.
 
+## Moves: anime acting (`moves.ts`)
+Strong poses, dead holds and fast snaps instead of a body that sways all the time. Showcase: `VIDEO=_movelab` (every pose from the side and the front, the gestures, one beat per move), played by the project's own cast.
+```ts
+import {handAt, punchCombo, gesture} from '../../engine/lab/motion/moves';
+const HIT = punchCombo(HERO, [-0.4, 0, 5], S.fight + 6);                    // a clip like a gait: HIT.at(f) in people, chain() with the others
+export const EFFECTS: Cue[] = [{kind: 'light', f0: HIT.hit, f1: HIT.hit + 12, at: handAt(HIT, 'R'), i: 1.6, attack: 1}];   // HIT.marks.hit1 ... = more frames to hang things on
+// set.tsx: <LabFx events={HIT.events} .../>   takes.ts: KICKS = [...labKicks(HIT)], shake: {t: HIT.hit / 30, amp: 22}
+```
+| Call | What it does | `marks` |
+|---|---|---|
+| `punchCombo` | jab, cross, rising uppercut with a late hold | `hit1`, `hit2`, `hit` |
+| `hitReact(who, at, frame, {dir, force})` | taken by a hit on `frame`: snaps back, stumbles, catches himself | `hit` |
+| `slashDash` (`dist`) | sword crouch, gone for 2 frames, frozen follow-through, sheathe | `ready`, `slash` |
+| `stretchPunch` (`reach`) | the arm winds back, shoots out, snaps home | `hit` |
+| `beamMove`, `powerUp`, `sealsCast`, `casting` | gather and thrust; crouch, tremble, scream; five signs and the palm; a floating chant (needs `FLIGHT` in solids.ts) | `charge` `release`; `gather` `burst`; `seals` `release`; `chant` `release` |
+| `gesture(who, at, f0, name)` | talking: `point`, `shrug`, `hips`, `facepalm`, `cross`, `beckon`, `rub`. Front view | `hit` |
+| `pose(who, at, f0, beats)` | your own: each beat goes `to` a pose of `POSES` (or your own shape) with `ease` `snap` / `ease` / `slow` / `cut`, `hold`, `over`, `tremble`, `go` | the beats' `mark` |
+
+All take `view: 'side' | 'front'`, `dir`, `tempo`, `freeze` (frames held), `recover: false` (keep the last pose).
+- **Which one?** A move with its light in one call: the `*Move` functions of `lab/effect/moves.ts`. The bodies here bring no light, they are for fights, talking and moves you light yourself.
+  Two names exist in both files (`beamMove`, `stretchPunch`; also `powerUp`): look at the import path.
+- Frame the ground a move covers with a `prop:` box, or the stretched arm and the end of a dash leave the picture (warning `move`).
+
 ## Pose fields for power moves
 `LabPose` also has `stL` / `stR` (arm length), `fist` / `fistL` (hand size), `front` (right arm over the head, fist drawn with knuckles), `seal` (both hands as one
-sign, `hands.ts`) and `hide`. `joints.ts` tells where head and hands of a pose are (`labPts`); the picture, the cues and the gates share it.
+sign, `hands.ts`) and `hide`; from `moves.ts` `hL` / `hR` (hand shape of the rig; with `hR`, `front` shows that hand instead of the big fist) and `blade`. `joints.ts` tells where head and hands of a pose are (`labPts`); the picture, the cues and the gates share it.

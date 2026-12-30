@@ -44,7 +44,7 @@ Limits per frame: 6 lights (the strongest win), 4 decals, 3 hazes, 3 shock rings
 **An act calls the `*Move` functions**: `beamMove`, `powerMove`, `slashMove`, `spellMove`, `punchMove`, `flashMove`, `sealMove`. They need the motion lab, not the look lab: an approved
 act from before the labs keeps `LOOK_LAB = false` in its `set.tsx` (its look stays) and drops only `MOTION_LAB = false`.
 
-`moves.ts` gives both halves of a move: the body (a pose of the whole rig, so it replaces `over`, `act` and `view` while it runs) and the cues, scaled to
+`moves.ts` (this folder's; `lab/motion/moves.ts` has bodies without light: fights, gestures, a pose library) gives both halves of a move: the body (a pose of the whole rig, so it replaces `over`, `act` and `view` while it runs) and the cues, scaled to
 whoever makes it.
 
 ```ts

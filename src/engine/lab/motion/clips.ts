@@ -7,6 +7,7 @@
 //   sequence             chain(a, b, c).at(f) -> PersonP for stage().people
 // Feet are given relative to the hip in metres and solved with IK in LabCharacter, so a planted foot does not skate.
 import type {PersonP} from '../../chars/rig';
+import type {HandK} from '../../chars/charparts';
 import {realOf, type V3} from '../../core/clock';
 import {labOn} from './flag';
 import type {Seal} from './hands';
@@ -26,6 +27,8 @@ export type LabPose = {
   fistL?: number; front?: boolean;   // the left hand; front = the right arm is drawn over the head (a fist at the camera)
   hide?: boolean;         // not drawn at all (between two places of a flash step)
   turn: number; look: number;   // face: 1.15 = side profile, 0 = to the camera, < 0 = back over the shoulder
+  hL?: HandK; hR?: HandK;       // hand shapes of the rig (left out = the act's own; with hR, `front` shows that hand instead of the big fist)
+  blade?: number;               // a blade in the right hand, 0..1 of its length (0 = none)
 };
 export type LabPerson = PersonP & {lab: LabPose & {ground: number; vy: number}};
 export type FxEvent =
@@ -52,10 +55,13 @@ const mix3 = <T extends number[]>(a: T, b: T, k: number) => a.map((v, i) => mix(
 export const STAND = 0.385;   // hip height of a standing rig (leg length 0.395 minus a soft knee)
 const REST: LabPose = {k: 1, hip: STAND, fL: [0.05, 0, 0], fR: [-0.05, 0, 0], aL: [-0.08, 0.15, 0], aR: [0.06, 0.18, 0], lean: 0, hd: 0, hy: 0, sq: 1, roll: 0, turn: 1.15, look: 0};
 export const P = (o: Partial<LabPose>): LabPose => ({...REST, ...o});
+/** what a pose without the optional number means (a gait knows nothing of arm length): chain() blends it with one that has it */
+const OPT: Partial<Record<keyof LabPose, number>> = {stL: 1, stR: 1, fist: 1, fistL: 1, blade: 0};
 export function mixPose(a: LabPose, b: LabPose, k: number): LabPose {
   if (k <= 0) return a; if (k >= 1) return b;
   const o = {...a} as any;
-  for (const n of Object.keys(a) as (keyof LabPose)[]) o[n] = typeof a[n] === 'boolean' || typeof a[n] === 'string' ? a[n] : Array.isArray(a[n]) ? mix3(a[n] as number[], b[n] as number[], k) : mix(a[n] as number, b[n] as number, k);
+  for (const n of Object.keys({...b, ...a}) as (keyof LabPose)[]) { const x = a[n] ?? OPT[n], y = b[n] ?? OPT[n];   // switches and drawings change on arrival
+    o[n] = Array.isArray(x) ? mix3(x as number[], y as number[], k) : typeof x === 'number' ? mix(x, y as number, k) : a[n]; }
   return o;
 }
 
