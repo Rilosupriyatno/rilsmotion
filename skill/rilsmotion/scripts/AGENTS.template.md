@@ -31,7 +31,7 @@ Read this before working here; it holds for every model and tool. Order of truth
 ## Machines and publishing
 Where full renders run and how videos are published stands only in `video-profile.md` (`render_host`, `pc_root`, `publishing`); for these the profile wins over this file. Don't repeat the values here.
 Here only the how-to, one line each; `none` while the profile says `local` / `by hand`:
-- start a render job on `render_host`: none
+- start a render job on `render_host`: none      (another machine: `python3 src/engine/tools/remote.py run <host> <workspace> <id> --wait`, pipeline.md)
 - use the publishing tool: none
 
 ## Lessons (add one after every review)
