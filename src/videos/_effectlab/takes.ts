@@ -1,10 +1,11 @@
 // EFFECT LAB showcase camera: still frames, so the effects are what you judge. Hits borrow `shake` from the camera lab.
 import {K, type Take, type Kick, type Whip, type Flash, type Props} from '../../engine/camera/takes_api';
 import {SHOT_REAL as R} from './timeline';
-import {LEAD, PARTNER} from '../../engine/core/showcase';
+import {LEAD, LEAD_K, PARTNER, PARTNER_K} from '../../engine/core/showcase';
 import {GO} from './stage';
 /** the ground a move covers: the camera holds this, not her, so arm, crescent and second place are in the picture from the start */
-export const PROPS: Props = {lane: [[0, 0.7, 5], [1.0, 0.7, 0.2]], close: [[-0.02, 0.7, 5], [0.66, 0.7, 0.2]], deep: [[-0.05, 0.75, 5.2], [0.75, 0.75, 0.2]]};
+const long = (k: number) => 1.6 * Math.max(0, k - 1);   // a tall person reaches further
+export const PROPS: Props = {lane: [[0, 0.7, 5], [1.0 + long(LEAD_K), 0.7, 0.2]], close: [[-0.02, 0.7, 5], [0.66 + long(PARTNER_K), 0.7, 0.2]], deep: [[-0.05, 0.75, 5.2], [0.75 + long(PARTNER_K), 0.75, 0.2]]};
 const hit = (go: number, amp: number) => ({t: go / 30, amp});
 export const TAKES: Take[] = [
   {name: 'antic', why: 'crouch, gather, hold the breath, release', keys: [K(R.antic, LEAD, 'FS', 0, 7, 36, {push: 1.08, shake: hit(GO.antic, 26)})]},

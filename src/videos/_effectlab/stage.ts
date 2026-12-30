@@ -3,7 +3,7 @@
 // then turned to the camera by somebody else.
 import {TOTAL, shotAt} from '../../engine/core/clock';
 import {autoGaze} from '../../engine/core/staging';
-import {CHILD, LEAD, PARTNER} from '../../engine/core/showcase';
+import {CHILD, LEAD, LEAD_K, PARTNER, PARTNER_K} from '../../engine/core/showcase';
 import {type PersonP, seq} from '../../engine/chars/rig';
 import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
@@ -46,7 +46,7 @@ const orb = (f: number): V => { const a = (f - S.light) / 105 * Math.PI * 2.2 - 
 export const EFFECTS: Cue[] = [
   // 1 anticipation
   {kind: 'dim', f0: S.antic + 8, f1: GO.antic + 4, at: [0, 0, 5], k: 0.75, attack: 40, release: 4},
-  {kind: 'charge', f0: S.antic + 12, f1: GO.antic, at: [0, 0.5, 5.35], color: BLUE, still: 9},
+  {kind: 'charge', f0: S.antic + 12, f1: GO.antic, at: [0, 0.5 * LEAD_K, 5.35], color: BLUE, still: 9, radius: 0.9 * LEAD_K, core: 0.09 * LEAD_K},
   {kind: 'shock', f0: GO.antic, f1: GO.antic + 22, at: [0, 0.6, 5], color: BLUE, radius: 3, amp: 22},
   {kind: 'light', f0: GO.antic, f1: GO.antic + 20, at: [0, 0.7, 5.5], color: BLUE, i: 2, attack: 1, release: 18},
   // 2 shockwave
@@ -75,7 +75,7 @@ export const EFFECTS: Cue[] = [
   {kind: 'frost', f0: S.frost + 40, f1: S.all, at: [SLAB.x, 0.35, SLAB.z + SLAB.d / 2], n: [0, 0, 1], radius: 1.2, grow: 60, fade: 1, seed: 2},
   // together
   {kind: 'dim', f0: S.all + 6, f1: S.all + 140, at: [0, 0, 5], k: 0.75, attack: 40, release: 20},
-  {kind: 'charge', f0: S.all + 8, f1: GO.all, at: [0, 0.5, 5.35], color: BLUE, still: 9},
+  {kind: 'charge', f0: S.all + 8, f1: GO.all, at: [0, 0.5 * LEAD_K, 5.35], color: BLUE, still: 9, radius: 0.9 * LEAD_K, core: 0.09 * LEAD_K},
   {kind: 'haze', f0: S.all + 20, f1: S.all + 140, at: [0, 0.9, 4.7], radius: 1.1, amp: 34},
   {kind: 'shock', f0: GO.all, f1: GO.all + 26, at: [0, 0.5, 5], color: BLUE, radius: 4.5, amp: 40, impact: true},
   {kind: 'aura', f0: GO.all, f1: S.all + 140, at: [0, 0, 5], color: BLUE, w: 1.9, h: 2.6, attack: 3, strands: 7},
@@ -104,6 +104,6 @@ export function stage(f: number): Stage {
     default: P.push(power(LEAD, GO.all, 8));
   }
   autoGaze(P, []);
-  if (move) P.push(...reactTo(kotaExtras(kota, f, P.map((p) => p.who), WITNESS[s.name as MoveName] ?? SEEN), EFFECTS, f));   // the power moves have witnesses; the single effects need nobody
+  if (move && (side ? LEAD_K : PARTNER_K) >= 0.85) P.push(...reactTo(kotaExtras(kota, f, P.map((p) => p.who), WITNESS[s.name as MoveName] ?? SEEN), EFFECTS, f));   // the power moves have witnesses; the single effects need nobody, and beside a small child grown-ups would be too big (gate EXTRA)
   return {people: P, carts: [], extra: [], cars: [], meters: [], things: {}, kota, clock: 9, nStoryCars: 0};
 }

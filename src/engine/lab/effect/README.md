@@ -118,9 +118,13 @@ there. Lights act on the finished picture: no shader recompile, and the unlit 2.
 Simulations (`bake.ts`) are computed once with fixed seeds: no files, no dependencies. Noise is hashed from frame and seed: no `Math.random`, no `Date`.
 
 ## Works / does not
-- Works: aura, bolts, frost, wind-up + shock + impact frames, scorch, all seven power moves, side and front, tried on body scale 1 and on 0.66 (side views, seals) or 0.97 (front views).
+- Works: aura, bolts, frost, wind-up + shock + impact frames, scorch, all seven power moves.
+- **Tested body scale: 0.66 to 1.05**, which is the smallest and the largest of the demo cast and the townsfolk (`chars/folk.ts`), so children, short adults and tall ones. Every `*Move` from the side and
+  the front with gates and stills, on 0.66 / 0.68 and 1.04 / 1.05. Below 0.9 `beamMove` makes the ball smaller and holds it further out, clear of the big head; flight paths drop less. Outside the range, or with a big `wide`,
+  hat or `headK`: look first. `REMOTION_SHOWCASE=<id>,<id> VIDEO=_effectlab npm run gates` (stills and renders too) plays the showcase with any two bodies.
+- Beside a caster under about 0.85, grown-up witnesses are too big for gate EXTRA: leave them out or put them far back.
 - Weak: refraction alone (support it with dim or an aura); front view of `flashMove` with a short distance (the afterimages overlap).
-- A very small body (scale under 0.7): the ball of a beam comes close to the mouth. Lower `width` in your own cue.
+- Own cues on a small body: scale `width`, `radius` and heights by `LOOKS[who].scale`, and keep a beam's ball clear of the mouth.
 - `windUp` replaces `over`: do not combine it with a `flight.ts` move on the same frames. Like the rest of the motion lab, gates see an upright person.
 
 ## Gate EFFECT

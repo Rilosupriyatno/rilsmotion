@@ -140,15 +140,16 @@ export type Move<B = Body> = {body: (f: number) => B; cues: Cue[]};
 type MoveO = Look & {who: PersonP['who']; p: V3; f0: number; go: number; color?: string; dim?: number; aim?: V3};   // aim = where it flies, metres from p's hand (not scaled)
 const lit = (cues: Cue[]): Cue[] => cues.map((c) => ({...c, body: true})), size = (who: PersonP['who']) => LOOKS[who].scale ?? 1;
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const aimOf = (o: MoveO, side: V3, fr: V3): V3 => { const d = o.dir ?? 1, a = o.aim ?? (o.view === 'front' ? fr : side); return o.aim ? a : [a[0] * d, a[1], a[2]]; };
+const aimOf = (o: MoveO, side: V3, fr: V3): V3 => { const d = o.dir ?? 1, a = o.aim ?? (o.view === 'front' ? fr : side); return o.aim ? a : [a[0] * d, a[1] * size(o.who), a[2]]; };   // the drop follows the body, or a child's shot ends in the ground
 
 /** `light`: how much the beam lights the caster, the target and the set (1). The default stays under the gate's limit for a face, also with an aura of power 2 */
 export function beamMove(o: MoveO & {end?: number; light?: number}): Move {
-  const {who, p, f0, go, color = '#3f9dff'} = o, F = o.view === 'front', end = o.end ?? go + 46, S = size(who), d = o.dir ?? 1, b = (f: number) => castBeam(f, f0, go, end, o), palm = handOf(b(go + 6), p, 'R', who), at: V3 = F ? add(palm, [-0.04 * d * S, 0, 0.12]) : add(palm, [0.08 * d * S, 0, 0.02]);
+  const {who, p, f0, go, color = '#3f9dff'} = o, F = o.view === 'front', end = o.end ?? go + 46, S = size(who), d = o.dir ?? 1, b = (f: number) => castBeam(f, f0, go, end, o), palm = handOf(b(go + 6), p, 'R', who), 
+    kid = cl((0.9 - S) / 0.2), at: V3 = F ? add(palm, [-0.04 * d * S, 0, 0.12]) : add(palm, [(0.08 + 0.12 * kid) * d * S, -0.05 * kid * S, 0.02]);   // kid: a child's arms are short beside his big head, so the ball is smaller and further out
   return {body: b, cues: lit([
     {kind: 'dim', f0, f1: end + 12, at: p, k: o.dim ?? 0.75, attack: 36},
     {kind: 'charge', f0: f0 + 6, f1: go, at: (f) => add(handOf(b(f), p, 'R', who), [0, 0, F ? 0.1 : 0]), color, still: 8, radius: 0.9 * S, core: 0.085 * S},
-    {kind: 'beam', f0: go + 2, f1: end + 2, at, to: add(at, aimOf(o, [5, 0.05, 0], [1.5, -0.12, 4])), color, width: (F ? 0.13 : 0.2) * S, light: o.light},
+    {kind: 'beam', f0: go + 2, f1: end + 2, at, to: add(at, aimOf(o, [5, 0.05, 0], [1.5, -0.12, 4])), color, width: (F ? 0.13 : 0.2 - 0.05 * kid) * S, light: o.light},
     {kind: 'shock', f0: go + 2, f1: go + 24, at: palm, color, radius: 2.6 * S, amp: 24}])};
 }
 export function slashMove(o: MoveO): Move {
