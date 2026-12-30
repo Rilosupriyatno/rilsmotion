@@ -67,6 +67,7 @@ export function storyIssues(): Issue[] {
 
   // ---- ACTION: the subject of each narrated verb = the last named character in the same sentence (else the previous one)
   const names: [string, string][] = [...NAMES, ...new Map<string, string>(S.flatMap((s) => (s.people ?? []).filter((p: any) => p.extra?.role).map((p: any): [string, string] => [String(p.extra.role).toLowerCase(), p.who]))).entries()];   // an extra with a part answers to its name
+  const posed = (frs: number[], who: string) => frs.some((fr) => S[fr].people.some((p: any) => p.who === who && p.lab?.k > 0.5 && (p.act ?? 'idle') === 'idle'));
   let subject: string | undefined, skipTo = 0;
   for (let i = 0; i < W.length; i++) {
     if (i > 0 && /[.!?]["']?$/.test(W[i - 1].raw)) subject = undefined;   // a new sentence: the doer must be named in it
@@ -81,7 +82,7 @@ export function storyIssues(): Issue[] {
       const seen = frames(t0, t1).filter((fr) => S[fr].people?.some((p: any) => p.who === who && onScreen(fr, p.p)));
       if (!seen.length) { out.push({kind: 'SCRIPT', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${v.say}": ${who} is not on screen while it is said`}); continue; }
       const ok = seen.some((fr) => S[fr].people.some((p: any) => p.who === who && onScreen(fr, p.p) && (v.acts.includes(p.act) || (v.expr ?? []).includes(p.expr)) && (!v.tool || p.tool === v.tool)));
-      if (!ok) out.push({kind: 'ACTION', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}": ${who} should ${v.acts.join('/')}${v.tool ? ' with a ' + v.tool : ''}`});
+      if (!ok) out.push({kind: 'ACTION', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}": ${who} should ${v.acts.join('/')}${v.tool ? ' with a ' + v.tool : ''}${posed(seen, who) ? `. ${who} is in a motion lab move, and those say act: 'idle' to the gates: if the move shows it, add {act: '${v.acts[0]}'} to its options (lab/motion/README.md, gate ACTION)` : ''}`});
     }
     if (/[.!?]["']?$/.test(W[i].raw)) { /* sentence end: the subject carries over to the next sentence ("Dia ...") */ }
   }
