@@ -1,13 +1,14 @@
 # Craft rules (story, acting, camera, sets, sound)
 
 ## Story
+How to write the script (hooks, open loops, density, length, ending): `script.md`.
 - Sentence 1 = one strange or contradictory fact, spoken in under 6 s. A "why?" within 3 s after it.
 - Three clues, shown before they are explained. Reveal at 70-85 % of the runtime (the gate allows 60-88 %), with ~1 s of silence before it.
 - The hero's signature gets a close insert. The last sentence echoes the first; the last shot mirrors second 0.
 - No greeting, no "subscribe", no one-word sentences (TTS garbles them), numbers in words, dialogue read by the narrator ("..., said Tomo").
 - Hedge what is disputed, check facts and list the sources in DESIGN.md; add a safety line when the profile's rule says so.
 - Everything the narrator names must be stageable: an action the rig has, a thing the kit has. A different plot engine from the last videos.
-- Long: five acts, ~1,080-1,200 words. Short: up to ~345 words; budget = seconds x words/s (table below); shorter is fine.
+- Long: five acts, ~1,080-1,200 words. Short: usually 35-60 s, longer only with a reason (`script.md`, Length); budget = seconds x words/s (table below).
 
 **PULSE**: *Pattern interrupt* (voice says A, picture shows B; a change every 8-12 s), *Urgency* (question + time pressure), *Layered pacing*
 (rising layers, silence before the reveal), *Setup and payoff*, *End echo*.
@@ -22,17 +23,17 @@ Speed does not separate hits from flops (evidence below). Cut words that do noth
 
 Long, English: 2.4-3.3, middle 2.8; Indonesian long videos were not measured. Other languages: measure three channels your viewers watch, then set `PACE = {wps: [min, max]}` in solids.ts.
 
-**Script test, before the voice**
+**Script test, before the voice** (command and rewrites: `script.md`)
 1. *Hook*: the first word within 0.5 s, sentence 1 done within 6 s; it contains the title's oddity. No greeting, date or background first.
 2. *Reason to stay*: by about word 15 the viewer can say which question is open. Write that question in DESIGN.md.
 3. *Every sentence earns its place*: tag each one NEW (fact), TURN, COST (consequence) or QUESTION. No tag, or it repeats what the picture shows: cut it.
-4. *Open loops*: one main question from the hook to the reveal; each beat before the reveal ends on a smaller question or a turn. Answer every one.
+4. *Open loops*: one main question from the hook to the reveal; a new question, turn or cost every 5-8 s (long: 15-25 s); each beat before the reveal ends on a smaller question or a turn. Answer every one.
 5. *Chain*: beats join with "but" or "so", not "and then".
 6. *Room to feel*: one new idea per sentence. ~1 s of silence before the reveal; slow down on the reveal and the sad beat. Young children: the low end
    of the range, fewer scene changes, name who acts.
 7. *Ending*: payoff, echo, stop. No summary, no moral after it, no goodbye. The last shot leads back into second 0.
 
-Warning PACE measures the voice: words/s, a late first word, silence > 1.6 s outside the reveal pause, 9:16 without a new camera key for > 6 s.
+Warning PACE measures the voice: words/s, a late first word, silence > 1.6 s outside the reveal pause, 9:16 without a new camera key for > 6 s; and the script test once more on the recorded words.
 
 **Evidence** (associations, not proof of cause; the script test 3-5 and 7 are craft judgement, not measured)
 - Own sample, Dec 2026: auto-captions of 185 Shorts from 11 animated channels (hand-picked, not random), views compared within each channel. Median 2.98 words/s

@@ -22,16 +22,16 @@ engine docs stay in English. `<skill>` below = this folder; the engine is two le
 ## The pipeline
 The *director* is a strong subagent (Opus) that writes and builds; the *producer* is you: briefs, voice, renders, checks, delivery.
 
-| # | Who | Long episode (16:9, 8-10 min, 5 acts) | Short (9:16, up to ~170 s, 1 act) | Done when |
+| # | Who | Long episode (16:9, 8-10 min, 5 acts) | Short (9:16, usually 35-60 s, 1 act) | Done when |
 |---|---|---|---|---|
-| 1 | director | `briefs/long_01_design_script.md` | `briefs/short_01_design_script.md` | ⏸ user approves script + design |
+| 1 | director | `briefs/long_01_design_script.md` | `briefs/short_01_design_script.md` | `SCRIPT TEST: PASS`, ⏸ user approves script + design |
 | 2 | producer | one TTS call, whisper, align, split per act, timeline | one TTS call, whisper, align, timeline `--tail 4` | timeline.ts written |
 | 3 | director | `briefs/long_02_cast_sets_props.md` -> ASSETS.md | (inside step 4) | ⏸ lineup + set stills approved |
 | 4 | director | `briefs/long_03_act.md` x5, in parallel | `briefs/short_02_build.md` | `GATES: PASS hard=0`, stills looked at |
 | 5 | producer | golden, mix, HD render, mux, sheet, flicker, LOOK; join; srt + chapters; thumbnail | same, one act | all PASS, sheets opened |
 | 6 | producer | ⏸ user reviews, then publish / schedule | same | read back from the platform |
 
-Commands: `references/pipeline.md`. Rules of the craft: `references/craft.md`. Gates: `references/gates.md`.
+Commands: `references/pipeline.md`. Writing the script: `references/script.md`. Rules of the craft: `references/craft.md`. Gates: `references/gates.md`.
 
 **Filling a brief:** `python3 <skill>/scripts/fill_brief.py <brief> video-profile.md KEY=VALUE ... > briefs/<code>_<brief>.md`. It fails on
 any key left open, so a half-filled brief is never sent. Start the subagent with "Read and carry out your full brief at <path>

@@ -8,3 +8,5 @@ export const GATE_WAIVERS: {key: string; kind: string; why: string}[] = [];
 export const KEY_PROPS: {name: string; shot?: string; min?: number}[] = [{name: 'cat', shot: 'reveal', min: 0.15}];
 /** PULSE gate: the shot that answers the hook */
 export const PULSE = {reveal: 'reveal'};
+/** PACE warnings: the design holds the script test table and the reason for the length */
+export const PACE = {design: 'src/videos/demo_short/DESIGN.md'};

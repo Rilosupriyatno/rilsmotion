@@ -6,7 +6,7 @@ TASK: build act {{act_n}} as `src/videos/{{act_id}}/` (FORMAT '16x9') until `GAT
 
 READ FIRST: AGENTS.md; {{skill_dir}}/references/craft.md, gates.md, fix-up-front.md; src/engine/lab/motion/README.md.
 
-REQUIRED: seq() with 3+ steps per framed character per shot, cued on words; listeners react in turn; a new camera key every 2-4 s; push-ins on accusations and punchlines; LIVELOOK exports (DOF_MIN >= 15), labs on; sound.json (mood per shot, effects on gags; in the reveal act also PULSE and `breaks`; the other acts export `PULSE = false`); night interiors 'workshop' + MOOD 0.12-0.25; hard cuts for short inserts; every head inside the frame; props in use are in hands; signature: {{hero_signature}}; hero exactly: {{hero_look}}.
+REQUIRED: seq() with 3+ steps per framed character per shot, cued on words; listeners react in turn; a new camera key every 2-4 s; push-ins on accusations and punchlines; LIVELOOK exports (DOF_MIN >= 15), labs on; sound.json (mood per shot, effects on gags; in the reveal act also PULSE, `breaks` and `PACE = {design: '<path of DESIGN.md from the project root>'}`; the other acts export `PULSE = false`); night interiors 'workshop' + MOOD 0.12-0.25; hard cuts for short inserts; every head inside the frame; props in use are in hands; signature: {{hero_signature}}; hero exactly: {{hero_look}}.
 
 STILLS: {{stills_how}}. Save to {{video_folder}}/review/b{{act_n}}_*.jpg and LOOK at them; fix until good.
 

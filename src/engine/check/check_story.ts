@@ -24,6 +24,8 @@
 //   PACE     (soft: warns, never blocks; needs PULSE) words per second first word -> last word, pauses included, outside
 //            2.2-3.6; a late first word (> 0.5 s); a silence > 1.6 s that is not the pause before the reveal; in 9:16 more
 //            than 6 s without a new camera key. Another language or a slow story: solids.ts PACE = {wps: [min, max]}.
+//            Also the script test on the recorded voice (check_script.ts): facts only for > 8 s, repeats, filler, length. PACE = {design:
+//            '<path>/DESIGN.md'} lets it read the tags and the reason for the length; without it turns are guessed from words like "but".
 import {TOTAL, shotAt} from '../core/clock';
 import {stage} from '../core/staging';
 import {oldF, camAt, applyCam, ASPECT} from '../camera/camera';
@@ -37,6 +39,7 @@ import {TAKES} from '../camera/camera';
 import * as SOL from '@story/solids';
 import {FORMAT} from '@story/format';
 import {actId} from './check_livelook';
+import {scriptTest} from './check_script';
 declare const require: any;   // node at check time (no @types/node in this project)
 const fs = require('fs');
 
@@ -232,6 +235,11 @@ export function storyIssues(): Issue[] {
       if (gap > 1.6 && !beforeReveal) out.push({kind: 'PACE', key: shotOf(W[i - 1].s), f: Math.round(W[i - 1].e * 30), msg: `${gap.toFixed(2)} s of silence after "${W[i - 1].raw}" (max 1.6 outside the reveal pause)`});
     }
     if (FORMAT === '9x16') for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > 6) out.push({kind: 'PACE', key: shotOf(cuts[i - 1]), f: Math.round(cuts[i - 1] * 30), msg: `${(cuts[i] - cuts[i - 1]).toFixed(1)} s without a new camera key (9:16: max 6, aim for 2-4)`});
+    const design = (SOL as any).PACE?.design as string | undefined, short = FORMAT === '9x16';
+    if (design && !fs.existsSync(design)) out.push({kind: 'PACE', key: 'all', f: 0, msg: `solids.ts PACE.design: no file ${design} (path from the project root)`});
+    // the voice is recorded and approved by now, so even a structural miss only warns here; it fails in check_script.ts, before the voice
+    for (const i of scriptTest(W.map((x) => ({w: x.raw, s: x.s, e: x.e, beat: shotOf(x.s)})), {short, act: !short, reveal: pulse.reveal, design: design && fs.existsSync(design) ? fs.readFileSync(design, 'utf8') : undefined}).issues)
+      out.push({kind: 'PACE', key: i.beat, f: Math.round(i.t * 30), msg: i.msg});
     const lastStart = (() => { for (let i = W.length - 2; i >= 0; i--) if (/[.!?]["']?$/.test(W[i].raw)) return i + 1; return 0; })();
     const stop = new Set(['the', 'and', 'that', 'this', 'for', 'with', 'one', 'has', 'was', 'are', 'his', 'her', 'dan', 'di', 'ini', 'itu', 'yang', 'ke', 'dari', 'dengan', 'untuk', 'satu', 'dalam', 'lalu', 'tapi', 'karena', 'tanpa', 'tadi', 'dia', 'kata']);
     const key = (a: typeof W) => new Set(a.map((x) => x.w).filter((x) => x.length > 2 && !stop.has(x)));

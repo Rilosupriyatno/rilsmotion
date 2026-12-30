@@ -7,7 +7,7 @@ TASK: build {{short_code}} as ONE act `src/videos/{{act_id}}/` (start from src/v
 READ FIRST: AGENTS.md; {{skill_dir}}/references/craft.md, gates.md, fix-up-front.md; src/engine/lab/motion/README.md. COPY the structure of an approved act: {{quality_bar}}.
 
 FROM THE START
-- LIVELOOK exports (GROUND_AT, DOF_MIN 20, MOTION_BLUR); the motion and look labs stay on. SHORTS_UI captions, `PULSE = {reveal: '<shot>'}`, KEY_PROPS (signature: {{hero_signature}}, plus the key prop), `breaks` before the reveal in sound.json, an effect on every gag (source: {{sfx_source}}).
+- LIVELOOK exports (GROUND_AT, DOF_MIN 20, MOTION_BLUR); the motion and look labs stay on. SHORTS_UI captions, `PULSE = {reveal: '<shot>'}`, `PACE = {design: '<path of DESIGN.md from the project root>'}`, KEY_PROPS (signature: {{hero_signature}}, plus the key prop), `breaks` before the reveal in sound.json, an effect on every gag (source: {{sfx_source}}).
 - seq() with 3+ steps per framed character per shot, cued on words; listeners react in turn; a new camera key every 2-4 s; hard cuts for short inserts.
 - Check EVERY character's head against the frame edge. A prop in use is in the hand and moves on cues. Test visible story rules per frame.
 - The hero looks exactly like the profile: {{hero_look}}; NEVER: {{hero_never}}.

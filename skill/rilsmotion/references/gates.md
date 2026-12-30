@@ -22,9 +22,13 @@ FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. In 
 check those by eye.
 
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
-(numbers and reasons: craft.md, Pace). When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
+(numbers and reasons: craft.md, Pace), and about the script (below). When a review finds a new kind of flaw, add a gate or a lexicon entry for it.
 
 After the render: `flicker.py` (z-fighting, strobing), `look_check.py` (contrast, colour, detail, flat area against `src/style/look_ref.json`), `golden.py compare`.
+
+**Script test** (`check_script.ts`; rules and command: `script.md`). Before the voice it runs on the marked script and FAILS on no question in the first 30 words, no script test table in DESIGN.md or half of
+the sentences without a tag. In `npm run gates` the same test reads the recorded words and only warns (PACE), because the script is approved by then: facts only for > 8 s (16:9: 25 s), a sentence that repeats
+an earlier one, filler, a rewind after the hook, a Short over 60 s without a reason, > 15 s after the reveal. `PACE = {design: '<path>/DESIGN.md'}` in solids.ts lets it read the tags and the reason.
 
 ## Review checklist (gates are necessary, not sufficient)
 Open the contact sheets: hook, every gag, reveal, signature insert, ending. Is the story clear with the sound off? Is every head whole? Does each prop
