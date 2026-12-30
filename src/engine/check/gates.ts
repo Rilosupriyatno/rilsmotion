@@ -44,7 +44,7 @@ import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
 import {liveLookIssues} from './check_livelook';
 import {camLabIssues} from './check_camlab';
-import {effectIssues, handIssues} from './check_effect';
+import {effectIssues, handIssues, silentHits} from './check_effect';
 import {extraIssues} from './check_extras';
 import {kitsOn} from '../kits';
 import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
@@ -144,7 +144,7 @@ for (const kp of KEY_PROPS) if ((propSeen.get(kp.name) ?? 0) < 15)
 for (const i of storyIssues()) out.push(i);
 for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, background blur, motion blur (check_livelook.ts)
 for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera options (check_camlab.ts)
-for (const i of [...effectIssues(), ...handIssues()]) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
+for (const i of [...effectIssues(), ...handIssues(), ...silentHits()]) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
 for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
 

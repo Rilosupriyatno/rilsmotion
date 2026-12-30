@@ -38,6 +38,7 @@ export const EFFECTS: Cue[] = [
 | afterimages | `ghost` (`at` -> `to`, `who`, `pose`, `view`) | 20 frames, `n` 3 | the person's own drawing (hat, hair, clothes) in one pose and three tones of the colour, tearing into strips. No face |
 
 Common: `cut: 'ok'` (a camera cut may break this one, see "Through a cut"), `sound` (`false` or a kind; how powers are heard: `../sound/README.md`), `color` (one per power, saturated: `#3f9dff`, `#a45cff`, `#ff7a1f`), `seed`, `on` (new drawing every n frames, default 2).
+`force` (0.5 a jab, 1 heavy) = a blow lands here: only heard, `"hits"` in `../sound/README.md`.
 Limits per frame: 6 lights (the strongest win), 4 decals, 3 hazes, 3 shock rings.
 
 ## Power moves

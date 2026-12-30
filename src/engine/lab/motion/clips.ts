@@ -35,6 +35,9 @@ export type FxEvent =
   | {kind: 'dust'; f: number; p: V3; s?: number; dir?: number; n?: number}                // dir: -1 / 1 = blown that way in x, 0 = ring
   | {kind: 'lines'; f0: number; f1: number; at: (f: number) => V3; dir: V3; s?: number};  // streaks trailing behind `dir`
 export type KickE = {f: number; a: number; z: number};
+/** a fist or foot that lands: what the hit sounds (lab/sound) and the impact effects (lab/effect) hang on. force: 0.5 a jab, 1 a finishing blow; at = the fist in the world on that frame.
+ *  against: what it lands on; left out = found out from who and what stands there. stops = it was aimed at a target; taken = the one who is hit says so (hitReact) */
+export type Blow = {who: PersonP['who']; f: number; force: number; dir: 1 | -1; at: V3; pos: V3; against?: 'air' | 'body' | 'solid'; stops?: boolean; taken?: boolean; sound?: false};
 export type Clip = {
   who: PersonP['who']; f0: number; f1: number;
   pos: (f: number) => V3; pose: (f: number) => LabPose;
@@ -42,6 +45,7 @@ export type Clip = {
   meta: (f: number) => Partial<PersonP>; events: FxEvent[]; kicks: KickE[];
   /** absolute frame of the hit (leap / fall), for sound cues and reactions of other people */
   impact?: number;
+  blows?: Blow[];
   at: (f: number) => LabPerson;
 };
 export type MotionOpts = Partial<Omit<PersonP, 'who' | 'p' | 'act' | 'from' | 'k'>>;
@@ -88,7 +92,7 @@ export function chain(...cs: Clip[]): Clip {
     return i > 0 && u < 1 ? mixPose(cs[i - 1].pose(c.f0), c.pose(f), sm(u)) : c.pose(f);
   };
   return {who: last.who, f0: cs[0].f0, f1: last.f1, pos: (f) => cs[idx(f)].pos(f), pose, air: (f) => cs[idx(f)].air(f), ground: last.ground,
-    meta: (f) => cs[idx(f)].meta(f), events: cs.flatMap((c) => c.events), kicks: cs.flatMap((c) => c.kicks), impact: last.impact,
+    meta: (f) => cs[idx(f)].meta(f), events: cs.flatMap((c) => c.events), kicks: cs.flatMap((c) => c.kicks), impact: last.impact, ...(cs.some((c) => c.blows) ? {blows: cs.flatMap((c) => c.blows ?? [])} : {}),
     at: (f) => person(cs[idx(f)], f, pose(f))};
 }
 /** camera kicks of the hard landings (none with the motion lab off): `export const KICKS = [...labKicks(HERO)]` in takes.ts */
