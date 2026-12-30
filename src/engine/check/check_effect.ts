@@ -8,13 +8,19 @@
 //                  a blow (punchCombo, hitReact, punchMove, a ring at a fist) in a shot without any sound: sound.json has no `hits`
 //                  somebody with his power on (aura, power > 1) who walks for >= 12 frames: he should run or flash-step (lab/motion/README.md, "Powered up"); a flash step
 //                  of a gait without its afterimages (stepCues)
+//                  EFFECT when the mark of a blow (burn, crack, scorch, frost with `solid`) is not on that solid; a warning when a mark is on nothing the gates know (the ground, a
+//                  box of SOLIDS, a surface of the kit or of the act), or the camera never sees the side it is on
 //   MOVE   (hard)  a beam or charge of a power move that starts away from every hand (> 0.35 m at body scale 1)
 //   move   (soft)  a framed person in a power move whose head, hand or stretched fist is outside the picture for >= 6 frames. The other gates and the
 //                  a hand of a posed person inside a box of SOLIDS for >= 3 frames, with or without EFFECTS. The other gates and the
 //                  camera see the act's own pose, not the lab pose; this one asks the skeleton the picture is drawn with (lab/motion/joints.ts)
 import {existsSync, readFileSync} from 'fs';
 import * as THREE from 'three';
-import {solidsAt} from '../core/solids';
+import * as SET from '@story/set';
+import {holds, solidsAt} from '../core/solids';
+import {kitsOn} from '../kits';
+import {ownSupports, there as inTime} from './own';
+import {type Solid, whens} from './solid';
 import * as STAGE from '@story/stage';
 import {applyCam, ASPECT, camAt, charPts, findPerson, framedWho, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
@@ -51,6 +57,24 @@ function brokenByCuts(E: Cue[]): Issue[] {
     for (const [who, k] of gone) out.push({kind: 'effect', key: B.shot, f: fr, msg: `${where} puts out the ${k.join(' + ')} of ${who}, who is still in the picture. ${fix}; or let it run on: powerMove / sealMove {keep: <frame>}, own cues at: onWho('${who}')`});
     for (const [who, k] of left) if (!gone.has(who)) out.push({kind: 'effect', key: B.shot, f: fr, msg: `after ${where} the ${k.join(' + ')} of ${who} stay${k.length > 1 ? '' : 's'} behind at the old place. ${fix}; or let it go with him (keep, onWho), or end it before the cut`});
   }
+  return out;
+}
+const MARKS = ['burn', 'frost', 'crack', 'scorch'], AXIS = ['x', 'y', 'z'];
+/** a scorch, a crack, ice: on a real surface, and on a side somebody sees */
+function decalSeats(E: Cue[]): Issue[] {
+  const out: Issue[] = [], G = (SET as {GROUND_AT?: (x: number, z: number) => number}).GROUND_AT, real = (f: number) => { let i = 0; while (i < TOTAL - 1 && storyF(i / 30) < f) i++; return i; };
+  /** the distance to the side of the box that faces n, or null when p is not in front of that side */
+  const side = (b: Solid, p: number[], n: number[]) => { const k = [0, 1, 2].reduce((a, i) => (Math.abs(n[i]) > Math.abs(n[a]) ? i : a), 0); if (Math.abs(n[k]) < 0.7 || [0, 1, 2].some((i) => i !== k && (p[i] < (b[i * 2] as number) - 0.02 || p[i] > (b[i * 2 + 1] as number) + 0.02))) return null; return Math.abs(p[k] - (b[k * 2 + (n[k] > 0 ? 1 : 0)] as number)); };
+  for (const c of E) { if (!MARKS.includes(c.kind) || c.f0 >= TOTAL || c.f1 <= 0) continue; const d = c as Extract<Cue, {kind: 'burn' | 'frost' | 'crack' | 'scorch'}>, f = Math.max(0, Math.round(c.f0)), p = pos(c.at, f), n = d.n ?? [0, 1, 0], fr = real(f), key = setupAt(fr / 30).shot, where = `(${p.map((x) => x.toFixed(2)).join(', ')})`;
+    if (d.solid) { const L = (typeof d.solid[0] === 'number' ? [d.solid as Solid] : d.solid as Solid[]), there = L.filter((b) => holds(whens(b), f)), best = Math.min(9, ...there.map((b) => side(b, p, n) ?? 9));
+      if (!there.length) out.push({kind: 'EFFECT', key, f: fr, msg: `the ${c.kind} is on '${L[0][6]}', and that is not there in this frame (during): nothing is drawn`});
+      else if (best > 0.06) out.push({kind: 'EFFECT', key, f: fr, msg: `the ${c.kind} at ${where} is not on the side of '${L[0][6]}' that faces ${AXIS[[0, 1, 2].reduce((a, i) => (Math.abs(n[i]) > Math.abs(n[a]) ? i : a), 0)]}: faceNear(solid, at) (lab/effect/impact.ts) gives the point and n, impact({on}) does it by itself`}); }
+    else { const st = stage(f), sup = [...ownSupports(st, f), ...kitsOn(st).flatMap(({kit, k}) => inTime(kit.supports?.(k, st) ?? [], f))], up = n[1] > 0.7, inX = (u: {x: number[]; z: number[]}, e = 0.02) => p[0] >= u.x[0] - e && p[0] <= u.x[1] + e && p[2] >= u.z[0] - e && p[2] <= u.z[1] + e;
+      const ok = up ? Math.abs(p[1]) < 0.08 || !!G && Math.abs(p[1] - G(p[0], p[2])) < 0.08 || sup.some((u) => u.kind !== 'wall' && inX(u) && Math.abs(p[1] - u.y) < 0.08) : sup.some((u) => u.kind === 'wall' && inX(u, 0.2) && p[1] >= u.y && p[1] <= (u.y1 ?? 9));
+      if (!ok && !solidsAt(f).some((b) => (side(b, p, n) ?? 9) < 0.08)) out.push({kind: 'effect', key, f: fr, msg: `the ${c.kind} at ${where} is on no surface the gates know: there may be nothing to paint it on. On the ground: y 0. On a wall or a door: its box in SOLIDS, then solid: that box on the cue, or impact({on: that box})`}); }
+    if (Math.abs(n[1]) < 0.5) { let seen = false; const last = Math.min(TOTAL - 1, real(Math.min(c.f1, TOTAL) - 1)), r = d.radius ?? 1, L = d.solid ? (typeof d.solid[0] === 'number' ? [d.solid as Solid] : d.solid as Solid[]) : [], round = L.some((b) => [0, 2].some((i) => Math.abs(n[i]) < 0.5 && Math.min(p[i] - (b[i * 2] as number), (b[i * 2 + 1] as number) - p[i]) < r * 0.6));
+      for (let i = fr; i <= last && !seen; i += 3) { const e = camAt(i / 30).p, v = [e.x - p[0], e.y - p[1], e.z - p[2]], l = Math.hypot(...v); seen = (v[0] * n[0] + v[1] * n[1] + v[2] * n[2]) / l > 0.2; }
+      if (!seen && !round) out.push({kind: 'effect', key, f: fr, msg: `nobody sees the ${c.kind} at ${where}: the camera looks along that side of the wall for as long as it is there. Turn the camera at least 25 degrees toward it (az), afterwards is enough; or strike nearer to the edge, the mark goes round the corner`}); } }
   return out;
 }
 const STROLL = [0.012, 0.095];   // metres per frame: slower is a shift of the feet, faster is a run
@@ -111,12 +135,12 @@ export function effectIssues(): Issue[] {
   for (const c of E) if (!(c.f1 > c.f0)) hard(c.f0, `${c.kind} ends (${c.f1}) before it starts (${c.f0})`);
   const hits = E.filter((c) => c.kind === 'shock' && c.impact).map((c) => c.f0).sort((a, b) => a - b);
   hits.forEach((f, i) => { if (i && f - hits[i - 1] < 10) hard(f, `impact frames ${Math.round(f - hits[i - 1])} frames apart (min 10): that strobes`); });
-  out.push(...brokenByCuts(E), ...silentPower(E), ...poweredWalk(E));
+  out.push(...brokenByCuts(E), ...silentPower(E), ...poweredWalk(E), ...decalSeats(E));
   const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), runs = new Map<string, Issue[]>(), full = new Set<string>(), eye = new THREE.Vector3();
   const soft = (key: string, f: number, id: string, msg: string, kind = 'effect') => { const k = key + id; if (!runs.has(k)) runs.set(k, []); runs.get(k)!.push({kind, key, f, msg}); };
   for (let fr = 0; fr < TOTAL; fr++) {
     const f = Math.round(storyF(fr / 30)), on = E.filter((c) => live(c, f)); if (!on.length) continue;
-    for (const [name, kinds, n] of [['decals', ['burn', 'frost', 'crack'], MAX.decal], ['hazes', ['haze'], MAX.haze], ['shock rings', ['shock'], MAX.ring]] as [string, string[], number][]) {
+    for (const [name, kinds, n] of [['decals', MARKS, MAX.decal], ['hazes', ['haze'], MAX.haze], ['shock rings', ['shock'], MAX.ring]] as [string, string[], number][]) {
       const k = on.filter((c) => kinds.includes(c.kind)).length; if (k > n && !full.has(name)) { full.add(name); hard(f, `${k} ${name} at once, only ${n} are drawn`); } }
     const c = camAt(fr / 30), st = stage(f), lights = lightsAt(E, f); applyCam(cam, c); cam.updateMatrixWorld();
     // people in a lab pose: the points of the pose they are drawn in

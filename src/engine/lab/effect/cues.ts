@@ -6,6 +6,7 @@ import type {LabPose} from '../motion/clips';
 import {labOn} from '../motion/flag';
 import type {PersonP} from '../../chars/rig';
 import {effectOn} from './flag';
+import type {Solid} from '../../check/solid';
 
 export type At = V3 | ((f: number) => V3);
 type Base = {f0: number; f1: number; at: At; color?: string; seed?: number;
@@ -18,7 +19,10 @@ export type Charge = Base & {kind: 'charge'; radius?: number; core?: number; sti
 export type Shock = Base & {kind: 'shock'; radius?: number; amp?: number; ground?: boolean; n?: V3; impact?: boolean};   // amp = px on the 1920-high frame; impact = 2 two-tone frames; n = the ring stands in the air at `at`, facing this way (a fist on a door), instead of lying on the ground
 export type Sheet = Base & {kind: 'sheet'; size?: number; sheet?: 'burst' | 'smoke'};
 export type Light = Base & {kind: 'light'; i?: number; range?: number; back?: boolean; flicker?: number; orb?: number; attack?: number; release?: number};   // orb = draw the source, radius in m; back = behind the subject: rims all round
-export type Decal = Base & {kind: 'burn' | 'frost' | 'crack'; radius?: number; n?: V3; grow?: number; fade?: number; hot?: number};   // n = surface normal; grow / fade / hot in frames
+export type Decal = Base & {kind: 'burn' | 'frost' | 'crack' | 'scorch'; radius?: number; n?: V3; grow?: number; fade?: number; hot?: number; solid?: Solid | Solid[]};   // n = surface normal; grow / fade / hot in frames; solid = what was hit: the mark stays on it, goes round its corners, and is gone with it (`during`)
+export type Hit = Base & {kind: 'hit'; size?: number; n?: V3};                 // the flash of a contact: a hard star with a hole that opens, and a double ring facing n. size = its radius in m
+export type Sparks = Base & {kind: 'sparks'; n?: V3; count?: number; chips?: number; reach?: number; width?: number};   // thick sparks thrown off a surface that faces n, and chips of it that fall and stay down. reach = m
+export type Streaks = Base & {kind: 'streaks'; count?: number; hole?: number};   // speed lines from the edge of the picture to the point. hole = the free middle, m
 export type Bolt = Base & {kind: 'bolt'; to: At; width?: number; jag?: number; branches?: number};
 /** power: 0-1 fades the coat; 1-2.5 thickens it (anime power-up), 1 and below draw exactly the plain coat */
 export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number; strands?: number; motes?: number; attack?: number; release?: number; clear?: number; walk?: 'ok'};   // walk: 'ok' = he may walk while it burns (the gate says nothing); clear 0..1: the inside of a thick coat (power > 1) lets people behind it through, the rim stays
@@ -31,10 +35,10 @@ export type Circle = Base & {kind: 'circle'; n?: V3; radius?: number; spin?: num
 export type Debris = Base & {kind: 'debris'; n?: number; radius?: number; rise?: number; size?: number; drop?: number};   // stones float up; in the last `drop` frames they fall
 export type Rush = Base & {kind: 'rush'; to: At; n?: number; radius?: number; width?: number};   // speed lines along at -> to
 export type Ghost = Base & {kind: 'ghost'; to: At; who: PersonP['who']; pose: LabPose; view?: 'side' | 'front'; dir?: 1 | -1; n?: number};   // n silhouettes of `who` in `pose` (hat, hair and clothes) left behind between two places
-export type Cue = Charge | Shock | Sheet | Light | Decal | Bolt | Aura | Flow | Haze | Dim | Beam | Slash | Circle | Debris | Rush | Ghost;
+export type Cue = Charge | Shock | Sheet | Light | Decal | Bolt | Aura | Flow | Haze | Dim | Beam | Slash | Circle | Debris | Rush | Ghost | Hit | Sparks | Streaks;
 
 /** how many of each the picture pass can show at once (fixed shader arrays) */
-export const MAX = {light: 6, decal: 4, haze: 3, ring: 3};
+export const MAX = {light: 6, decal: 8, haze: 3, ring: 3};
 export const DEFAULT_COLOR = '#5ab4ff';
 export const pos = (a: At, f: number): V3 => (typeof a === 'function' ? a(f) : a);
 export const cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
