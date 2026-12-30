@@ -1,0 +1,16 @@
+// Made by engine/tools/scene.py + timeline.py from draft voices (a computer voice for each speaker). The act ships without a voice file: to hear it, record script_marked.txt (skill: references/pipeline.md, SCENE mode).
+export const FPS = 30;
+export const OLD_TOTAL = 880;
+export const WORDS: [string, number, number][] = [["One", 0.12, 0.3], ["rule", 0.3, 0.5], ["on", 0.5, 0.7], ["this", 0.7, 0.88], ["street:", 0.88, 1.26], ["whoever", 1.6, 1.84], ["steps", 1.84, 2.18], ["back,", 2.18, 2.66], ["loses.", 2.98, 3.57], ["\"You", 4.14, 4.26], ["first.\"", 4.26, 4.79], ["\"Gladly.\"", 5.36, 5.93], ["\"Was", 8.0, 8.12], ["that", 8.12, 8.38], ["the", 8.38, 8.5], ["wind?\"", 8.5, 8.85], ["\"That", 9.42, 9.6], ["was", 9.6, 9.78], ["hello.\"", 9.78, 10.37], ["\"Warm.\"", 16.44, 16.93], ["\"Still", 17.5, 17.74], ["here?\"", 17.74, 18.15], ["\"Same", 18.72, 19.02], ["spot.\"", 19.02, 19.59], ["\"You're", 20.66, 20.86], ["standing", 20.86, 21.34], ["on", 21.34, 21.68], ["my", 21.68, 21.84], ["drawing.\"", 21.84, 22.426], ["\"Sorry.\"", 22.996, 23.446], ["\"Sorry.\"", 24.016, 24.546], ["\"I", 26.616, 26.72], ["win.\"", 26.72, 27.139]];
+export const CAPS: [number, number][] = [[0, 2], [3, 4], [5, 7], [8, 8], [9, 10], [11, 11], [12, 14], [15, 15], [16, 18], [19, 19], [20, 21], [22, 23], [24, 26], [27, 28], [29, 29], [30, 30], [31, 32]];
+export const SHOT_START: Record<string, number> = {"hook": 0, "dare": 124, "hit": 182, "clash": 316, "truth": 620, "back": 741};
+export const SHOT_REAL: Record<string, number> = {"hook": 0.0, "dare": 4.14, "hit": 6.08, "clash": 10.52, "truth": 20.66, "back": 24.696};
+export const WORDS_REAL: [string, number, number][] = [["One", 0.12, 0.3], ["rule", 0.3, 0.5], ["on", 0.5, 0.7], ["this", 0.7, 0.88], ["street:", 0.88, 1.26], ["whoever", 1.6, 1.84], ["steps", 1.84, 2.18], ["back,", 2.18, 2.66], ["loses.", 2.98, 3.57], ["\"You", 4.14, 4.26], ["first.\"", 4.26, 4.79], ["\"Gladly.\"", 5.36, 5.93], ["\"Was", 8.0, 8.12], ["that", 8.12, 8.38], ["the", 8.38, 8.5], ["wind?\"", 8.5, 8.85], ["\"That", 9.42, 9.6], ["was", 9.6, 9.78], ["hello.\"", 9.78, 10.37], ["\"Warm.\"", 16.44, 16.93], ["\"Still", 17.5, 17.74], ["here?\"", 17.74, 18.15], ["\"Same", 18.72, 19.02], ["spot.\"", 19.02, 19.59], ["\"You're", 20.66, 20.86], ["standing", 20.86, 21.34], ["on", 21.34, 21.68], ["my", 21.68, 21.84], ["drawing.\"", 21.84, 22.426], ["\"Sorry.\"", 22.996, 23.446], ["\"Sorry.\"", 24.016, 24.546], ["\"I", 26.616, 26.72], ["win.\"", 26.72, 27.139]];
+export const END_REAL = 29.34;
+export const VOICE_END = 29.339;
+export const WARP: [number, number][] = [[0, 0], [29.339, 29.339]];
+export const warp = (t: number) => t;
+export const TAIL = 2;   // seconds of outro after the last word (0 = act ends with the voice)
+/** SCENE mode: who says the words first..last ('' = the narrator), and the silences that are written in the script (seconds) */
+export const SPEAK: [string, number, number][] = [["", 0, 8], ["lead", 9, 10], ["partner", 11, 11], ["lead", 12, 15], ["partner", 16, 18], ["partner", 19, 19], ["lead", 20, 21], ["partner", 22, 23], ["child", 24, 28], ["lead", 29, 29], ["partner", 30, 30], ["child", 31, 32]];
+export const QUIET: [number, number][] = [[5.93, 8.0], [10.37, 16.44], [24.546, 26.616]];

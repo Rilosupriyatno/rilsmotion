@@ -144,6 +144,7 @@ A `[beat]` marker comes before the first line or silence of its beat. Quotation 
 NARA (whispering): "Missed."
 TOMO (calm): "Did I?"
 ```
+A whole one to copy, with its design and its act: `src/videos/_scene/` (it plays with your cast; `LEAD`, `PARTNER`, `CHILD` there are only for engine acts, your script uses the names of `NAMES`).
 In DESIGN.md, besides what section "The check" asks for:
 ```
 Mode: SCENE
