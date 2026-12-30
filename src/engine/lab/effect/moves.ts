@@ -189,7 +189,7 @@ export function punchMove(o: MoveO & {len?: number; hold?: number}): Move {
     F ? {kind: 'rush', f0: go + 2, f1: go + 12, at: add(fist, [-0.5 * d, 0.25, -2.2]), to: add(fist, [0.02 * d, 0, -0.12]), color, n: 26, radius: 0.55 * S, width: 0.02}
       : {kind: 'rush', f0: go + 2, f1: go + 10, at: [p[0] + 0.45 * d * S, fist[1], p[2] + 0.05], to: [fist[0], fist[1], p[2] + 0.05], color, n: 16, radius: 0.2 * S},
     {kind: 'sheet', f0: go + 6, f1: go + 30, at: F ? add(p, [0.15 * d * S, 0.75 * S, -0.7]) : add(fist, [0.36 * d * S, 0, -0.3]), color, size: (F ? 2.3 : 1.4) * S},
-    {kind: 'shock', f0: go + 4, f1: go + 22, at: fist, color, radius: 2 * S, amp: 26, ground: false}])};
+    {kind: 'shock', f0: go + 4, f1: go + 22, at: fist, color, radius: 2 * S, amp: 26, ground: false, force: 1}])};
 }
 /** `keep`, `clear`: as in powerMove */
 export function sealMove(o: MoveO & SealO & {keep?: number; clear?: number}): Move {

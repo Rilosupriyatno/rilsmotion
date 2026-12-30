@@ -5,6 +5,7 @@
 //                  a camera cut that breaks an effect: a flame or a gathering power that ends at the cut although the person is still there, or anything that stays
 //                  behind at the old place while he is somewhere else after the cut. `cut: 'ok'` on the cue = meant; an extra behind a thick aura for >= 12 frames
 //                  an aura or a power move in a shot without any sound (sound.json has no `power`; lab/sound/README.md)
+//                  a blow (punchCombo, hitReact, punchMove, a ring at a fist) in a shot without any sound: sound.json has no `hits`
 //   MOVE   (hard)  a beam or charge of a power move that starts away from every hand (> 0.35 m at body scale 1)
 //   move   (soft)  a framed person in a power move whose head, hand or stretched fist is outside the picture for >= 6 frames. The other gates and the
 //                  a hand of a posed person inside a box of SOLIDS for >= 3 frames, with or without EFFECTS. The other gates and the
@@ -25,7 +26,8 @@ import type {LabPerson} from '../lab/motion/clips';
 import {labOn} from '../lab/motion/flag';
 import {labPts} from '../lab/motion/joints';
 
-import {audible} from '../lab/sound/cues';
+import {blowsIn} from '../lab/motion/blows';
+import {audible, hitSounds} from '../lab/sound/cues';
 import {actId} from './check_livelook';
 
 type Issue = {kind: string; key: string; f: number; msg: string};
@@ -56,6 +58,17 @@ function silentPower(E: Cue[]): Issue[] {
     for (const c of quiet) if (f >= c.f0 && f < c.f0 + 1) { const m = mute.get(shot) ?? {f: fr, kinds: new Set<string>()}; m.kinds.add(c.kind); mute.set(shot, m); } }
   if (!mute.size) return []; const [first] = mute.values(), list = [...mute].map(([shot, m]) => `'${shot}' (${[...m.kinds].join(', ')})`);
   return [{kind: 'effect', key: [...mute.keys()][0], f: first.f, msg: `powers without a sound in ${list.slice(0, 4).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more shots` : ''}: "power": true in sound.json lets them sound on their own frames ("power": false = meant)`}];
+}
+/** the blows of the act with what they land on */
+export const actBlows = () => blowsIn((f) => stage(f).people, solidsAt, TOTAL);
+/** a blow nobody hears: the same for `hits` */
+export function silentHits(): Issue[] {
+  const p = `src/videos/${actId()}/sound.json`; if (!existsSync(p)) return [];
+  const J = JSON.parse(readFileSync(p, 'utf8')) as {hits?: unknown; sfx?: [string, ...unknown[]][]}; if (J.hits !== undefined) return [];
+  const heard = new Set((J.sfx ?? []).map((s) => s[0])), at = hitSounds(effectOn() ? (STAGE as {EFFECTS?: Cue[]}).EFFECTS ?? [] : [], actBlows()).filter((s) => s.kind === 'impact'), mute = new Map<string, number>(); let i = 0;
+  for (let fr = 0; fr < TOTAL && i < at.length; fr++) while (i < at.length && storyF(fr / 30) >= at[i].f0) { const shot = setupAt(fr / 30).shot; if (!heard.has(shot) && !mute.has(shot)) mute.set(shot, fr); i++; }
+  const list = [...mute.keys()]; if (!list.length) return [];
+  return [{kind: 'effect', key: list[0], f: mute.get(list[0])!, msg: `blows without a sound in ${list.slice(0, 5).map((s) => `'${s}'`).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more shots` : ''}: "hits": true in sound.json gives each its whoosh and its contact ("hits": false = meant; lab/sound/README.md)`}];
 }
 /** the other gates see a posed person upright, with his arms down. Here with the body he is drawn with: a hand inside something solid; a framed head that ducks or leans out of the picture (while no effect runs; effectIssues has those) */
 export function handIssues(): Issue[] {
