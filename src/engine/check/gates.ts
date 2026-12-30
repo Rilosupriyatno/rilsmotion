@@ -28,6 +28,7 @@
 //   ACTION SCRIPT SAFE MOTION FLICKER PULSE: see check_story.ts (narration <-> picture, collisions, flicker, PULSE)
 // The report: what to fix first, then every flaw once (kind, key, frames), the longest first; more than 5 warnings of a kind are summed up. GATES_ALL=1 = all of them.
 // Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, PACE (check_story.ts), effect (a face covered or washed out by an effect),
+//   cast (an id with upper-case letters: no face light in the full look),
 //   flat2d (the set is still built with the painted cards of layer2d: check_flat2d.ts)
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
@@ -43,7 +44,7 @@ import {FORMAT} from '@story/format';
 import {bubble} from '../kits/layer2d/paint2d';
 import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
-import {liveLookIssues} from './check_livelook';
+import {castIdIssues, liveLookIssues} from './check_livelook';
 import {camLabIssues} from './check_camlab';
 import {effectIssues, handIssues} from './check_effect';
 import {flat2dIssues} from './check_flat2d';
@@ -149,6 +150,7 @@ for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera op
 for (const i of [...effectIssues(), ...handIssues()]) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
 for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
 for (const i of flat2dIssues()) out.push(i);   // warning: painted 2D cards in the set (check_flat2d.ts)
+for (const i of castIdIssues()) out.push(i);   // warning: ids the face light cannot read (check_livelook.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
 
 // ---- framing (every 2nd real frame) ----

@@ -68,6 +68,8 @@ Fix: take the row out. If the story needs people, add extras with a reason (`ext
 (`{key: '<shot>', kind: 'CROWD', why: 'approved before the gate counted'}`) with the user's OK. An act on your own kota kit (it exports `SUPPORTS`) is not measured unless solids.ts exports `CROWDS`, a function like `kotaCrowdCards`.
 
 Sets are 3D. The engine's kits have no painted rows and no painted cards, so CROWD and DEPTH only speak about art of your own (`crowds`, `cards` in its `surfaces.ts`).
+Warning `cast`: a row of `cast.ts` has an id with upper-case letters or signs (older casts). The full look finds faces by the id and leaves that one without its face light: rename the id.
+
 Warning `flat2d`: the act or a kit of yours still imports `Card` or `Ring` from `layer2d`. It works, but it shows: build it from `src/engine/kits/assets` (README of the kits, "Assets").
 
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
