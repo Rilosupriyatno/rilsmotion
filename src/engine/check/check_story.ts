@@ -37,7 +37,7 @@ import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
 import {NAMES, VERBS, NOUNS, phraseAt, PEOPLE, DOES} from './lexicon';
 import {kitsOn, type CrowdRow, type KitProp, type Support} from '../kits';
-import {hasOwnProps, hasOwnSupports, held, ownProps, ownSupports, rests} from './own';
+import {hasOwnProps, hasOwnSupports, held, ownProps, ownSupports, rests, there} from './own';
 import {SIT_HIP} from '../core/seat';
 import {LOOKS} from '../chars/charparts';
 import {TAKES} from '../camera/camera';
@@ -177,11 +177,11 @@ export function storyIssues(): Issue[] {
   const hit = (m: Map<string, number[]>, k: string, fr: number) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(fr); };
   for (let fr = 0; fr < F; fr += 2) {
     const st = S[fr], kits = kitsOn(st), sf = storyF(fr / 30); if (!kits.length && !hasOwnProps && !hasOwnSupports) continue;
-    const sup = [...kits.flatMap(({kit, k}) => (kit.id === 'kota' && SUPPORTS ? SUPPORTS(k) : kit.supports?.(k) ?? [])), ...ownSupports(st, sf)], shot = shotOf(fr / 30), people = st.people ?? [];
+    const sup = [...there(kits.flatMap(({kit, k}) => (kit.id === 'kota' && SUPPORTS ? SUPPORTS(k) : kit.supports?.(k, st) ?? [])), sf), ...ownSupports(st, sf)], shot = shotOf(fr / 30), people = st.people ?? [];
     if (hasOwnProps) { const was = fr >= 2 ? ownProps(S[fr - 2], storyF((fr - 2) / 30)) : [];
       for (const o of ownProps(st, sf)) { const q = was.find((x) => x.name === o.name); if (o.hangs?.trim() || (q && q.p[1] - o.p[1] > 0.01)) continue;   // hung on purpose, or falling
         if (!rests(sup, o.p[0], o.p[2], o.p[1] + o.h[0]) && !held(people, o.p[0], o.p[1], o.p[2])) hit(floatHits, `${shot}|${o.name}`, fr); } }
-    const props = (s: any): KitProp[] => kitsOn(s).flatMap(({kit, k}) => kit.props?.(k) ?? []), before = fr >= 2 ? props(S[fr - 2]) : [];
+    const props = (s: any): KitProp[] => kitsOn(s).flatMap(({kit, k}) => kit.props?.(k, s) ?? []), before = fr >= 2 ? props(S[fr - 2]) : [];
     for (const {name, p, below, vis, tied} of props(st)) {
       if (!p || vis < 0.3) continue;
       const q = before.find((x) => x.name === name)?.p;

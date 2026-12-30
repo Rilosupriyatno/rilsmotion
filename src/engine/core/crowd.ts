@@ -5,7 +5,7 @@
 // renders and gates. The camera asks the staging where people are and the staging asks here: meanwhile stage() returns the cast alone.
 import * as THREE from 'three';
 import * as STAGE from '@story/stage';
-import * as SOL from '@story/solids';
+import {logicSolidsIn} from './solids';
 import {cl, SH, shotAt, span, TOTAL, type V3} from './clock';
 import {LOOKS} from '../chars/charparts';
 import {hatSize} from '../chars/hats';
@@ -77,7 +77,7 @@ function placeCrowd(f: number, key: string, who: string[], want: number, times: 
       for (const ct of st.kota?.cats ?? []) feet.push([ct.p[0], ct.p[2]]);
       views.push({m, at: at0, fw, kx: ky / ASPECT, ky, subj: c.anchor.clone().sub(c.p).dot(fw), hold: !s.moving, cast, act, max: s.moving ? 99 : Math.round(times * mostExtras(Math.max(0, ...cast.filter((q) => q.face[1] > -1 && q.face[0] < 1 && q.face[3] > -1 && q.face[2] < 1).map((q) => (q.face[3] - q.body[2]) / 2)), ASPECT > 1, s.s.size))}); }
     const n = Math.min(want, Math.max(0, ...views.filter((V) => V.hold).map((V) => V.max)) - fixed), room = views.map((V) => V.max - fixed);   // room = how many more each sampled frame bears
-    const SOLID = ((SOL as {LOGIC_SOLIDS?: [number, number, number, number, number, number, string][]}).LOGIC_SOLIDS ?? []);
+    const SOLID = logicSolidsIn(run.f0, run.f1);
     const free = (x: number, z: number) => { const d = x > foc[0] / Math.max(1, nf) ? 1 : -1; return !avoid.some((o) => (o[0] - x) * d > 0 && Math.abs(o[1] - z) < o[2] + 0.3) && !feet.some((o) => (o[0] - x) * d > 0 && Math.abs(o[1] - z) < 0.5) && !SOLID.some((o) => ((d > 0 ? o[1] : -o[0]) - x * d) > 0 && z > o[4] - 0.3 && z < o[5] + 0.3); };   // nothing in the way when he runs off
     const clear = (x: number, z: number) => (!flee || free(x, z)) && !avoid.some((o) => Math.hypot(o[0] - x, o[1] - z) < o[2] + 0.28) && !feet.some((o) => Math.hypot(o[0] - x, o[1] - z) < 0.95) && !SOLID.some((o) => x > o[0] - 0.3 && x < o[1] + 0.3 && z > o[4] - 0.3 && z < o[5] + 0.3)
       && !paths.some(([p, q]) => { const dx = q[0] - p[0], dz = q[2] - p[2], k = cl(((x - p[0]) * dx + (z - p[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] + dx * k - x, p[2] + dz * k - z) < 1.25; });

@@ -77,7 +77,7 @@ A piece that other projects could use too belongs in the engine's library: repor
    - No two faces in one plane: keep them 5 mm apart or they flicker.
    - `castShadow` on things, `receiveShadow` on floors and walls.
 4. In the act: a field for the kit's props in the `Stage` type and in what `stage(f)` returns, the component in `SetBefore` of set.tsx, `GROUND_AT` if the floor has steps.
-5. Walls and furniture people must not enter: boxes in `LOGIC_SOLIDS`; what can hide a face also in `SOLIDS` (solids.ts).
+5. Walls and furniture people must not enter: boxes in `LOGIC_SOLIDS`; what can hide a face also in `SOLIDS` (solids.ts). Only there for a while (a door until it opens): `during({to: OPEN}, ...boxes)` (gates.md, "A solid that is only there for a while").
 
 A prop that only one act uses needs no kit: draw it in set.tsx and declare it in `OWN_PROPS` (gates.md, "Your own props").
 
@@ -99,7 +99,7 @@ import '../../kits/warung/surfaces';
 ```
 | Field | Gate |
 |---|---|
-| `supports` | FLOAT, SEAT; FLOOR for extras |
+| `supports` | FLOAT, SEAT; FLOOR for extras. Gets `(props, stage)`; a surface that is only there for a while has `when: [{from, to, shots}]` |
 | `props` | FLOAT |
 | `crowds`, `cards` | CROWD, DEPTH: painted people and cards of an older set. Left out = the kit says it has none |
 | `partial` | true = the kit describes some pieces, not the whole set: the shot still says `NOT CHECKED` without another kit |

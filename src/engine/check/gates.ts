@@ -49,7 +49,7 @@ import {effectIssues, handIssues} from './check_effect';
 import {flat2dIssues} from './check_flat2d';
 import {extraIssues} from './check_extras';
 import {kitsOn} from '../kits';
-import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
+import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn, there} from './own';
 
 const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'CAMLAB', 'EFFECT', 'MOVE', 'MISS'];
 type G = {kind: string; key: string; f: number; msg: string};
@@ -122,7 +122,7 @@ for (let fr = 0; fr < TOTAL; fr++) {
   }
   const mine = ownSupports(st, f);
   st.people.forEach((p, i) => {
-    const step = standsOn(mine, p.p) || (!!p.extra && kits.some(({kit, k}) => standsOn(kit.supports?.(k) ?? [], p.p)));   // an extra on the pavement stands on something the kit knows
+    const step = standsOn(mine, p.p) || (!!p.extra && kits.some(({kit, k}) => standsOn(there(kit.supports?.(k, st) ?? [], f), p.p)));   // an extra on the pavement stands on something the kit knows
     if (!p.inCar && !p.sit && !p.lift && !step && Math.abs(p.p[1]) > 0.02) out.push({kind: 'FLOOR', key: c.key, f: fr, msg: `${p.who} ${p.p[1] > 0 ? 'floating' : 'sunk'} y=${p.p[1].toFixed(2)}`});
     if (p.bg && Math.abs(p.p[0] - c.p.x) > 32) return;
     const q = charPts(p, f, c.p, vel[i]);

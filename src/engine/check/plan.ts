@@ -1,16 +1,15 @@
 // PLAN: a beat from above, as text: who stands where, what is solid, what the camera sees. For placing people (`at:`, `p:`) without rendering stills.
 //   VIDEO=<id> npx tsx --tsconfig src/videos/<id>/tsconfig.json src/engine/check/plan.ts <shot | seconds> ...       (nothing = the start of every beat)
 import * as THREE from 'three';
-import {LOGIC_SOLIDS, SOLIDS} from '@story/solids';
 import {applyCam, ASPECT, camAt, charPts, storyF} from '../camera/camera';
 import {SHOT_REAL} from '../core/clock';
 import {stage} from '../core/staging';
-import {segHits} from './check_framing';
+import {logicSolidsAt, segHits, solidsAt} from '../core/solids';
 
-type Box = [number, number, number, number, number, number, string];
-const CELL = 0.2, LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', BOXES = [...new Map([...(SOLIDS as Box[]), ...(LOGIC_SOLIDS as Box[])].map((b) => [b.join(), b])).values()];
+const CELL = 0.2, LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
 export function plan(rt: number): string {
-  const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), c = camAt(rt), f = storyF(rt), P = stage(f).people; applyCam(cam, c); cam.updateMatrixWorld();
+  const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), c = camAt(rt), f = storyF(rt), P = stage(f).people, BOXES = [...new Map([...solidsAt(f), ...logicSolidsAt(f)].map((b) => [b.slice(0, 7).join(), b])).values()];   // the solids of this moment
+  applyCam(cam, c); cam.updateMatrixWorld();
   const info = P.map((p, i) => { const q = charPts(p, f, c.p), n = q.head.clone().project(cam), l = q.cheekL.clone().project(cam), r = q.cheekR.clone().project(cam), face = Math.abs(q.top.clone().project(cam).y - q.chin.clone().project(cam).y) / 2;
     const on = n.z < 1 && Math.max(l.x, r.x) > -1 && Math.min(l.x, r.x) < 1 && Math.abs(n.y) < 1, cut = on && Math.max(Math.abs(l.x), Math.abs(r.x)) > 1, wall = BOXES.find((b) => segHits(c.p, q.head, b)), into = BOXES.find((b) => p.p[0] > b[0] && p.p[0] < b[1] && p.p[2] > b[4] && p.p[2] < b[5]);
     return {p, i, id: LETTERS[i % 26], x: n.x, face, on, cut, wall: wall?.[6], into: into?.[6]}; });

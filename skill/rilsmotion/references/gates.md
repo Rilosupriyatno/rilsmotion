@@ -46,7 +46,18 @@ export const KEY_PROPS = [{name: 'score board', shot: 'final', min: 0.25}];
 | `OWN_SUPPORTS` | SEAT, FLOAT, and FLOOR (people on a stage or a step); added to the kit's surfaces, unlike `SUPPORTS`, which replaces them |
 
 **A building or a wall of your own** goes into `SOLIDS` (hides faces, the camera stays out, hands stop at it) and `LOGIC_SOLIDS` (nobody walks through, no extra is placed in it), every one of them, not only the one the story plays at.
-They are boxes along the axes; one that stands at an angle: `turnedBox('shop', [x, z], [width, depth], ry)` from `src/engine/check/solid.ts` (the same `ry` as the mesh; a wall with a door = two). They count for the whole act: a building that is only there in one beat must stay out, look at that beat yourself.
+They are boxes along the axes; one that stands at an angle: `turnedBox('shop', [x, z], [width, depth], ry)` from `src/engine/check/solid.ts` (the same `ry` as the mesh; a wall with a door = two). They count for the whole act, unless you give them a time:
+
+**A solid that is only there for a while** (a door until it opens, a crate that lands, a car of one beat): `during(when, ...boxes)` from the same file. `when` = `{from, to}` in story frames
+(`to` not included), `{shots: ['<shot>']}`, both, or a function `(f) => boolean`.
+```ts
+import {during, surfacesOf, type Solid} from '../../engine/check/solid';
+export const LEAF: Solid[] = [[1.2, 1.3, 0, 2, 4, 6, 'door']], OPEN = S('knock') + 40;   // S from core/clock. Frames and boxes the stage needs too go in a file of their own, not in stage.ts
+export const SOLIDS = [...WALLS, ...during({to: OPEN}, ...LEAF)], LOGIC_SOLIDS = SOLIDS;
+export const OWN_SUPPORTS: OwnSupports = () => surfacesOf(...during({to: OPEN}, ...LEAF));   // only if things hang on it or lie on top (FLOAT)
+```
+LOGIC, OCCL, CAMIN, the hand in a solid (`move`), FLOAT, `plan.ts` and the placing of extras all see it only then. The blow on it: `punchCombo(HERO, AT, f0, {target: faceOf(LEAF, AT, 1.1)})` (`faceOf`: same file).
+Extras stand still for a whole take, so they keep clear of everything that is there at any moment of it. A misspelt shot name stops the gates.
 
 That the narrator's word shows the prop (SCRIPT) is a row in `NOUNS` in `cast.ts`: `{say: 'plate', what: 'the plate', need: (st) => !!st.plate}`.
 Not checked: whether it looks right, or whether a hand really closes round it. Look at a still.

@@ -4,7 +4,7 @@
 import {shotAt, TOTAL} from '../core/clock';
 import {stage} from '../core/staging';
 import {LOOKS, CART_K} from '../chars/charparts';
-import {LOGIC_SOLIDS} from '@story/solids';
+import {logicSolidsAt} from '../core/solids';
 type OB = {x: number; z: number; ax: [number, number]; az: [number, number]; hl: number; hw: number};
 const cartB = (c: {p: [number, number, number]; ry?: number; sc?: number}): OB => { const r = c.ry ?? 0, k = (c.sc ?? 1) * CART_K; return {x: c.p[0], z: c.p[2], ax: [Math.cos(r), -Math.sin(r)], az: [Math.sin(r), Math.cos(r)], hl: 0.33 * k, hw: 0.24 * k}; };
 const carB = (c: {p: [number, number, number]; ry?: number}): OB => { const r = c.ry ?? 0; return {x: c.p[0], z: c.p[2], ax: [Math.cos(r), -Math.sin(r)], az: [Math.sin(r), Math.cos(r)], hl: 2.12, hw: 0.88}; };
@@ -12,7 +12,6 @@ const circB = (x: number, z: number, r: number, b: OB) => { const dx = x - b.x, 
   return Math.hypot(u - Math.max(-b.hl, Math.min(b.hl, u)), v - Math.max(-b.hw, Math.min(b.hw, v))) < r; };
 const bb = (a: OB, b: OB) => { for (const d of [a.ax, a.az, b.ax, b.az]) { const pr = (o: OB) => Math.abs(d[0] * o.ax[0] + d[1] * o.ax[1]) * o.hl + Math.abs(d[0] * o.az[0] + d[1] * o.az[1]) * o.hw;
   if (Math.abs((b.x - a.x) * d[0] + (b.z - a.z) * d[1]) > pr(a) + pr(b)) return false; } return true; };
-const SOL = LOGIC_SOLIDS;
 export type LogicIssue = {kind: string; f: number; shot: string; msg: string};
 /** all logic issues (old frames) */
 export function logic(): LogicIssue[] {
@@ -20,6 +19,7 @@ export function logic(): LogicIssue[] {
   const note = (k: string, f: number, d: string) => res.push({kind: k, f, shot: shotAt(f).name, msg: `${k} ${d}`});
 for (let f = 0; f < TOTAL; f++) {
   const st = stage(f), P = st.people, K = st.cars.map(carB), R = (w: string) => 0.2 * ((LOOKS as any)[w]?.scale ?? 1);
+  const SOL = logicSolidsAt(f);
   P.forEach((a, j) => {
     for (let k = j + 1; k < P.length; k++) if (!a.inCar && !P[k].inCar && a.lift !== 'air' && P[k].lift !== 'air' && Math.hypot(a.p[0] - P[k].p[0], a.p[2] - P[k].p[2]) < R(a.who) + R(P[k].who)) note('PP', f, `${a.who}/${P[k].who}${a.bg || P[k].bg ? ' (bg)' : ''}`);
     if (!a.inCar) K.forEach((b, k) => { if (circB(a.p[0], a.p[2], R(a.who), b)) note('PCAR', f, `${a.who}${a.bg ? '(bg)' : ''}/car${k}`); });

@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import {camAt, applyCam, storyF, setupAt, charPts, posedPts, findPerson, inWhip, ASPECT, FRAME, HW_K, Setup, propBox, KICKS} from '../camera/camera';
 import {TOTAL, type V3} from '../core/clock';
 import {stage, velocities} from '../core/staging';
-import {SOLIDS} from '@story/solids';
+import {segHits, solidsAt} from '../core/solids';
 import * as SOL from '@story/solids';
 /** cut-away sets (a dollhouse section): in front of z = GROUND_CUT there is no ground, so the camera may sit below y = 0 */
 const GROUND_CUT: number | undefined = (SOL as any).GROUND_CUT;
@@ -21,23 +21,11 @@ import {CART_K} from '../chars/charparts';
 
 type Box = [number, number, number, number, number, number, string]; // x0 x1 y0 y1 z0 z1 name
 const B = (x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, n: string): Box => [x0, x1, y0, y1, z0, z1, n];
-// solid set geometry the camera must not enter / that hides subjects (story: '@story/solids')
-const SET: Box[] = SOLIDS;
 const cartBoxOf = (c: {p: V3; ry?: number; sc?: number}): Box => { const r = c.ry ?? 0, k = (c.sc ?? 1) * CART_K, hx = k * (Math.abs(0.33 * Math.cos(r)) + Math.abs(0.24 * Math.sin(r))), hz = k * (Math.abs(0.33 * Math.sin(r)) + Math.abs(0.24 * Math.cos(r)));
   return [c.p[0] - hx, c.p[0] + hx, 0, 1.05 * k, c.p[2] - hz, c.p[2] + hz, 'cart']; };
 const V3v = (p: V3) => new THREE.Vector3(p[0], 1.0, p[2]);
 const inside = (p: THREE.Vector3, b: Box, m = 0.04) => p.x > b[0] - m && p.x < b[1] + m && p.y > b[2] - m && p.y < b[3] + m && p.z > b[4] - m && p.z < b[5] + m;
-/** does segment a->b hit the box (ignoring the last `tail` metres near b)? slab test */
-export function segHits(a: THREE.Vector3, b: THREE.Vector3, bx: Box, tail = 0.05) {
-  const d = b.clone().sub(a), L = d.length(); let t0 = 0, t1 = 1 - tail / Math.max(L, 1e-6);
-  const A = [a.x, a.y, a.z], D = [d.x, d.y, d.z], lo = [bx[0], bx[2], bx[4]], hi = [bx[1], bx[3], bx[5]];
-  for (let i = 0; i < 3; i++) {
-    if (Math.abs(D[i]) < 1e-9) { if (A[i] < lo[i] || A[i] > hi[i]) return false; continue; }
-    let u = (lo[i] - A[i]) / D[i], v = (hi[i] - A[i]) / D[i]; if (u > v) [u, v] = [v, u];
-    t0 = Math.max(t0, u); t1 = Math.min(t1, v); if (t0 > t1) return false;
-  }
-  return true;
-}
+export {segHits};
 const SINGLE_HW: Record<string, number> = {ECU: 1.0, CU: 0.8, MCU: 0.6, MS: 0.46};
 
 export type Issue = {f: number; t: number; key: string; kind: string; msg: string};
@@ -51,6 +39,7 @@ export function check(step = 2, from = 0, to = TOTAL) {
     const add = (kind: string, msg: string) => out.push({f: fr, t: +rt.toFixed(2), key: c.key, kind, msg});
     const P = (v: THREE.Vector3) => v.clone().project(cam);
     const isIn = (n: THREE.Vector3, m = 0) => n.z < 1 && Math.abs(n.x) <= 1 - m && Math.abs(n.y) <= 1 - m;
+    const SET: Box[] = solidsAt(f);   // solid set geometry the camera must not enter / that hides subjects, as it is in this frame (story: '@story/solids')
     // camera inside geometry
     if (c.p.y < 0.05 && !(GROUND_CUT !== undefined && c.p.z > GROUND_CUT + 0.1)) add('CAMIN', `camera under floor y=${c.p.y.toFixed(2)}`);
     for (const b of SET) if (inside(c.p, b)) add('CAMIN', `camera inside ${b[6]}`);
