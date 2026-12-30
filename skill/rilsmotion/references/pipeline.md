@@ -5,6 +5,9 @@ Run from the project root = the folder that holds `src/engine` (maybe a subfolde
 Remotion: `npm install` in the project root first, then the npm scripts (`npm run still`, `npm run render`, `npm run studio`) or `./node_modules/.bin/remotion`, never through npx: where the project has no install of its own yet,
 npx silently takes a Remotion from a parent folder's `node_modules`, and that fails with "Version mismatch".
 
+The commands work in bash and zsh. Pasting them at an interactive zsh prompt: run `setopt interactivecomments` once, or leave out the `# ...` remarks (zsh hands them to the command as arguments).
+Your own loops: zsh does not split an unquoted `$v` at spaces, so no `set -- $v`; use `name:value` with `${v%%:*}` and `${v##*:}`, or put the loop in a file and run it with `bash`.
+
 ## Step 2: narration
 ```bash
 export GEMINI_KEY_FILE=<path of a file with a line GEMINI_API_KEY=...>          # or export GEMINI_API_KEY; never commit or print it

@@ -8,6 +8,7 @@ automatic checks for staging, framing and story, and a production recipe package
 Node.js 20+, Python 3.9+ with `numpy` and `Pillow`, `ffmpeg` / `ffprobe`. A GPU helps. For narration: any TTS (a Gemini TTS tool is included) and `faster-whisper`.
 
 ## Quick start: the demo Short
+At an interactive zsh prompt (macOS) run `setopt interactivecomments` first, or leave out the `# ...` remarks when you paste.
 ```bash
 npm install
 npm run gates                       # GATES: PASS hard=0
