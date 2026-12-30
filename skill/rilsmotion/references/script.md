@@ -6,6 +6,20 @@ What is a number below is a working rule of the craft, not a measured law; your 
 **What often goes wrong.** The hook works, then the script starts again from the beginning: place, people, why they are there. The viewer has a question and gets
 background. Then the same event comes three times with other names, and after the answer the story goes on for half a minute. A good hook makes this worse: it is a promise.
 
+## 0. Choose the mode first
+Write it in DESIGN.md as a line of its own: `Mode: NARRATOR` or `Mode: SCENE`. The check, the voice and the gates read it.
+
+| | NARRATOR | SCENE |
+|---|---|---|
+| For | a mystery, a fact, a story of many years or places | a duel, a comedy of two people, a power move |
+| Who carries it | one narrator; dialogue is the exception | the people in it; the narrator says at most two sentences in all |
+| Words/s, pauses included | the table in craft.md, Pace | 0.8-1.6: the rest is picture and sound |
+| Voices | one | one for each character, the narrator's own |
+| Rules | sections 1-6 | section 7; of 1-6 what it does not replace |
+
+Test: turn the sound off in your head. If the best moment is something people DO to each other, it is a SCENE; a narrator who reports it makes it weak. If the best moment is something the viewer LEARNS, it is NARRATOR.
+Not sure: write the climax both ways, four lines each, and read them aloud.
+
 ## 1. The hook: write five, score them
 One sentence, done in under 6 s, then the question by about word 15. Use five different formulas:
 
@@ -28,7 +42,7 @@ Score each 0-2 on five points and write the table in DESIGN.md:
 | Cost | somebody loses something if it is not answered |
 | Kept | the reveal answers exactly this, and better than the viewer's first guess |
 
-Keep the best one. Under 7 of 10: write five more. "Kept" at 0: never use it, however good it sounds.
+Keep the best one. Under 7 of 10: write five more. "Kept" at 0: never use it, however good it sounds. (SCENE adds two points, section 7.)
 
 **After the hook, stay in its scene.** No "one hour earlier", no arrival, no introduction. Who and where fit into a half sentence while something happens.
 
@@ -67,7 +81,7 @@ NEW alone does not hold anybody: two NEW in a row is the limit in a Short. Give 
 - **No recap.** Who missed it scrolls back; who saw it leaves.
 - **No verdicts:** "amazing", "very strange", "incredible". Give the fact and let the viewer say it.
 - **Rhythm:** a long sentence, then a short one. Put the surprise in the last word. Read it aloud: where you breathe in the middle, split.
-- **Dialogue** only where a person says it better than the narrator: a threat, a lie, the wrong conclusion.
+- **Dialogue** (in this mode) only where a person says it better than the narrator: a threat, a lie, the wrong conclusion.
 
 ## 5. Length: the material decides
 1. List the beats that carry a TURN, a COST or a QUESTION. Allow 5-7 s for each. That sum is the length; do not start from a target and fill it.
@@ -81,8 +95,70 @@ NEW alone does not hold anybody: two NEW in a row is the limit in a Short. Give 
 - **Share test.** Finish the sentence "You have to see this, it is about ...". If the answer is only a plot summary, the payoff is too small. What gets sent on: a twist you can tell in one line,
   "this is exactly my mother", a fact to win a bet with, a picture that needs no words.
 - The answer was in sight from the start, and hardly anybody saw it. Fair clues make people watch again.
-- After the reveal: one consequence, the echo, stop. No moral, no second ending, no goodbye. A safety line goes into the world early ("in this made-up village ...") or into a joke, not into a speech.
+- After the reveal: one consequence, the echo, stop. No moral, no second explanation, no goodbye. A second turn that only the picture tells is welcome (section 7). A safety line goes into the world early ("in this made-up village ...") or into a joke, not into a speech.
 - **Loop:** the last sentence runs into the first one, and the last picture into second 0.
+
+## 7. SCENE mode
+**What goes wrong without it.** A narrator reports a fight ("the second fighter follows with the Wind Move"), nobody answers anybody, and what is at stake is an object. The viewer reads a report about a scene he would rather see.
+
+**Want and pride before second 5.** The lead wants something, and his standing hangs on it: "In this town I was the strongest, until he walked in." Not a thing that gets lost, but a rank, a name, a boast that somebody is about to test.
+**A question may be a CHALLENGE.** "You first." opens the scene as well as "Why?": everybody asks who gives way. Tag it CHALLENGE. The first question or challenge falls by about second 12.
+
+**The reply rule.** Every line answers, turns or raises the line before it. Test: hide the line before; if yours still makes the same sense, it is a report. Cut it.
+
+| Report | Reply |
+|---|---|
+| "I will hit you with my strongest blow." / "I am not afraid of you." | "You missed." / "You weren't the target." |
+| "Your power is great." / "Thank you, I trained for a long time." | "Keeping count?" / "Three." / "The last one was you." |
+
+**Short.** A line has 2-6 words. One word is fine, a line over 8 is a speech. The narrator: two sentences at most, never what the picture shows. At least 60 % of the lines are dialogue.
+**Let the picture speak.** At the biggest action nobody talks for 4-10 s. Mark it: `[silent 5s]` (or `[diam 5s]`). A script without such a beat does not trust its picture. A line that only says what is seen ("He strikes!") is cut.
+**The ladder.** Three or four rungs, each a size bigger than the last: the leaf, the lamp post, the street, the moon. **The bigger the damage, the flatter the reaction**: the joke is "Watch your step.", not "Oh no, the moon!"
+**Two layers at the end.** The main twist, in words, at 75-88 % of the runtime (`reveal`). Then, within 10 s, a second one that only the picture tells (`twist`): what was in sight all along, or the next one at the door. No second explanation.
+
+**Score of the hook: two more points.** The five of section 1, and:
+
+| Point | 2 means |
+|---|---|
+| Status | we know what rank or pride the lead can lose |
+| Opponent | somebody stands against him, in the same picture |
+
+Total 14. Under 10: write five more. "Kept" at 0 still kills it. The hook must not give the result away: write `Reveal words: <the 2-5 words that would>` in DESIGN.md and keep them out of it.
+
+**Score of the script,** 0-2 each, under 7 of 10: rewrite.
+
+| Point | 2 means |
+|---|---|
+| Reply | no line can be moved or dropped without a hole in the talk |
+| Picture works | with the sound off you know who is winning, at every moment |
+| Escalation | every rung is bigger than the last, and none can change places |
+| Quotable line | one line somebody will repeat to a friend |
+| Payoff | the twist turns the whole scene, and the picture adds one more |
+
+**How to write it down.** One line per speaker, with the intent (how it is said, one to three words) in brackets. The intent goes to the voice as a direction and is never read aloud. Names as in `NAMES` of cast.ts; `NARRATOR:` (or `NARATOR:`) for the narrator.
+A `[beat]` marker comes before the first line or silence of its beat. Quotation marks are optional.
+```
+[hook] NARRATOR (dry): On this street, Nara was never second.
+[dare] TOMO (bored): "You first."
+[clash] [silent 5s]
+NARA (whispering): "Missed."
+TOMO (calm): "Did I?"
+```
+In DESIGN.md, besides what section "The check" asks for:
+```
+Mode: SCENE
+Want: she wants to stay the strongest of the street. Pride: nobody has ever made her step back.
+Reveal words: shadow, warm-up
+Hook score: 11/14
+Script score: 8/10
+PULSE = {reveal: 'truth', pause: 0.8, twist: 'door'}
+
+| Beat | Picture | Line | Tag |
+|---|---|---|---|
+| dare | they stand face to face, dust moves | You first | CHALLENGE |
+| clash | both strike, the lamp post falls | - | - |
+```
+One tag per spoken line, in order: NEW / TURN / COST / QUESTION / CHALLENGE. `Picture` = what is seen; the check compares the narrator's words with it.
 
 ## Before and after
 A test Short of about 2:20 (a visitor who smiles at every blow). The hook held, but the average viewer left long before the answer.
@@ -99,7 +175,7 @@ A test Short of about 2:20 (a visitor who smiles at every blow). The hook held, 
 1. Five hooks, scored. 2. Draft A from the best hook. 3. **Draft B from another structure**, not the same text polished: begin later, another person tells the turn, or another order of clues.
 4. Read both aloud; run the check on both; keep the stronger one, take the best lines of the other. Say in DESIGN.md why. 5. Cut 10 % of the words. 6. Script test table, duration, check.
 
-**Checklist**
+**Checklist** (SCENE: the seven points at the end instead of the ones about sentences and attempts)
 - [ ] Sentence 1 odd, seen without sound, under 6 s; question by about word 15
 - [ ] Sentence 3 is still in the scene of the hook
 - [ ] No 8 s (long: 25 s) without a question, turn or higher cost
@@ -109,6 +185,13 @@ A test Short of about 2:20 (a visitor who smiles at every blow). The hook held, 
 - [ ] The reveal gives the first shot a new meaning; the share sentence works
 - [ ] No "he" / "she" / "ia" that could be somebody else: the name costs one word
 - [ ] At most ~15 s after the reveal; the last sentence runs into the first
+- [ ] SCENE: want, pride and opponent before second 5; question or challenge by about second 12
+- [ ] SCENE: every line answers the one before; nobody describes the picture
+- [ ] SCENE: narrator at most two sentences; lines of 2-6 words
+- [ ] SCENE: one wordless beat of 4-10 s at the biggest action
+- [ ] SCENE: three or four rungs, and the reactions get flatter
+- [ ] SCENE: twist at 75-88 %, the picture's own twist within 10 s
+- [ ] SCENE: hook 10 of 14, script 7 of 10, one line worth quoting
 
 ## The check
 ```bash
