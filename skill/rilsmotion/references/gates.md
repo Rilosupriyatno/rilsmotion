@@ -11,7 +11,7 @@
 | CROP / OCCL / FGBLOCK | the subject's face cut, hidden, or covered by somebody in front |
 | STILL / STIFF | one hold > 20 s; > 30 % of framed time in holds > 8 s |
 | TINY / PROP | subject under 15 % (9:16) / 10 % (16:9) of the frame height for 1 s; a KEY_PROP that never reads |
-| CARD / DEPTH / CROWD | the flat rig seen too steeply; 2D cards near the lens; flat crowds |
+| CARD / DEPTH / CROWD | the flat rig seen too steeply; 2D cards near the lens; painted people big enough to read as people (rule below) |
 | ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names and your own VERBS / NOUNS rows in `cast.ts`) |
 | FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
 | PULSE | no change for 12 s, hook > 6 s, no pause before the reveal, reveal outside 60-88 %, no echo at the end; no `PULSE` in solids.ts (a 16:9 act without the reveal says `PULSE = false`) |
@@ -20,6 +20,12 @@
 
 FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. (An act on your own version of that kit exports its supports in solids.ts: `export {kotaSupports as SUPPORTS} from '<your kit>'`.) In other sets the run prints `NOT CHECKED for this kit` with the shots:
 check those by eye.
+
+CROWD: background people are rigs (`kotaExtras`), never painted rows. A painted row fails when one of its people stands inside the frame at 7.5 % of the frame
+height or more (9:16; 5 % in 16:9, half the TINY size) for 10 frames of a shot. Smaller is skyline and allowed; so are the figures painted into a `Ring` backdrop.
+Fix: `kota: {scene: 'gang', crowd: 'rig'}` and `P.push(...kotaExtras(k, f, P.map((p) => p.who)))`. Without `crowd: 'rig'` the town scenes (`pasar`, `stasiun`, `gang`)
+still draw the painted rows, so approved acts keep their pixels: such an act gets one waiver per shot (`{key: '<shot>', kind: 'CROWD', why: 'approved before the
+gate counted'}`) with the user's OK. An act on your own kota kit (it exports `SUPPORTS`) is not measured unless solids.ts exports `CROWDS`, a function like `kotaCrowdCards`.
 
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
 (numbers and reasons: craft.md, Pace), and about the script (below). When a review finds a new kind of flaw, add a lexicon row in `cast.ts`; a new gate is an engine change (report it to rilsmotion).
