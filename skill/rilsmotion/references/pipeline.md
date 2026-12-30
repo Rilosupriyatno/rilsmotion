@@ -2,6 +2,9 @@
 
 Run from the project root = the folder that holds `src/engine` (maybe a subfolder of the repo); `video-profile.md` and `AGENTS.md` lie there too. `<id>` = act id, `<work>` = the video's folder. Needs ffmpeg / ffprobe and python3 with numpy and Pillow. The python tools call `ffmpeg` by name; set `FFMPEG=<full path>` where that name does not work (a Windows render host).
 
+Remotion: `npm install` in the project root first, then the npm scripts (`npm run still`, `npm run render`, `npm run studio`) or `./node_modules/.bin/remotion`, never through npx: where the project has no install of its own yet,
+npx silently takes a Remotion from a parent folder's `node_modules`, and that fails with "Version mismatch".
+
 ## Step 2: narration
 ```bash
 export GEMINI_KEY_FILE=<path of a file with a line GEMINI_API_KEY=...>          # or export GEMINI_API_KEY; never commit or print it
@@ -41,7 +44,7 @@ python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                
 VIDEO=<id> npm run types && VIDEO=<id> npm run gates
 python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py compare out/golden references/golden_frames   # after engine / kit / style changes
 python3 src/engine/tools/sound.py <id> out/<id>_sound                                                   # writes ..._mix.wav; skip and reuse the old mix only if timeline.json and sound.json are unchanged
-VIDEO=<id> REMOTION_LOOK=full npx remotion render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=2
+VIDEO=<id> REMOTION_LOOK=full ./node_modules/.bin/remotion render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=2
 ffmpeg -y -i out/<id>_hd.mp4 -i out/<id>_sound_mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -af apad -shortest out/<id>_mux.mp4   # apad: a shorter mix must not cut video frames
 python3 src/engine/tools/sheet.py out/<id>_mux.mp4 out/sheet_<id>
 python3 src/engine/tools/flicker.py out/<id>_mux.mp4
@@ -67,7 +70,7 @@ Describe the host in AGENTS.md (its name in your ssh config, the workspace path,
    cd /d <workspace>
    set REMOTION_LOOK=full
    set VIDEO=<id>
-   call npx remotion render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=3
+   call node_modules\.bin\remotion.cmd render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=3
    echo JOBDONE
    ```
    Let the task run `job.cmd > job.log 2>&1`; wait for JOBDONE, then search the log for `Error` before you use the file. `golden.py jobcmd` prints such a batch.

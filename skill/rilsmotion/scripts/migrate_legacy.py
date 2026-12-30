@@ -351,7 +351,7 @@ def prove(root, frames):
         def still(job):
             cwd, look, act, n, png = job
             if png.exists(): png.unlink()
-            r = subprocess.run(['npx', '--no-install', 'remotion', 'still', 'src/index.ts', 'Video', str(png), f'--frame={n}', '--scale=0.3', f'--public-dir={root / "public"}'],
+            r = subprocess.run([str(Path(cwd) / 'node_modules/.bin' / ('remotion.cmd' if os.name == 'nt' else 'remotion')), 'still', 'src/index.ts', 'Video', str(png), f'--frame={n}', '--scale=0.3', f'--public-dir={root / "public"}'],
                                cwd=cwd, env={**os.environ, 'VIDEO': act, 'REMOTION_LOOK': look}, capture_output=True, text=True)
             if not png.is_file(): print(f'{act} {n} ({look}) did not render: ' + (r.stderr or r.stdout).strip()[-300:])
         with ThreadPoolExecutor(2) as pool:

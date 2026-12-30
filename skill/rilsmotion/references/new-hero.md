@@ -44,7 +44,7 @@ expressions that are *this* hero's default range and note them in the profile. A
 ## 6. The lineup still (⏸)
 ```bash
 for v in "30 front" "90 side" "150 back"; do set -- $v
-  VIDEO=_lineup REMOTION_LOOK=full npx remotion still src/index.ts Video out/lineup_$2.png --frame=$1 --scale=0.5; done
+  VIDEO=_lineup REMOTION_LOOK=full ./node_modules/.bin/remotion still src/index.ts Video out/lineup_$2.png --frame=$1 --scale=0.5; done
 ```
 Open all three. Check: the silhouettes differ, no accessory disappears in a view, hats sit on heads, line weight is even across the cast, sizes make
 sense. Also render a close-up from `_template` (`VIDEO=_template ... --frame=60`). Show the user; repeat until they approve.

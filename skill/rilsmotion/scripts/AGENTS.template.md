@@ -9,6 +9,7 @@ Read this before working here; it holds for every model and tool. Order of truth
 - Never without explicit permission: publish, schedule or delete posts; spend paid credits; delete the user's data; change machine settings; stop
   processes you did not start; waive a gate; approve a style change or golden frames.
 - Secrets: never print, log, commit or send keys. The TTS key is read from GEMINI_API_KEY or GEMINI_KEY_FILE.
+- Remotion only through the npm scripts or `./node_modules/.bin/remotion`, never through npx: it can pick up another version from a parent folder ("Version mismatch").
 - Gates pass before a render. "Done" means proof: gate line, render checks, contact sheets opened.
 - The engine (`src/engine/`) holds no character and no channel names: cast in `src/cast/`, style in `src/style/`.
 - Never edit a file that came with `src/engine/` or `skill/rilsmotion/`: report the gap to rilsmotion, then run its `update_engine.py` (skill, `references/pipeline.md`).

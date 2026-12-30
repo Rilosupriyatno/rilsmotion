@@ -18,6 +18,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LIST = os.path.join(HERE, '..', '..', '..', 'references', 'golden_frames.json')
 THR = 1.0   # mean |difference| per channel (0..255); same-code re-renders measured 0.07-0.29 on (~3x headroom)
 
+def remotion():
+    """this project's own Remotion. Not npx: without a local install npx takes one from a parent folder, and that fails with 'Version mismatch'"""
+    p = os.path.abspath(os.path.join('node_modules', '.bin', 'remotion.cmd' if os.name == 'nt' else 'remotion'))
+    if not os.path.exists(p): sys.exit(f'{p} is missing: run npm install in the project root, and start this from there')
+    return p
+
 def frames():
     return json.load(open(LIST))['frames']
 
@@ -37,12 +43,12 @@ def main():
         os.makedirs('out/golden', exist_ok=True)
         for f in frames():
             env = {**os.environ, 'REMOTION_LOOK': 'full', 'VIDEO': f['video']}
-            subprocess.run(['npx', 'remotion', 'still', 'src/index.ts', 'Video', f'out/golden/{name(f)}', f"--frame={f['frame']}", '--scale=0.3'], env=env, check=True)
+            subprocess.run([remotion(), 'still', 'src/index.ts', 'Video', f'out/golden/{name(f)}', f"--frame={f['frame']}", '--scale=0.3'], env=env, check=True)
         print(f'rendered {len(frames())} golden frames'); return
     if cmd == 'jobcmd':
         out = ['@echo off', 'set REMOTION_LOOK=full', 'if not exist out\\golden mkdir out\\golden']
         for f in frames():
-            out += [f"set VIDEO={f['video']}", f"call npx remotion still src/index.ts Video out/golden/{name(f)} --frame={f['frame']} --scale=0.3"]
+            out += [f"set VIDEO={f['video']}", f"call node_modules\\.bin\\remotion.cmd still src/index.ts Video out/golden/{name(f)} --frame={f['frame']} --scale=0.3"]
         sys.stdout.write('\r\n'.join(out) + '\r\n'); return
     if cmd == 'compare':
         # the approved PNGs in the reference folder are the list: it works on a render host that has no golden_frames.json

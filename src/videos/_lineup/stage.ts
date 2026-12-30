@@ -1,5 +1,5 @@
 // LINEUP: the whole cast in a row, front / side / back. Review a new character here before building acts with it:
-//   VIDEO=_lineup REMOTION_LOOK=full npx remotion still src/index.ts Video out/lineup_front.png --frame=30      (90 = side, 150 = back)
+//   VIDEO=_lineup REMOTION_LOOK=full ./node_modules/.bin/remotion still src/index.ts Video out/lineup_front.png --frame=30      (90 = side, 150 = back)
 import {TOTAL, shotAt} from '../../engine/core/clock';
 import {LOOKS, type Who} from '@cast/cast';
 import type {Expr} from '../../engine/chars/charparts';
