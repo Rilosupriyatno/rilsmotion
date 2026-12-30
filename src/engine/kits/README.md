@@ -24,7 +24,7 @@ A flat painting next to the 3D cast has no side, no shadow and the wrong perspec
 - The floor runs to the horizon (`FarGround`), with something standing on its edge.
 - Scale: the cast is about 1.45 m tall. A door is 1.9 m, eaves 2.7-3 m, a table 0.6 m, a seat 0.42 m.
 - A picture on a 3D thing is fine: a label, a sign, a painting in its frame, a floor or wall pattern.
-- People are always rigs (`kotaExtras`, extras.md; gate CROWD).
+- People are always rigs (`kotaExtras`, extras.md; gate CROWD). They keep clear of your own buildings once these are in solids.ts; ground of your own: `zones` (extras.md, section 4).
 
 `layer2d` is deprecated for sets: `Card`, `Ring` and the painters stay so that older projects compile and keep their picture, but no engine kit uses them. The gates
 (warning `flat2d`) and `update_engine.py` name the files of a project that still do. Its comic balloon (`Bubble`) is lettering and stays in use.

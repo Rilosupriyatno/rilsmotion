@@ -217,7 +217,7 @@ const Crystal: React.FC<{p: V3; s?: number; rot?: number; melt?: number}> = ({p,
     </group>
   );
 };
-/** `crowd: 'rig'`: where people can stand in the town scenes (near to far) and what stands there already [x, z, radius] */
+/** `crowd: 'rig'`: where people can stand in the town scenes (near to far) and what stands there already [x, z, radius]. What an act builds there is known from its solids.ts (core/crowd.ts); other ground: `zones` and `avoid` of Extras */
 const CROWD_AT: Partial<Record<KotaScene, {zones: Zone[]; avoid: [number, number, number][]}>> = {
   gang: {zones: [{x: [-5, 5], z: [2.6, 3.6], share: 3}, {x: [-2.4, 2.6], z: [0.45, 2.0], y: 0.12, share: 4}, {x: [-2.3, 2.5], z: [-4.6, -0.2], share: 3}], avoid: [[-2.2, 1.2, 0.3], [2.4, 1.3, 0.3]]},
   pasar: {zones: [{x: [-5, 5], z: [2.4, 3.6], share: 3}, {x: [-6, 6], z: [0.2, 2.0], share: 4}, {x: [-7, 7], z: [-3.8, -0.2], share: 3}], avoid: [[-3.6, 2.6, 1.1], [-7.4, 1.4, 1.1], [3.4, 2.8, 1.1], [7.6, 1.6, 1.1], [-5.6, 4.4, 0.5], [5.6, 4.6, 0.5], [-1.4, 0.6, 0.5]]},
@@ -237,7 +237,7 @@ export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o?: Ex
     field: [[-4.8, 0, 3.6], [-5.4, 0, 3.2], [4.6, 0, 3.4], [5.3, 0, 3.0]],
   };
   if (k.crowd === 'rig') { if (!o) return []; const C = CROWD_AT[k.scene], here = spots[k.scene] ?? [];
-    return extrasFor(f, k.scene, [...EXTRAS, ...FOLK] as string[], taken, C || o.at ? o : {...o, at: here.slice(0, o.count ?? (o.named ? 0 : 2))}, C?.zones ?? here.map((p) => ({x: [p[0], p[0]], z: [p[2], p[2]]})), C?.avoid ?? []); }
+    return extrasFor(f, k.scene, [...EXTRAS, ...FOLK] as string[], taken, C || o.at || o.zones ? o : {...o, at: here.slice(0, o.count ?? (o.named ? 0 : 2))}, C?.zones ?? here.map((p) => ({x: [p[0], p[0]], z: [p[2], p[2]]})), C?.avoid ?? []); }
   const acts: [string, string][] = [['idle', 'neutral'], ['lookSide', 'happy'], ['wave', 'happy'], ['talk', 'smirk'], ['idle', 'happy'], ['shrug', 'neutral']];
   return EXTRAS.filter((who) => !taken.includes(who)).slice(0, (spots[k.scene] ?? []).length).map((who, i) => {
     const p = spots[k.scene][i];

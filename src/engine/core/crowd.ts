@@ -5,7 +5,8 @@
 // renders and gates. The camera asks the staging where people are and the staging asks here: meanwhile stage() returns the cast alone.
 import * as THREE from 'three';
 import * as STAGE from '@story/stage';
-import {logicSolidsIn} from './solids';
+import type {Solid} from '../check/solid';
+import {blocksIn, segHits, solidsAt} from './solids';
 import {cl, SH, shotAt, span, TOTAL, type V3} from './clock';
 import {LOOKS} from '../chars/charparts';
 import {hatSize} from '../chars/hats';
@@ -36,7 +37,7 @@ const hash = (n: number) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453
 type R = [number, number, number, number];   // x0 x1 y0 y1 on screen
 const over = (a: R, b: R) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[2], b[2]));
 const area = (a: R) => (a[1] - a[0]) * (a[3] - a[2]);
-type View = {m: THREE.Matrix4; at: THREE.Vector3; fw: THREE.Vector3; kx: number; ky: number; subj: number; hold: boolean; cast: {face: R; body: R; z: number}[]; act: [number, number]; max: number};
+type View = {m: THREE.Matrix4; at: THREE.Vector3; fw: THREE.Vector3; kx: number; ky: number; subj: number; hold: boolean; walls: Solid[]; cast: {face: R; body: R; z: number}[]; act: [number, number]; max: number};
 /** the MOST extras a picture bears, from the height of the biggest cast member in it (share of the frame height). The takes' own size labels are
  *  not used: an 'FS' of one person is closer than an 'MS'. Nobody of the cast in the picture (an insert of a prop): the label decides */
 export const mostExtras = (h: number, wide: boolean, size: string) => { const t = h > 0 ? h : ({ECU: 1.2, CU: 1.1, MCU: 0.8, MS: 0.6, FS: 0.45, WS: 0.36, EWS: 0.2} as Record<string, number>)[size] ?? 0.45;
@@ -61,7 +62,7 @@ function placeCrowd(f: number, key: string, who: string[], want: number, times: 
   const id = `${run.f0}|${key}|${want}|${times}|${fixed}|${flee}|${who.slice(0, 4)}`, old = memo.get(id); if (old) return old;
   busy = true;
   try {
-    const {camAt, applyCam, charPts, storyF, setupAt, propBox, ASPECT} = CAM, [a, b] = [span(SH[run.from][0])?.[0] ?? 0, span(SH[run.to][0])?.[1] ?? 0], N = Math.max(3, Math.min(24, Math.ceil((b - a) / 0.3))), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), v = new THREE.Vector3();
+    const {camAt, applyCam, charPts, storyF, setupAt, propBox, ASPECT} = CAM, [a, b] = [span(SH[run.from][0])?.[0] ?? 0, span(SH[run.to][0])?.[1] ?? 0], N = Math.max(3, Math.min(24, Math.ceil((b - a) / 0.3))), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), v = new THREE.Vector3(), eye = new THREE.Vector3();
     const cues = ((STAGE as {EFFECTS?: {kind: string; f0: number; f1: number; at: unknown; to?: unknown; radius?: number}[]}).EFFECTS ?? []).filter((c) => c.f0 >= none.start - 1 && c.f0 < run.f1 && !['dim', 'light', 'haze'].includes(c.kind));
     const at = (p: unknown, t: number): V3 => (typeof p === 'function' ? p(t) : p) as V3, paths = cues.map((c) => { const p = at(c.at, c.f0); return [p, c.to ? at(c.to, c.f0) : p] as [V3, V3]; });
     const pad = (z: number) => (cues.length ? 0.3 - 0.2 * cl((foc[1] / Math.max(1, nf) - z - 2) / 4) : 0.05);   // people who react lean and step: leave them room to the edge of the picture, the near ones more
@@ -75,9 +76,9 @@ function placeCrowd(f: number, key: string, who: string[], want: number, times: 
       for (const sub of s.s.sub) if (/^(prop|pos):/.test(sub)) { const [k, arg] = sub.split(':'), [p, h] = propBox(k, arg); for (const d of [-1, 1]) grow(P(new THREE.Vector3(p[0] + d * h[0], p[1], p[2])).x); }
       for (const [p, q] of paths) { grow(cl(P(new THREE.Vector3(...p)).x, -1, 1)); grow(cl(P(new THREE.Vector3(...q)).x, -1, 1)); }
       for (const ct of st.kota?.cats ?? []) feet.push([ct.p[0], ct.p[2]]);
-      views.push({m, at: at0, fw, kx: ky / ASPECT, ky, subj: c.anchor.clone().sub(c.p).dot(fw), hold: !s.moving, cast, act, max: s.moving ? 99 : Math.round(times * mostExtras(Math.max(0, ...cast.filter((q) => q.face[1] > -1 && q.face[0] < 1 && q.face[3] > -1 && q.face[2] < 1).map((q) => (q.face[3] - q.body[2]) / 2)), ASPECT > 1, s.s.size))}); }
+      views.push({m, at: at0, fw, kx: ky / ASPECT, ky, subj: c.anchor.clone().sub(c.p).dot(fw), hold: !s.moving, walls: solidsAt(storyF(rt)), cast, act, max: s.moving ? 99 : Math.round(times * mostExtras(Math.max(0, ...cast.filter((q) => q.face[1] > -1 && q.face[0] < 1 && q.face[3] > -1 && q.face[2] < 1).map((q) => (q.face[3] - q.body[2]) / 2)), ASPECT > 1, s.s.size))}); }
     const n = Math.min(want, Math.max(0, ...views.filter((V) => V.hold).map((V) => V.max)) - fixed), room = views.map((V) => V.max - fixed);   // room = how many more each sampled frame bears
-    const SOLID = logicSolidsIn(run.f0, run.f1);
+    const SOLID = blocksIn(run.f0, run.f1);
     const free = (x: number, z: number) => { const d = x > foc[0] / Math.max(1, nf) ? 1 : -1; return !avoid.some((o) => (o[0] - x) * d > 0 && Math.abs(o[1] - z) < o[2] + 0.3) && !feet.some((o) => (o[0] - x) * d > 0 && Math.abs(o[1] - z) < 0.5) && !SOLID.some((o) => ((d > 0 ? o[1] : -o[0]) - x * d) > 0 && z > o[4] - 0.3 && z < o[5] + 0.3); };   // nothing in the way when he runs off
     const clear = (x: number, z: number) => (!flee || free(x, z)) && !avoid.some((o) => Math.hypot(o[0] - x, o[1] - z) < o[2] + 0.28) && !feet.some((o) => Math.hypot(o[0] - x, o[1] - z) < 0.95) && !SOLID.some((o) => x > o[0] - 0.3 && x < o[1] + 0.3 && z > o[4] - 0.3 && z < o[5] + 0.3)
       && !paths.some(([p, q]) => { const dx = q[0] - p[0], dz = q[2] - p[2], k = cl(((x - p[0]) * dx + (z - p[2]) * dz) / (dx * dx + dz * dz || 1)); return Math.hypot(p[0] + dx * k - x, p[2] + dz * k - z) < 1.25; });
@@ -93,6 +94,9 @@ function placeCrowd(f: number, key: string, who: string[], want: number, times: 
         const ins = (Math.abs(x) + wx + px < 0.985 || ease > 1 && z > V.subj * 1.7 && Math.abs(x) + wx * 0.25 < 0.985) && t < 0.97 && c > -0.95, gone = Math.abs(x) - wx - px > 1.01 || c > 1.01 || t < -1;
         if (!ins && !gone && V.hold) return null;   // cut by the edge of the picture
         if (!gone && (room[j] < 1 || V.hold && z < V.subj * 1.3)) return null;   // this angle has enough people, or he would be as big as the cast
+        // a building of the act between him and the lens: he is not seen from here; half behind its edge is no place for him
+        const cover = V.walls.length && !gone ? [0, -hw * 0.8, hw * 0.8].filter((d) => { eye.set(p[0] - d * V.fw.z, hy, p[2] + d * V.fw.x); return V.walls.some((b) => segHits(V.at, eye, b)); }).length : 0;
+        if (cover === 3) { face.push(null); body.push(null); on.push(0); continue; } if (cover && V.hold) return null;
         const F: R = [x - wx, x + wx, c, t], B: R = [x - wx * 0.8, x + wx * 0.8, y - hy * V.ky / z, c];
         if (!gone && z < V.subj + 0.35 && x + wx * 1.5 > V.act[0] && x - wx * 1.5 < V.act[1]) return null;   // in front of what we came to see
         if (!ins) { face.push(null); body.push(null); on.push(0); continue; }
@@ -129,10 +133,12 @@ export type Extras = {
   mood?: Mood | [number, Mood][];      // or changes at story frames: [[S.duel, 'curious'], [GO + 4, 'flee']]. Left out: calm, and what the effects do to them (reactTo)
   named?: Named[];
   at?: V3[];                           // exact places instead of `count`
+  zones?: Zone[];                      // your own ground for them, instead of the kit's areas: a yard you built, a scene without areas. Clear of your solids either way
+  avoid?: [number, number, number][];  // [x, z, radius] of things of yours they keep off that are no box in solids.ts
   times?: number;                      // times the usual most: 2 = a festival, a market rush. Say so in `why`
 };
-export function extrasFor(f: number, key: string, ids: string[], taken: string[], o: Extras, zones: Zone[], avoid: [number, number, number][]): PersonP[] {
-  if (busy) return [];
+export function extrasFor(f: number, key: string, ids: string[], taken: string[], o: Extras, kitZones: Zone[], kitAvoid: [number, number, number][]): PersonP[] {
+  if (busy) return []; const zones = o.zones ?? kitZones, avoid = o.avoid ? [...kitAvoid, ...o.avoid] : kitAvoid; if (o.zones || o.avoid) key += JSON.stringify([o.zones, o.avoid]);
   const named = o.named ?? [], line = typeof o.mood === 'string' ? [[-1e9, o.mood] as [number, Mood]] : o.mood ?? [[-1e9, 'calm'] as [number, Mood]], auto = o.mood === undefined, given = named.map((n) => n.who as string | undefined).filter(Boolean) as string[];
   const pool = ids.filter((w) => !taken.includes(w) && !given.includes(w)), names = named.map((n) => (n.who as string | undefined) ?? pool.shift()!), loose = named.map((n, i) => (n.p ? '' : names[i])).filter(Boolean);
   const exact: Spot[] = [...named.flatMap((n, i) => (n.p ? [{who: names[i], p: n.p}] : [])), ...(o.at ?? []).map((p) => ({who: pool.shift()!, p}))];

@@ -16,8 +16,8 @@ const at = (k: 'SOLIDS' | 'LOGIC_SOLIDS', f: number) => { const L = list(k); ret
 export const solidsAt = (f: number): Solid[] => at('SOLIDS', f);
 /** what nobody walks through */
 export const logicSolidsAt = (f: number): Solid[] => at('LOGIC_SOLIDS', f);
-/** LOGIC_SOLIDS that are there at any moment of [f0, f1): people who stay where they are for a take must not be in the way of any of them */
-export const logicSolidsIn = (f0: number, f1: number): Solid[] => list('LOGIC_SOLIDS').filter((b) => { const w = whens(b); if (!w.length) return true; for (let f = Math.floor(f0); f < f1; f++) if (holds(w, f)) return true; return false; });
+/** where nobody can stand during [f0, f1): LOGIC_SOLIDS, and the SOLIDS that reach down among the people (no awning, no kerb), that are there at any moment of it. People keep their place for a whole take */
+export const blocksIn = (f0: number, f1: number): Solid[] => [...list('LOGIC_SOLIDS'), ...list('SOLIDS').filter((b) => b[2] < 1.5 && b[3] > 0.2)].filter((b) => { const w = whens(b); if (!w.length) return true; for (let f = Math.floor(f0); f < f1; f++) if (holds(w, f)) return true; return false; });
 
 /** does segment a->b hit the box (ignoring the last `tail` metres near b)? slab test */
 export function segHits(a: THREE.Vector3, b: THREE.Vector3, bx: Solid, tail = 0.05) {
