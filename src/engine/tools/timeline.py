@@ -7,10 +7,13 @@ usage: python3 timeline.py <script.txt> <words.json> <voice.wav> <out timeline.t
                [hook] He put a little clock on a sidewalk, [war] and the whole city declared war on it.
   words.json : Whisper word timings [{"w": "He", "s": 0.0, "e": 0.24}, ...]  (or [[w, s, e], ...])
   voice.wav  : the loudnorm'ed voice (duration = END_REAL / VOICE_END)
+Prints the silence before the reveal when the DESIGN.md next to the script (or one folder up) names it: PULSE = {reveal: '<beat>', pause: 0.8}.
 Captions (CAPS): 1-3 words, break after punctuation or a pause > 0.25 s (reference: hard swaps)."""
-import json, re, sys, subprocess, difflib
+import json, os, re, sys, subprocess, difflib
 scr, wj, wav, out = sys.argv[1:5]
 TAIL = float(sys.argv[sys.argv.index('--tail') + 1]) if '--tail' in sys.argv else 0.0
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from episode import probe
 norm = lambda s: re.sub(r"[^a-z0-9']", '', s.lower())
 W = json.load(open(wj)); W = [(x['w'], x['s'], x['e']) if isinstance(x, dict) else tuple(x) for x in W]
 W = [(w.strip(), round(s, 3), round(e, 3)) for w, s, e in W if w.strip()]
@@ -27,7 +30,7 @@ def wordOf(i):   # script token i -> whisper word index (nearest matched after)
     for j in range(i, len(toks)):
         if j in idx: return idx[j]
     return len(W) - 1
-dur = float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav]).decode()) + TAIL
+dur = float(subprocess.check_output([probe(), '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', wav]).decode()) + TAIL
 shot_real = {}
 for i, name in sorted(marks.items()):
     shot_real[name] = 0.0 if not shot_real else W[wordOf(i)][1]
@@ -55,3 +58,9 @@ export const TAIL = {TAIL:g};   // seconds of outro after the last word (0 = act
 '''
 open(out, 'w').write(src); print('shots', len(shot_real), 'words', len(W), 'caps', len(caps), 'dur', round(dur, 2),
                               'words/s', round(len(W) / max(0.1, W[-1][2] - W[0][1]), 2), '(references/craft.md, Pace)')
+d = os.path.dirname(os.path.abspath(scr)); plan = next((open(f, encoding='utf-8').read() for f in (os.path.join(d, 'DESIGN.md'), os.path.join(d, '..', 'DESIGN.md')) if os.path.exists(f)), '')
+m = re.search(r"PULSE[^}]*?reveal['\"]?\s*:\s*['\"](\w+)['\"][^}]*", plan); b = m and m.group(1)
+if b in shot_real:
+    i = next((k for k, w in enumerate(W) if w[1] >= shot_real[b] - 0.01), 0); gap = W[i][1] - W[i - 1][2] if i else 0
+    p = re.search(r"pause['\"]?\s*:\s*([\d.]+)", m.group(0)); want = float(p.group(1)) if p else 0.6
+    print(f'silence before the reveal [{b}]: {gap:.2f} s' + ('' if gap >= want - 0.02 else f'  TOO SHORT (planned {want:g}): run `episode.py pause <voice.wav> <words.json> <marked.txt> {b}` on the voice, then this again'))

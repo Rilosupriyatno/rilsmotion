@@ -1,6 +1,6 @@
 # Pipeline commands
 
-Run from the project root = the folder that holds `src/engine` (maybe a subfolder of the repo); `video-profile.md` and `AGENTS.md` lie there too. `<id>` = act id, `<work>` = the video's folder. Needs ffmpeg / ffprobe and python3 with numpy and Pillow. The python tools call `ffmpeg` by name; set `FFMPEG=<full path>` where that name does not work (a Windows render host).
+Run from the project root = the folder that holds `src/engine` (maybe a subfolder of the repo); `video-profile.md` and `AGENTS.md` lie there too. `<id>` = act id, `<work>` = the video's folder; a path with spaces goes in quotes (`"<work>/words.json"`). Needs ffmpeg / ffprobe and python3 with numpy and Pillow. The python tools call `ffmpeg` and `ffprobe` by name; set `FFMPEG=<full path>` where that name does not work (a Windows render host): `ffprobe` is then taken from the same folder, or from `FFPROBE=<full path>`.
 
 Remotion: `npm install` in the project root first, then the npm scripts (`npm run still`, `npm run render`, `npm run studio`) or `./node_modules/.bin/remotion`, never through npx: where the project has no install of its own yet,
 npx silently takes a Remotion from a parent folder's `node_modules`, and that fails with "Version mismatch".
@@ -15,9 +15,11 @@ python3 src/engine/tools/tts.py <work>/voice_raw.wav <work>/script/<code>.txt --
 python3 src/engine/tools/fw_transcribe.py <work>/voice_raw.wav <work>/voice.json --lang <code> [--device cpu --model small]
 python3 src/engine/tools/episode.py words <work>/voice.json <work>/words.json
 python3 src/engine/tools/episode.py fix <work>/words.json <work>/script/<code>.txt                     # whisper's mishearings -> the script's words
+python3 src/engine/tools/episode.py pause <work>/voice_raw.wav <work>/words.json <work>/script/<code>_marked.txt <reveal beat>      # ~1 s of real silence before the reveal
 mkdir -p public/<id> && ffmpeg -y -i <work>/voice_raw.wav -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 public/<id>/voice.wav
 python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/words.json public/<id>/voice.wav src/videos/<id>/timeline.ts --tail 4
 ```
+- `episode.py pause`: the silence in the design is only a plan; a voice leaves 0.2 s there. This opens it to 1 s (or the seconds you add at the end) and moves the word times along, so do it before `timeline.py`, which prints what is there. Long: on the act with the reveal, after `split`.
 - `timeline.py` prints words/s. Compare it with craft.md, Pace, before anything is built on this voice. Too slow: trim pauses in the wav before whisper,
   or record again with a livelier `--style`. Too fast: cut words.
 - Any TTS works as long as you end with one wav; `tts.py` is the Gemini example. Send only the script text to it.

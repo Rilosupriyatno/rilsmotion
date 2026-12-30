@@ -16,7 +16,7 @@ HOW TO WRITE IT (script.md, in this order)
 1. Five hook candidates from five different formulas, scored 0-2 on Odd / Seen / Question / Cost / Kept. Keep the best; under 7 of 10 write five more.
 2. Two outlines with a different structure and two full drafts of act 1. Read them aloud, keep the stronger one, say why; then write acts 2-5.
 3. The script test table: every sentence tagged; what has no tag or repeats is cut. An act that ends with the same knowledge and the same danger as it began goes.
-4. `npx tsx src/engine/check/check_script.ts {{video_folder}}/script/B1_marked.txt ... B5_marked.txt --long --list` (all five paths) in the project root until `SCRIPT TEST: PASS`. Beat names are unique across the acts. Rewrite for each warning, or give the reason in the report. Never invent a tag to silence it.
+4. `npx tsx src/engine/check/check_script.ts "{{video_folder}}/script/B1_marked.txt" ... "{{video_folder}}/script/B5_marked.txt" --long --list` (all five paths) in the project root until `SCRIPT TEST: PASS`. Beat names are unique across the acts. Rewrite for each warning, or give the reason in the report. Never invent a tag to silence it.
 
 DELIVER
 1. {{video_folder}}/ (a working name; report the final path):
