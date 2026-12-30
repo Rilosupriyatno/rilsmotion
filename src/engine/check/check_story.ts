@@ -15,7 +15,9 @@
 //            FLIGHT = [{who, shots, why}]. Only that person in those shots is excused, and only if staged as a flyer (rig `float`:
 //            legs hanging, framed at his own height). A declared flight is then held to its own rules: it must happen (a stale or
 //            blanket entry fails), it may not jump > 0.4 m up or down in one frame, and flyers may not pass through each other.
-//   CROWD    a scene still drawing flat 2D crowd cards for its extras (kotaCrowdCards > 0): use rig extras (kotaExtras)
+//   CROWD    painted people the viewer reads as people: a painted crowd row (kotaCrowdCards) with somebody inside the frame at >= half the
+//            TINY size (7.5 % of the frame height in 9:16, 5 % in 16:9) for 10 frames of a shot. Smaller = skyline, allowed. Use rig
+//            extras: `crowd: 'rig'` on the kota props + kotaExtras. Own kit: export its rows as CROWDS from solids.ts
 //   PULSE    the retention method, measured: a new camera key / beat at least every 12 s (Pattern interrupt), the
 //            hook sentence done within 6 s (Urgency), a pause before the reveal - a music break in sound.json or >= 0.6 s
 //            of silence in the voice (Layered pacing), the reveal at 60-88 % of the runtime and the last sentence echoing
@@ -187,7 +189,18 @@ export function storyIssues(): Issue[] {
       if (p.lift === 'air' && !kk.balloon && !kk.umbrella && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
     }
   }
-  { const seen = new Set<string>(); for (let fr = 0; fr < F; fr += 30) { const kk = S[fr].kota; if (kk && kotaCrowdCards(kk) > 0 && !seen.has(kk.scene)) { seen.add(kk.scene); out.push({kind: 'CROWD', key: shotOf(fr / 30), f: fr, msg: `scene '${kk.scene}' draws ${kotaCrowdCards(kk)} flat crowd cards: use rig extras`}); } } }
+  // ---- CROWD: painted people big enough to read as people
+  const CROWDS: typeof kotaCrowdCards | undefined = (SOL as any).CROWDS ?? ((SOL as any).SUPPORTS ? undefined : kotaCrowdCards);   // own kit (SUPPORTS): its rows are only known if it exports CROWDS
+  if (CROWDS) { const seen = new Map<string, {n: number; f: number; big: number; scene: string}>(), min = FORMAT === '9x16' ? 0.075 : 0.05, v = new THREE.Vector3(), at = (x: number, y: number, z: number) => v.set(x, y, z).project(cam);
+    for (let fr = 0; fr < F; fr++) { const kk = S[fr].kota, rows = kk ? CROWDS(kk) : []; if (!rows.length) continue;
+      applyCam(cam, camAt(fr / 30)); cam.updateMatrixWorld();
+      rows.forEach((c, i) => { let big = 0; const step = c.h * 220 / 520, ry = c.ry ?? 0;   // paint2d crowd(): one person per 220 of 520 px, about 0.8 of the card high
+        for (let j = 0; j < c.n; j++) { const u = (j - (c.n - 1) / 2) * step, x = c.p[0] + u * Math.cos(ry), z = c.p[2] - u * Math.sin(ry), a = at(x, c.p[1] + 0.8 * c.h, z), ay = a.y, inside = a.z < 1 && Math.abs(a.x) < 1 && a.y > -1, b = at(x, c.p[1], z).y;
+          if (inside && b < 1) big = Math.max(big, (ay - b) / 2); }
+        if (big < min) return; const k = `${shotOf(fr / 30)}|${i}`, h = seen.get(k) ?? {n: 0, f: fr, big: 0, scene: kk!.scene}; h.n++; h.big = Math.max(h.big, big); seen.set(k, h); }); }
+    const shot = new Map<string, {rows: number; f: number; big: number; scene: string}>();
+    for (const [k, h] of seen) if (h.n >= 10) { const s = k.split('|')[0], o = shot.get(s) ?? {rows: 0, f: h.f, big: 0, scene: h.scene}; shot.set(s, {...o, rows: o.rows + 1, f: Math.min(o.f, h.f), big: Math.max(o.big, h.big)}); }
+    for (const [s, o] of shot) out.push({kind: 'CROWD', key: s, f: o.f, msg: `scene '${o.scene}': ${o.rows} painted crowd row${o.rows > 1 ? 's' : ''} in frame, people up to ${Math.round(o.big * 100)} % of its height (max ${min * 100} %): set crowd: 'rig' and push kotaExtras`}); }
   for (const [k, l] of floatHits) if (l.length >= 5) { const [shot, name] = k.split('|'); out.push({kind: 'FLOAT', key: shot, f: l[0], msg: `${name} floats (not on the floor, a support, a wall or in a hand) for ${l.length * 2} frames`}); }
   for (const [k, l] of seatHits) if (l.length >= 5) { const [shot, who] = k.split('|'); out.push({kind: 'SEAT', key: shot, f: l[0], msg: `${who} sits but the hips are not on a seat (sinks in / floats) for ${l.length * 2} frames: use sitY()`}); }
   for (const [k, l] of hangHits) if (l.length >= 8) { const [shot, who] = k.split('|'); out.push({kind: 'HANG', key: shot, f: l[0], msg: `${who} is in the air with nothing holding them up for ${l.length * 2} frames`}); }
