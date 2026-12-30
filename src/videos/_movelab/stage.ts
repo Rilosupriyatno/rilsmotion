@@ -1,0 +1,80 @@
+// MOVE LAB showcase staging: anime acting from engine/lab/motion/moves.ts. A lookbook of the poses (side, then front),
+// the talking gestures, then one beat per ready move. Effect cues and camera shakes are lined up on the moves' marks.
+import {TOTAL, shotAt} from '../../engine/core/clock';
+import {autoGaze} from '../../engine/core/staging';
+import type {PersonP} from '../../engine/chars/rig';
+import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
+import type {CartP} from '../../engine/kits/grocery/store';
+import type {KotaProps} from '../../engine/kits/kota/kota';
+import type {Cue} from '../../engine/lab/effect/cues';
+import type {Clip, FxEvent} from '../../engine/lab/motion/clips';
+import {beamMove, powerUp, punchCombo, sealsCast, slashDash, stretchPunch, hitReact, casting, gesture, lookbook, type Gesture, type MoveClip, type PoseName} from '../../engine/lab/motion/moves';
+import {SHOT_START as S} from './timeline';
+export {TOTAL, shotAt};
+export type Stage = {people: PersonP[]; carts: CartP[]; extra: string[]; cars: CarP[]; meters: MeterP[]; things: Things; kota: KotaProps; clock: number; nStoryCars: number};
+type V = [number, number, number];
+const BLUE = '#3f9dff', GOLD = '#ffc63a', VIOLET = '#a45cff';
+const C: V = [0, 0, 5];
+
+export const SIDE_POSES: PoseName[] = ['stance', 'gather', 'beam', 'punch', 'punch2', 'chamber', 'uppercut', 'kickChamber', 'kick', 'guard', 'dodge', 'draw', 'slash', 'sheathe',
+  'slamUp', 'slamDown', 'crouch', 'scream', 'cast', 'seal1', 'seal2', 'seal3', 'seal4', 'seal5', 'land', 'winded', 'victory', 'recoil', 'rest'];
+export const FRONT_POSES: PoseName[] = ['stance', 'gather', 'beam', 'punch', 'guard', 'crouch', 'scream', 'cast', 'seal1', 'seal2', 'seal3', 'seal4', 'seal5', 'land', 'winded', 'victory', 'recoil'];
+export const GESTURES: Gesture[] = ['point', 'shrug', 'hips', 'facepalm', 'cross', 'beckon', 'rub'];
+const talk = (): MoveClip[] => { const out: MoveClip[] = []; let f = S.talk + 8;
+  for (const g of GESTURES) { const c = gesture('nara', C, f, g, {freeze: 26}); out.push(c); f = c.f1 + 6; } return out; };
+
+export const M = {
+  poses: lookbook('nara', [-0.3, 0, 5], S.poses + 6, SIDE_POSES, {freeze: 14}),
+  front: lookbook('nara', C, S.front + 6, FRONT_POSES, {freeze: 14, view: 'front'}),
+  talk: talk(),
+  beam: beamMove('nara', [-0.5, 0, 5], S.beam + 6),
+  power: powerUp('nara', C, S.power + 6, {view: 'front'}),
+  combo: punchCombo('nara', [-0.4, 0, 5], S.combo + 6),
+  seals: sealsCast('nara', C, S.seals + 6, {view: 'front'}),
+  slash: slashDash('nara', [-1.1, 0, 5], S.slash + 6),
+  stretch: stretchPunch('nara', [-0.75, 0, 5], S.stretch + 6),
+  duelA: punchCombo('tomo', [-0.75, 0, 5], S.duel + 6, {recover: false}),
+  duelB: undefined as unknown as MoveClip,
+  cast: casting('nara', [-0.2, 0, 5], S.cast + 6, {chant: 54}),
+};
+M.duelB = hitReact('nara', [0.0, 0, 5], M.duelA.marks.hit1, {dir: -1, force: 0.8});
+export const CLIPS: Clip[] = [M.poses, M.front, ...M.talk, M.beam, M.power, M.combo, M.seals, M.slash, M.stretch, M.duelA, M.duelB, M.cast];
+export const FX_EVENTS: FxEvent[] = CLIPS.flatMap((c) => c.events);
+/** release / impact frames, for the camera shakes in takes.ts */
+export const GO = {beam: M.beam.hit, power: M.power.hit, combo: M.combo.hit, seals: M.seals.hit, slash: M.slash.marks.slash, stretch: M.stretch.hit, duel: M.duelA.marks.hit1, cast: M.cast.hit};
+
+// effect cues hang on the marks: the act never counts frames by hand
+const hands = (c: MoveClip, dx: number, y: number) => (f: number): V => { const p = c.pos(f); return [p[0] + dx, p[1] + y, p[2] + 0.2]; };
+export const EFFECTS: Cue[] = [
+  {kind: 'dim', f0: M.beam.marks.charge - 10, f1: M.beam.f1 - 6, at: C, k: 0.7, attack: 20, release: 8},
+  {kind: 'charge', f0: M.beam.marks.charge, f1: GO.beam, at: hands(M.beam, -0.2, 0.42), color: BLUE, still: 8, radius: 0.9},
+  {kind: 'light', f0: GO.beam, f1: GO.beam + 40, at: hands(M.beam, 0.55, 0.65), color: BLUE, i: 2, orb: 0.09, attack: 1, release: 14},
+  {kind: 'shock', f0: GO.beam, f1: GO.beam + 24, at: hands(M.beam, 0.6, 0.6), color: BLUE, radius: 3, amp: 30, impact: true},
+  {kind: 'dim', f0: M.power.marks.gather, f1: M.power.f1 - 4, at: C, k: 0.72, attack: 24, release: 8},
+  {kind: 'aura', f0: M.power.marks.gather + 10, f1: M.power.f1 - 6, at: C, color: GOLD, w: 1.9, h: 2.6, attack: 30, strands: 7},
+  {kind: 'shock', f0: GO.power, f1: GO.power + 26, at: [0, 0.5, 5], color: GOLD, radius: 4, amp: 36, impact: true},
+  {kind: 'light', f0: GO.seals, f1: GO.seals + 30, at: [0.0, 0.75, 5.6], color: VIOLET, i: 1.6, orb: 0.06, attack: 1, release: 14},
+  {kind: 'shock', f0: GO.slash, f1: GO.slash + 20, at: (f) => M.slash.pos(f), color: '#e8f4ff', radius: 2.5, amp: 22, ground: false},
+  {kind: 'flow', f0: M.cast.marks.chant + 6, f1: GO.cast + 20, at: [-0.2, 0.2, 5], color: VIOLET, n: 10, radius: 0.9},
+  {kind: 'light', f0: GO.cast, f1: GO.cast + 26, at: hands(M.cast, 0.55, 0.78), color: VIOLET, i: 1.9, orb: 0.08, attack: 1, release: 14},
+];
+
+const live = (c: Clip, f: number, a: number, b: number) => (f >= a && f < b ? [c.at(f) as PersonP] : []);
+export function stage(f: number): Stage {
+  const s = shotAt(f), P: PersonP[] = [], kota: KotaProps = {scene: 'gang'}, end = (n: string) => S[n] + 9999;
+  switch (s.name) {
+    case 'poses': P.push(...live(M.poses, f, 0, end('poses'))); break;
+    case 'front': P.push(...live(M.front, f, 0, end('front'))); break;
+    case 'talk': { const c = M.talk.find((g, i) => f < (M.talk[i + 1]?.f0 ?? 1e9)) ?? M.talk[0]; P.push({...(c.at(f) as PersonP), gaze: 'cam'}); break; }
+    case 'beam': P.push(M.beam.at(f)); break;
+    case 'power': P.push(M.power.at(f)); break;
+    case 'combo': P.push(M.combo.at(f)); break;
+    case 'seals': P.push(M.seals.at(f)); break;
+    case 'slash': P.push(M.slash.at(f)); break;
+    case 'stretch': P.push(M.stretch.at(f)); break;
+    case 'duel': P.push(M.duelA.at(f), {...M.duelB.at(f)}); break;
+    default: P.push(M.cast.at(f));
+  }
+  autoGaze(P, []);
+  return {people: P, carts: [], extra: [], cars: [], meters: [], things: {}, kota, clock: 9, nStoryCars: 0};
+}
