@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import {lookToon, type Tod} from '../../look/look';
 import type {V3} from '../../core/clock';
 import {Card, Ring, Bubble} from '../layer2d/layer2d';
+import {Ground} from '../layer2d/blend';
 import * as P2 from '../layer2d/paint2d';
 import {TownSet, TOWN_CROWDS, type CrowdCard, type TownScene, type CatP} from './kotaTown';
 import {RumahSet, rumahSupports, type RumahProps} from './kotaRumah';
@@ -306,7 +307,7 @@ const Pinisi: React.FC<{p: V3; ry?: number; f: number}> = ({p, ry = 0, f}) => (
 );
 
 // ---------- scenes ----------
-const ground = (mat: THREE.Material, w = 40, d = 26) => <mesh geometry={box} material={mat} position={[0, -0.06, 6]} scale={[w, 0.12, d]} receiveShadow />;
+const ground = (mat: THREE.Material, w = 40, d = 26, to?: number) => <Ground m={mat} w={w} d={d} to={to} />;
 /** Every 2D card a kota scene draws (one source of truth: the scenes render from it, the DEPTH gate reads it). Rule: near the camera = 3D, far = 2D - a card inside ~8 m of a camera that frames it fails DEPTH. */
 export type CardSpec = {p: V3; h: number; draw: keyof typeof D; ry?: number; flip?: boolean; sway?: number; seed?: number};
 export const KOTA_CARDS: Partial<Record<KotaScene, CardSpec[]>> = {};   // near dressing is 3D now (NEAR3D); add a card here only for far dressing
@@ -385,7 +386,7 @@ const Home: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
 );
 const Terrace: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
   <group>
-    {ground(MAT.grass, 30, 22)}
+    {ground(MAT.grass, 30, 22, -6.5)}
     <Ring c={[0, 0, 8]} r={14} h={9} y0={-0.05} a0={-1.25} a1={1.25} draw={k.night || (k.rain ?? 0) > 0.3 ? D.cityNight : D.city} repeat={1} />
     <mesh geometry={box} material={MAT.brick} position={[0, 1.6, 1.2]} scale={[12, 3.2, 0.3]} receiveShadow />
     <mesh geometry={box} material={MAT.woodDark} position={[1.6, 1.1, 1.38]} scale={[1.1, 2.2, 0.06]} />
@@ -472,8 +473,8 @@ const Sky: React.FC<{k: KotaProps; f: number}> = ({k, f}) => {
 };
 const Field: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
   <group>
-    {ground(MAT.grass, 50, 30)}
-    <Ring c={[0, 0, 6]} r={20} h={10} y0={-0.05} a0={-1.3} a1={1.3} draw={D.city} repeat={1} />
+    {ground(MAT.grass, 50, 30, -14.5)}
+    <Ring c={[0, 0, 6]} r={20} h={10} y0={-0.05} a0={-1.3} a1={1.3} draw={D.city} repeat={1} air={0.8} />
     {cards('field', f)}
   </group>
 );

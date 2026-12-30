@@ -3,8 +3,8 @@
 // function and gives a lot of detail: skylines, hills, crowds, clutter, trees, banners. The rule of thumb:
 //   foreground + everything characters touch  -> 3D (they cast shadows, the camera can move around them)
 //   midground / background dressing          -> 2D cards (Card, or Ring for a curved panorama behind everything)
-// Cards use the same toon material as the 3D set, so the scene's light, MOOD (eclipse/night) and fog darken them too.
-// The ink pass outlines their silhouettes because they are alpha-tested; the camera's depth of field blurs the far ones.
+// Cards use the same toon material as the 3D set, so the scene's light, MOOD (eclipse/night) and fog darken them too, and the camera's depth of
+// field blurs the far ones. The ink pass skips them: their outlines are painted. How they are tied into the 3D world (shadows, ink, air, ground): blend.tsx
 //
 //   <Card p={[x, 0, z]} h={3} draw={paint2d.cypress()} />                 painted in code (see paint2d.ts)
 //   <Card p={[x, 0, z]} h={3} img="art/house.png" />                       a PNG with alpha in public/ (hand-made art)
@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import {staticFile, delayRender, continueRender} from 'remotion';
 import {lookToon} from '../../look/look';
 import {bubble} from './paint2d';
+import {BLEND, Contact, patchPainted, readBackground} from './blend';
 import type {V3} from '../../core/clock';
 
 /** a painter: draws into a canvas of size w x h (transparent background); px = canvas size */
@@ -50,6 +51,7 @@ const matOf = (t: THREE.Texture, unlit = false) => {
   if (!m) {
     m = unlit ? new THREE.MeshBasicMaterial({map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide, fog: false})
       : lookToon({map: t, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide});
+    if (BLEND && !unlit) patchPainted(m);
     matCache.set(key, m);
   }
   return m;
@@ -73,18 +75,20 @@ export type CardP = {
   sway?: number; f?: number;     // gentle wind sway in degrees (trees, banners, crowds); needs the frame f
   seed?: number;                 // phase offset for the sway
   unlit?: boolean;               // ignore scene light, MOOD and fog (comic text that must read at night)
+  shadow?: boolean;              // false = no sun shadow and no contact shadow (a picture on a wall, a cloud). Default: both; the contact only for what stands lower than 0.3 m
 };
-export const Card: React.FC<CardP> = ({p, h, draw, img, ry = 0, face, flip, sway = 0, f = 0, seed = 0, unlit}) => {
+export const Card: React.FC<CardP> = ({p, h, draw, img, ry = 0, face, flip, sway = 0, f = 0, seed = 0, unlit, shadow = !unlit}) => {
   const painted = useMemo(() => (draw && typeof document !== 'undefined' ? paintTex(draw) : null), [draw?.id]);
   const loaded = useImgTex(img), ref = useRef<THREE.Mesh>(null);
   const t = painted ?? loaded;
   if (!t) return null;
   const img0 = t.image as {width: number; height: number}, aspect = img0.width / img0.height;
   const rz = sway ? (Math.sin(f * 0.05 + seed * 1.7) * sway * Math.PI) / 180 : 0;
-  return (
-    <mesh ref={ref} geometry={plane} material={matOf(t, unlit)} position={p} rotation={[0, ry, rz]} scale={[h * aspect * (flip ? -1 : 1), h, 1]}
+  const card = (
+    <mesh ref={ref} geometry={plane} material={matOf(t, unlit)} position={p} rotation={[0, ry, rz]} scale={[h * aspect * (flip ? -1 : 1), h, 1]} castShadow={BLEND && shadow}
       onBeforeRender={face ? (_r, _s, cam) => ref.current && faceCam(ref.current, cam) : undefined} />
   );
+  return BLEND && shadow && !face && p[1] < 0.3 ? <>{card}<Contact p={p} w={h * aspect} ry={ry} /></> : card;
 };
 
 /** a comic balloon / sound effect (paint2d.bubble) standing at p (bottom centre), turned to the camera, unlit.
@@ -95,8 +99,9 @@ export const Bubble: React.FC<{p: V3; text: string; kind?: 'say' | 'think' | 'sf
   return <Card p={p} h={h * pop} draw={bubble(text, kind)} face unlit />;
 };
 
-/** a curved painted backdrop: a cylinder segment (angles a0..a1 rad, 0 = toward -z) around c, seen from inside */
-export const Ring: React.FC<{c?: V3; r: number; h: number; y0?: number; a0: number; a1: number; draw: Painter; repeat?: number}> = ({c = [0, 0, 0], r, h, y0 = 0, a0, a1, draw, repeat = 1}) => {
+/** a curved painted backdrop: a cylinder segment (angles a0..a1 rad, 0 = toward -z) around c, seen from inside. air 0..1 = haze on a far outdoor
+ *  backdrop by day; its top edge melts into the sky (blend.tsx). Leave it out indoors and at night. Let the floor reach it: <Ground to={c[2] - r} /> */
+export const Ring: React.FC<{c?: V3; r: number; h: number; y0?: number; a0: number; a1: number; draw: Painter; repeat?: number; air?: number}> = ({c = [0, 0, 0], r, h, y0 = 0, a0, a1, draw, repeat = 1, air = 0}) => {
   const geo = useMemo(() => {
     // three's cylinder: theta 0 = +z, growing toward +x. Angle 0 here = straight ahead of a camera looking down -z.
     const g = new THREE.CylinderGeometry(r, r, h, 64, 1, true, Math.PI + a0, a1 - a0).translate(0, h / 2, 0);
@@ -106,8 +111,8 @@ export const Ring: React.FC<{c?: V3; r: number; h: number; y0?: number; a0: numb
   const mat = useMemo(() => {
     if (typeof document === 'undefined') return null;
     const t = paintTex(draw, repeat);
-    const m = lookToon({map: t, transparent: true, alphaTest: 0.5, side: THREE.BackSide}); return m;
-  }, [draw.id, repeat]);
+    const m = lookToon({map: t, transparent: true, alphaTest: 0.5, side: THREE.BackSide}); return BLEND ? patchPainted(m, air) : m;
+  }, [draw.id, repeat, air]);
   if (!mat) return null;
-  return <mesh geometry={geo} material={mat} position={[c[0], c[1] + y0, c[2]]} />;
+  return <mesh geometry={geo} material={mat} position={[c[0], c[1] + y0, c[2]]} onBeforeRender={air ? (_r, scene) => readBackground(scene as THREE.Scene) : undefined} />;
 };

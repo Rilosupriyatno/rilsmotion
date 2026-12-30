@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import {lookToon, type Tod} from '../../look/look';
 import type {V3} from '../../core/clock';
 import {Card, Ring, Bubble} from '../layer2d/layer2d';
+import {Ground} from '../layer2d/blend';
 import * as P2 from '../layer2d/paint2d';
 
 export type ManorScene = 'dining' | 'kitchen' | 'hall' | 'street' | 'gallery' | 'cafe';
@@ -611,7 +612,7 @@ const StreetLamp: React.FC<{p: V3}> = ({p}) => (
 /** night street outside the manor gate: cobbles, the painted street Ring, cypress cards, two lamps */
 const Street: React.FC<{f: number}> = ({f}) => (
   <group>
-    <mesh geometry={box} material={MAT.cobble} position={[0, -0.06, 6]} scale={[30, 0.12, 24]} receiveShadow />
+    <Ground m={MAT.cobble} w={30} d={24} to={-8.5} />
     <Ring c={[0, 0, 8]} r={16} h={9} y0={-0.05} a0={-1.25} a1={1.25} draw={D.night} repeat={1} />
     <Card p={[-5.2, 0, 2.5]} h={3.2} draw={D.treeA} ry={0.3} sway={0.03} f={f} seed={4} />
     <Card p={[5.6, 0, 3.0]} h={3.0} draw={D.treeB} ry={-0.3} sway={0.03} f={f} seed={6} />
@@ -665,7 +666,7 @@ const Gallery: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
 /** afternoon café across from the museum: pavement, painted street Ring with the museum facade, the table and chairs */
 const Cafe: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
   <group>
-    <mesh geometry={box} material={MAT.pave} position={[0, -0.06, 6]} scale={[30, 0.12, 24]} receiveShadow />
+    <Ground m={MAT.pave} w={30} d={24} to={-7.5} />
     <Ring c={[0, 0, 8]} r={15} h={9} y0={-0.05} a0={-1.25} a1={1.25} draw={D4.street} repeat={1} />
     <Card p={[-5.0, 0, 3.0]} h={3.0} draw={D4.treeA} ry={0.3} sway={0.03} f={f} seed={4} />
     <Card p={[5.4, 0, 3.4]} h={2.6} draw={D4.treeB} ry={-0.3} sway={0.03} f={f} seed={6} />

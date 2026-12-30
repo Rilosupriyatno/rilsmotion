@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import {lookToon} from '../../look/look';
 import type {V3} from '../../core/clock';
 import {Ring} from '../layer2d/layer2d';
+import {Ground} from '../layer2d/blend';
 import * as P2 from '../layer2d/paint2d';
 
 export type AlunScene = 'alun' | 'warung' | 'menara';
@@ -120,7 +121,7 @@ export const Fireworks: React.FC<{list: FireworkP[]}> = ({list}) => (
 export const AlunSet: React.FC<{scene: AlunScene; a: AlunProps; f: number}> = ({scene, a, f}) => {
   if (scene === 'alun') return <group>
     <NightSky />
-    <mesh geometry={box} material={MAT.paving} position={[0, -0.06, 6]} scale={[44, 0.12, 30]} receiveShadow />
+    <Ground m={MAT.paving} w={44} d={30} to={-14.5} />
     {D && <Ring c={[0, 0, 8]} r={22} h={13} y0={-0.05} a0={-1.35} a1={1.35} draw={D.cityNight} repeat={2} />}
     <ClockTower p={[5.5, 0, -6]} clock={a.clock ?? 0} />
     {/* the committee stage */}
@@ -149,7 +150,7 @@ export const AlunSet: React.FC<{scene: AlunScene; a: AlunProps; f: number}> = ({
   </group>;
   if (scene === 'warung') return <group>
     <NightSky />
-    <mesh geometry={box} material={MAT.paving} position={[0, -0.06, 6]} scale={[30, 0.12, 22]} receiveShadow />
+    <Ground m={MAT.paving} w={30} d={22} to={-6.5} />
     {D && <Ring c={[0, 0, 8]} r={14} h={10} y0={-0.05} a0={-1.3} a1={1.3} draw={D.cityNight} repeat={1} />}
     {/* the food cart: body, counter, roof, the stove with its flame, jars of salt and coins */}
     <mesh geometry={box} material={MAT.cart} position={[0, 0.5, 1.6]} scale={[2.6, 1.0, 1.0]} castShadow receiveShadow />

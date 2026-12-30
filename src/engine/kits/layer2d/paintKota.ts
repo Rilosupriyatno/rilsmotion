@@ -102,6 +102,37 @@ export const kampungStreet = (seed = 1, dusk = false): Painter => ({id: `kampung
   g.beginPath(); for (let px = 200; px < w - 700; px += 700) { g.moveTo(px + 9, h * 0.1); g.quadraticCurveTo(px + 359, h * 0.2, px + 709, h * 0.1); } g.lineWidth = 4; g.strokeStyle = INK; g.stroke();
 }});
 
+/** kampung street Ring to the scale of the cast (a door 1.9 m, eaves 2.9 m; on 10 m of Ring height = 102 px per metre): houses with a plinth, a porch
+ *  shadow, shutters and roof tiles, trees and a paler second row behind them. Before it the doors were 4.5 m high and the street read as a fence of panels */
+export const kampungRow = (seed = 1, dusk = false): Painter => ({id: `kampungRow:${seed}:${dusk}`, px: [4096, 1024], draw: (g, w, h) => {
+  const r = rng(seed), m = h / 10, mx = m * 1.26, y = (metres: number) => h - metres * m;   // mx: 2 repeats over 65 m of arc
+  sky(g, w, h, r, dusk);
+  // far row: roofs and trees, paler, thin ink
+  for (let x = -80; x < w + 80; x += 170 + r() * 150) { const t = 3.6 + r() * 1.4; blob(g, x, y(t - 0.9), 100 + r() * 50, 74 + r() * 26); ink(g, pick(r, dusk ? ['#5a6a5a', '#64705a'] : ['#9cc09a', '#8cb48e', '#a8c8a0']), 2); }
+  for (let x = 40; x < w - 260; x += 330 + r() * 220) { const bw = 250 + r() * 90, t = 3.5 + r() * 0.6; poly(g, [x - 18, y(t), x + bw * 0.25, y(t + 1.1), x + bw * 0.75, y(t + 1.1), x + bw + 18, y(t)]); ink(g, pick(r, ['#c89a88', '#b88e82', '#c4a490']), 2); rect(g, x, y(t), bw, 4 * m); ink(g, pick(r, ['#dcd8d0', '#d8ccb8', '#c8d4cc']), 2); }
+  rect(g, 0, y(2.2), w, 2.2 * m); g.fillStyle = dusk ? '#4e5a4c' : '#7ea47a'; g.fill();   // hedges close the gaps between the houses
+  for (let x = 0; x < w; x += 46) { blob(g, x + r() * 20, y(2.15 + r() * 0.25), 34, 22); g.fillStyle = dusk ? '#4e5a4c' : pick(r, ['#7ea47a', '#8ab084', '#74996f']); g.fill(); }
+  let x = 24;
+  while (x < w - 420) {
+    const bw = (3.9 + r() * 1.9) * mx, eave = 2.7 + r() * 0.35, top = y(eave), wall = pick(r, ['#efe4cf', '#e6cfa2', '#b9d4c6', '#ecc4ae', '#cfd8ea']), roof = pick(r, ['#c0603e', '#b0522f', '#8f4e3c']);
+    rect(g, x, top, bw, h - top); ink(g, wall, 4); rect(g, x, y(0.55), bw, 0.55 * m); g.fillStyle = 'rgba(70,48,52,.28)'; g.fill();   // painted plinth
+    const door = x + bw * (r() > 0.5 ? 0.12 : 0.66), dw = 0.85 * mx, col = pick(r, ['#8a5a32', '#2f6f73', '#6a4526', '#3f6a8a']);
+    rect(g, door, y(1.95), dw, 1.95 * m); ink(g, col, 4); rect(g, door + dw * 0.18, y(1.75), dw * 0.64, 0.7 * m); g.fillStyle = 'rgba(255,255,255,.16)'; g.fill(); blob(g, door + dw * 0.82, y(0.95), 4, 4); g.fillStyle = '#e2b84a'; g.fill();
+    for (let wx = x + bw * 0.1; wx < x + bw - 1.15 * mx; wx += 1.45 * mx) { if (wx + 1.05 * mx > door - 10 && wx < door + dw + 10) continue;   // windows with a sill and a glazing bar
+      rect(g, wx, y(1.95), 0.95 * mx, 1.0 * m); ink(g, dusk && r() > 0.4 ? '#f2c878' : '#5f7f9c', 4); rect(g, wx + 0.44 * mx, y(1.95), 6, m); g.fillStyle = '#efe6d4'; g.fill(); rect(g, wx - 8, y(0.95), 0.95 * mx + 16, 12); ink(g, '#d8ccb4', 3); }
+    if (r() > 0.6) sign(g, x + bw * 0.28, top + 12, bw * 0.44, 38, pick(r, ['WARUNG', 'PULSA', 'BENGKEL', 'JAHIT']), pick(r, ['#c8352c', '#2f6f73', '#d89a30']));
+    g.fillStyle = 'rgba(36,23,38,.26)'; g.fillRect(x, top, bw, 0.34 * m);   // the eave's shadow on the wall
+    shade(g, x, top, bw * 0.12, h - top, 0.12);
+    const rt = y(eave + 1.25 + r() * 0.35); poly(g, [x - 34, top + 8, x + bw * 0.2, rt, x + bw * 0.8, rt, x + bw + 34, top + 8]); ink(g, roof, 4);
+    g.save(); g.clip(); g.strokeStyle = 'rgba(60,24,20,.28)'; g.lineWidth = 3; for (let yy = rt + 16; yy < top + 8; yy += 18) { g.beginPath(); g.moveTo(x - 40, yy); g.lineTo(x + bw + 40, yy); g.stroke(); } g.fillStyle = 'rgba(36,23,38,.14)'; g.fillRect(x - 40, rt, bw * 0.34, h); g.restore();
+    const px = x + bw + 0.35 * mx; if (r() > 0.4) { rect(g, px - 14, y(0.42), 28, 0.42 * m); ink(g, '#b8602e', 3); blob(g, px, y(0.78), 34, 38); ink(g, '#4f8a42', 3); }
+    x += bw + (0.7 + r() * 0.7) * mx;
+  }
+  for (let p = 200; p < w; p += 820) { rect(g, p, y(6.4), 11, 6.4 * m); ink(g, '#77757c', 2); rect(g, p - 40, y(6.1), 91, 7); ink(g, '#77757c', 2); }
+  g.beginPath(); for (let p = 200; p < w - 820; p += 820) { g.moveTo(p + 5, y(6.1)); g.quadraticCurveTo(p + 415, y(5.3), p + 825, y(6.1)); } g.lineWidth = 2; g.strokeStyle = INK; g.stroke();
+  const base = g.createLinearGradient(0, y(0.5), 0, h); base.addColorStop(0, 'rgba(36,23,38,0)'); base.addColorStop(1, 'rgba(36,23,38,.34)'); g.fillStyle = base; g.fillRect(0, y(0.5), w, 0.5 * m);   // where wall meets road
+}});
+
 /** the perfume kiosk's back board: shelves of little bottles and a hand-painted banner */
 export const kioskBoard = (seed = 1): Painter => ({id: `kioskBoard:${seed}`, px: [1024, 768], draw: (g, w, h) => {
   const r = rng(seed);

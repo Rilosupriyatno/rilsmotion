@@ -25,12 +25,16 @@ Need an engine kit to be different? Don't edit it: copy its folder to `src/kits/
 | Far dressing that nobody passes | `Card`. Close to the lens it reads as a paper cut-out (gate DEPTH) |
 | People | always rigs (`kotaExtras`, extras.md), never painted (gate CROWD) |
 
-What gives a painted backdrop away, in the order you notice it. Check these on a still:
-1. **The floor stops before the Ring** and a strip of empty background shows between them. The floor has to reach `z = c[2] - r` of the Ring.
-2. **Wrong scale.** The cast is about 1.45 m tall: a door is 1.9 m, eaves 2.7-3 m. A Ring of 10 m height painted on 1024 px has 102 px per metre.
-   Across, the px per metre are `repeat * 4096 / (r * (a1 - a0))`.
-3. **As strong as the foreground.** Paint far things paler and less saturated, with thinner ink. The ink pass fades with distance on 3D things and skips cards and Rings.
-4. **No shadow.** A `Card` throws none and has no contact shadow. That is one more reason to build near things in 3D.
+What gives a painted backdrop away, in the order you notice it, and what `layer2d/blend.tsx` does about it (on by default):
+| Give-away | Fix |
+|---|---|
+| The floor stops before the Ring: a strip of empty background between them | Yours: `<Ground m={...} w={60} d={40} to={c[2] - r - 0.5} />`, the floor runs on to the Ring and its tiles stay where they were |
+| Wrong scale | Yours, in the painter: the cast is about 1.45 m tall, a door 1.9 m, eaves 2.7-3 m. A Ring of 10 m height on 1024 px has 102 px per metre; across it is `repeat * 4096 / (r * (a1 - a0))`. Example: `kampungRow` in paintKota.ts |
+| As strong as the foreground | `air={0.5..0.8}` on a far outdoor Ring by day: haze and less colour with distance, and the top edge melts into the sky. Not indoors, not at night |
+| Black outlines at 25 m, where the ink of 3D things has faded | automatic: painted ink fades with distance too |
+| No shadow under a Card | automatic: sun shadow and contact shadow; `shadow={false}` for a picture on a wall or a cloud |
+
+An act that has to keep its approved picture: `export const BLEND_2D = false;` in its look.ts (one render: `--props='{"blend2d":false}'`). Then every pixel is as before.
 
 ## Build a set
 1. Look first: `kota` has 15 scenes (list at the top of `kota/kota.tsx`), and a new prop in one of them is less work than a new set.

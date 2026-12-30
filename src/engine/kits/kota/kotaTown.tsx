@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import {lookToon} from '../../look/look';
 import type {V3} from '../../core/clock';
 import {Card, Ring} from '../layer2d/layer2d';
+import {BLEND, Ground} from '../layer2d/blend';
 import * as P2 from '../layer2d/paint2d';
 import * as PK from '../layer2d/paintKota';
 
@@ -155,7 +156,7 @@ const Kiosk: React.FC<{p: V3; ry?: number; empty?: boolean; peels?: boolean}> = 
       </group>
     ))}
     {peels && Array.from({length: 6}, (_, i) => <mesh key={'p' + i} geometry={sph} material={MAT.peel} position={[-0.7 + i * 0.28, 1.03, 0.16 + (i % 2) * 0.1]} rotation={[0, i, 0]} scale={[0.16, 0.05, 0.12]} />)}
-    <Card p={[0, 1.0, -0.36]} h={1.3} draw={PK.kioskBoard(1)} />
+    <Card shadow={false} p={[0, 1.0, -0.36]} h={1.3} draw={PK.kioskBoard(1)} />
     {[-0.9, 0.9].map((x) => <mesh key={x} geometry={cyl} material={MAT.woodDark} position={[x, 1.2, -0.35]} scale={[0.06, 2.4, 0.06]} />)}
     <mesh geometry={box} material={MAT.cloth} position={[0, 2.4, 0.05]} rotation={[0.3, 0, 0]} scale={[2.1, 0.06, 1.1]} castShadow />
   </group>
@@ -262,7 +263,7 @@ const Canopy: React.FC<{z: number}> = ({z}) => (
 
 const D = typeof document === 'undefined' ? null as any : {
   pasar: PK.pasarRow(4), station: PK.stationHall(3), stationDusk: PK.stationHall(3, true), train: PK.trainWall(2), trainDusk: PK.trainWall(2, true),
-  gang: PK.kampungStreet(5), gangDusk: PK.kampungStreet(5, true),
+  gang: BLEND ? PK.kampungRow(5) : PK.kampungStreet(5), gangDusk: BLEND ? PK.kampungRow(5, true) : PK.kampungStreet(5, true),
   shoppers: P2.crowd({seed: 41, n: 10, tunics: ['#c8352c', '#2f6f73', '#e2a640', '#3a5a9a', '#f4ead6', '#8a3a5a'], mood: 'calm'}),
   commuters: P2.crowd({seed: 9, n: 8, tunics: ['#3a5a9a', '#efe0c0', '#2f6f73', '#8a5a32'], mood: 'calm'}),
   pots: P2.potPlants(7, 5), palm: P2.palm(6), palmB: P2.palm(9), clutter: P2.clutter({seed: 12, n: 8}), clutterB: P2.clutter({seed: 19, n: 6}),
@@ -270,7 +271,7 @@ const D = typeof document === 'undefined' ? null as any : {
   kids: P2.crowd({seed: 17, n: 6, tunics: ['#e2a640', '#3a5a9a', '#c8352c', '#5aa05a'], mood: 'cheer'}),
   flags: P2.bunting({seed: 4, n: 16, cols: ['#d8382c', '#f6f0e4']}),
 };
-const ground = (mat: THREE.Material, w = 40, d = 26, z = 6) => <mesh geometry={box} material={mat} position={[0, -0.06, z]} scale={[w, 0.12, d]} receiveShadow />;
+const ground = (mat: THREE.Material, w = 40, d = 26, z = 6, to?: number) => <Ground m={mat} w={w} d={d} z={z} to={to} />;
 
 /** The painted crowd rows of the town scenes (n flat people each). One source of truth: the scene draws them from here and the CROWD gate reads it.
  *  Old look only: new work sets `crowd: 'rig'` on the kota props and stages kotaExtras instead. */
@@ -294,8 +295,8 @@ export type TownProps = {
 export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
   <group>
     {k.scene === 'pasar' && <group>
-      {ground(MAT.paveMarket, 60, 40)}
-      <Ring c={[0, 0, 6]} r={26} h={11} y0={-0.05} a0={-1.35} a1={1.35} draw={D.pasar} repeat={2} />
+      {ground(MAT.paveMarket, 60, 40, 6, -20.5)}
+      <Ring c={[0, 0, 6]} r={26} h={11} y0={-0.05} a0={-1.35} a1={1.35} draw={D.pasar} repeat={2} air={0.5} />
       <Gapura p={[0, 0, -4.5]} />
       <FruitStall p={[-3.6, 0, 2.6]} ry={0.25} />
       <FruitStall p={[-7.4, 0, 1.4]} ry={0.45} />
@@ -316,7 +317,7 @@ export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
       <mesh geometry={box} material={MAT.gutter} position={[0, -0.5, -0.6]} scale={[40, 0.6, 4]} />
       <Carriage p={[0, -0.6, -0.6]} />
       <Canopy z={2.6} />
-      <Ring c={[0, 0, 6]} r={24} h={10} y0={-0.6} a0={-1.3} a1={1.3} draw={k.dusk ? D.stationDusk : D.station} repeat={2} />
+      <Ring c={[0, 0, 6]} r={24} h={10} y0={-0.6} a0={-1.3} a1={1.3} draw={k.dusk ? D.stationDusk : D.station} repeat={2} air={k.dusk ? 0 : 0.8} />
       <Bench p={[-3.6, 0, 3.4]} />
       <Bench p={[4.2, 0, 3.4]} />
       <PotPlant p={[-5.6, 0, 4.2]} /> <PotPlant p={[6.0, 0, 4.4]} s={0.9} />
@@ -328,11 +329,11 @@ export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
       {[-2.4, 0, 2.4].map((x) => <SeatRow key={x} p={[x, 0, 1.2]} />)}
     </group>}
     {k.scene === 'gang' && <group>
-      {ground(MAT.asphaltT, 60, 40)}
+      {ground(MAT.asphaltT, 60, 40, 6, -18.5)}
       <mesh geometry={box} material={MAT.paveWalk} position={[0, 0.06, 1.2]} scale={[60, 0.12, 2.0]} receiveShadow />
       <mesh geometry={box} material={MAT.curb} position={[0, 0.07, 2.25]} scale={[60, 0.14, 0.12]} />
       <mesh geometry={box} material={MAT.lane} position={[0, 0.005, 7.4]} scale={[60, 0.02, 0.12]} />
-      <Ring c={[0, 0, 6]} r={24} h={10} y0={-0.05} a0={-1.35} a1={1.35} draw={k.dusk ? D.gangDusk : D.gang} repeat={2} />
+      <Ring c={[0, 0, 6]} r={24} h={10} y0={-0.05} a0={-1.35} a1={1.35} draw={k.dusk ? D.gangDusk : D.gang} repeat={2} air={k.dusk ? 0 : 0.65} />
       <Gapura p={[0, 0, -6]} />
       <Fence p={[-4.6, 0, 0.6]} w={4} /> <Fence p={[4.8, 0, 0.6]} w={4} />
       <PotPlant p={[-2.2, 0.12, 1.2]} /> <PotPlant p={[2.4, 0.12, 1.3]} s={1.1} /> <PotPlant p={[-7.0, 0.12, 1.4]} s={0.9} />
