@@ -9,6 +9,7 @@ import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
 import type {KotaProps} from '../../engine/kits/kota/kota';
 import type {Cue} from '../../engine/lab/effect/cues';
+import {impactOf} from '../../engine/lab/effect/impact';
 import {stepCues} from '../../engine/lab/effect/moves';
 import {flash, gait, type Clip, type FxEvent} from '../../engine/lab/motion/clips';
 import {beamMove, powerUp, punchCombo, sealsCast, slashDash, stretchPunch, handAt, hitReact, casting, gesture, lookbook, type Gesture, type MoveClip, type PoseName} from '../../engine/lab/motion/moves';
@@ -66,6 +67,7 @@ export const EFFECTS: Cue[] = ([
   {kind: 'flow', f0: M.cast.marks.chant + 6, f1: GO.cast + 20, at: [at(M.cast)[0], 0.2, 5], color: VIOLET, n: 10, radius: 0.9 * K},
   {kind: 'light', f0: GO.cast, f1: GO.cast + 26, at: handAt(M.cast, 'R', [0.1 * K, 0, 0.1]), color: VIOLET, i: 1.9, orb: 0.08 * K, attack: 1, release: 14},
   ...AIM.map((q, i): Cue => ({kind: 'light', f0: S.aim + 4 + i * 56, f1: S.aim + 56 + i * 56, at: q, color: GOLD, i: 0.8, range: 1.2, orb: 0.07, attack: 4, release: 6})),
+  ...impactOf(M.duelB, {color: GOLD}), ...impactOf(M.stop, {color: GOLD, streaks: false}),   // blows that land, on a body: no mark
   ...stepCues(M.swift, {color: VIOLET}),
 ] as Cue[]).map((c) => ({...c, body: true}));
 

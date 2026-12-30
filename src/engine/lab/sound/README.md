@@ -24,7 +24,7 @@ Left out = off, so an act mixed before this stays as it was. New acts: switch it
 | `seal` | hand signs of `sealMove` | a flick and a small tock per sign, a little higher each time | `paper/card`, `tock/wood` |
 | `circle`, `bolt`, `ice`, `shimmer` | `circle`, `bolt`, `frost`, `flow` | | `magic/cast`, `thunder/crack`, `ice/crack`, `sparkle/magic` |
 
-`dim`, `light`, `haze`, `burn`, `crack` and `debris` are silent. Of several blows within 5 frames only the strongest is heard.
+`dim`, `light`, `haze`, the marks (`burn`, `crack`, `scorch`), `debris`, `hit`, `sparks` and `streaks` are silent (a blow is heard by its `shock`). Of several blows within 5 frames only the strongest is heard.
 
 ## Blows: `"hits": true`
 Every fist and foot that lands: a whoosh that ends in the contact, then thud and crack in layers on the very frame of the contact. Its own key next to `"power"`, with the same values (`true`, `false`, or an object), and off when left out,

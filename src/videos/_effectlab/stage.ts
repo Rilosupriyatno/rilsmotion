@@ -1,6 +1,6 @@
 // Ships with the engine: update_engine.py keeps it current. Don't edit it in a project; copy it under another name.
 // EFFECT LAB showcase staging: one beat per effect (engine/lab/effect/README.md), then all nine in one power move, then seven power moves with their own bodies (moves.ts), first from the side,
-// then turned to the camera by somebody else. Last: a run into a flash step, and an aura that goes with her through a flash step, cuts and a run.
+// then turned to the camera by somebody else. Last: a run into a flash step, and an aura that goes with her through a flash step, cuts and a run; what blows leave behind.
 import {TOTAL, shotAt} from '../../engine/core/clock';
 import {autoGaze} from '../../engine/core/staging';
 import {CHILD, LEAD, LEAD_K, PARTNER, PARTNER_K} from '../../engine/core/showcase';
@@ -10,12 +10,13 @@ import type {CartP} from '../../engine/kits/grocery/store';
 import {kotaExtras, type KotaProps} from '../../engine/kits/kota/kota';
 import {type Cue, windUp} from '../../engine/lab/effect/cues';
 import {beamMove, flashMove, powerMove, punchMove, sealMove, slashMove, spellMove, stepCues} from '../../engine/lab/effect/moves';
+import {impact, impactOf} from '../../engine/lab/effect/impact';
 import type {Extras} from '../../engine/core/crowd';
 import {reactTo} from '../../engine/lab/effect/react';
-import {chain, type FxEvent, gait} from '../../engine/lab/motion/clips';
-import {handAt, pose} from '../../engine/lab/motion/moves';
+import {chain, flash, type FxEvent, gait} from '../../engine/lab/motion/clips';
+import {pose, punchCombo} from '../../engine/lab/motion/moves';
 import {SHOT_START as S} from './timeline';
-import {SLAB, WALL} from './solids';
+import {SLAB, WALL, WALL_BOX} from './solids';
 export {TOTAL, shotAt};
 export type Stage = {people: PersonP[]; carts: CartP[]; extra: string[]; cars: CarP[]; meters: MeterP[]; things: Things; kota: KotaProps; clock: number; nStoryCars: number};
 type V = [number, number, number];
@@ -40,9 +41,12 @@ type MoveName = keyof typeof M;
 const FROM: V = [-0.2, 0, 5], RUN = gait(LEAD, 'run', [-2.6, 0, 5], FROM, S.dash + 2, GO.dash - 4, {start: false, stop: false, expr: 'angry'}), STEP = flashMove({who: LEAD, from: FROM, to: [0.75, 0, 5], go: GO.dash, ante: 4, lead: RUN, color: VIOLET});
 // she powers up, is at the wall in a flash step and hits it, alight all the way: `keep` names the end, and one take holds both beats. Then a hard cut: same flame, same phase. The gaits say 'walk':
 // somebody who burns does not stroll, so it becomes a flash step (short way), a run (room for one) or a row of flash steps (asked for)
-const UP: V = [-0.85, 0, 5], GOAL: V = [WALL.x - 0.62 * LEAD_K, 0, 5], ALIGHT = powerMove({who: LEAD, p: UP, f0: S.keep + 6, go: GO.keep, end: S.door - 16, keep: S.blink + 64, color: FIRE});
-const HIT = chain(gait(LEAD, 'walk', UP, GOAL, S.door + 14, S.door + 46, {expr: 'angry'}), pose(LEAD, GOAL, S.door + 46, [{to: 'chamber', ease: 'ease', in: 8, hold: 5}, {to: 'punch', in: 2, hold: 60, mark: 'hit', dust: 0.6}], {dir: 1})), TOUCH = S.door + 61;
+const UP: V = [-0.85, 0, 5], GOAL: V = [WALL.x - 0.62 * LEAD_K, 0, 5], ALIGHT = powerMove({who: LEAD, p: UP, f0: S.keep + 6, go: GO.keep, end: S.door - 16, keep: S.blink + 60, color: FIRE});
+const HIT = chain(gait(LEAD, 'walk', UP, GOAL, S.door + 14, S.door + 46, {expr: 'angry'}), pose(LEAD, GOAL, S.door + 46, [{to: 'chamber', ease: 'ease', in: 8, hold: 5}, {to: 'punch', in: 2, hold: 60, mark: 'hit', dust: 0.6, blow: 1.2}], {dir: 1})),
+  COMBO = punchCombo(LEAD, GOAL, S.after + 4, {target: [WALL.x, 0.62 * LEAD_K, 5]});   // three more blows after the cut: every one leaves its mark on the wall
+export const BACK = flash(LEAD, COMBO.pos(COMBO.f1), [-1.9, 0, 5], COMBO.f1, COMBO.f1 + 30, {dir: 1, view: 'side'});   // and she steps back, so they can be seen
 const HUNT = gait(LEAD, 'walk', [-2.6, 0, 5], [2.0, 0, 5], S.hunt, S.hunt + 66, {expr: 'angry', start: false}), BLINK = gait(LEAD, 'walk', [-1.4, 0, 4.4], [1.05, 0, 5.1], S.blink + 8, S.blink + 60, {powered: 'flash', hop: 1.5});
+const MARKS = [[S.marks + 12, -0.85, 0.6, 'scorch', BLUE], [S.marks + 34, 0.75, 1, 'burn', FIRE], [S.marks + 58, 0.05, 1.4, 'crack', VIOLET]] as const;
 export const FX_EVENTS: FxEvent[] = [...HUNT.events, ...BLINK.events];   // dust and streaks of the gaits (LabFx in set.tsx)
 const PLACE: Partial<Record<MoveName, V>> = {beam: [-0.75, 0, 5], slash: [-0.5, 0, 5], spell: [-0.6, 0, 5], punch: [-0.6, 0, 5], beam2: [-0.3, 0, 5], slash2: [-0.2, 0, 5], spell2: [-0.2, 0, 5], punch2: [-0.15, 0, 5]};
 /** why anybody else is here: a move is as strong as the people who see it think it is */
@@ -94,8 +98,11 @@ export const EFFECTS: Cue[] = [
   {kind: 'burn', f0: GO.all + 4, f1: S.all + 150, at: [0.85, 0, 4.6], radius: 0.5, color: BLUE, seed: 8},
   {kind: 'frost', f0: GO.all + 8, f1: S.all + 150, at: [0, 0, 5.2], radius: 1.9, grow: 50, fade: 24, color: ICE},
   // the power moves
-  ...Object.values(M).flatMap((m) => m.cues).map((c): Cue => ({...c, cut: 'ok'})), ...STEP.cues, ...ALIGHT.cues, ...stepCues([HIT, HUNT, BLINK]),   // cut: 'ok' = the beats are separate demonstrations, a story keeps its flame (see ALIGHT)
-  {kind: 'shock', f0: TOUCH, f1: TOUCH + 24, at: handAt(HIT, 'R'), n: [-1, 0, 0.35], color: FIRE, radius: 0.9, amp: 26},   // the ring stands at the fist, not on the ground
+  ...Object.values(M).flatMap((m) => m.cues).map((c): Cue => ({...c, cut: 'ok'})), ...STEP.cues, ...ALIGHT.cues, ...stepCues([HIT, BACK, HUNT, BLINK]),   // cut: 'ok' = the beats are separate demonstrations, a story keeps its flame (see ALIGHT)
+  // a blow that lands: flash, rings, sparks, chips, streaks and the mark it leaves, all from the clip. The marks are on the wall for as long as the wall is there
+  ...impactOf(HIT, {on: WALL_BOX, decal: 'crack', color: FIRE, stay: S.hunt, fade: 1}), ...impactOf(COMBO, {on: WALL_BOX, color: FIRE, stay: S.hunt, fade: 1, each: (b, i) => ({decal: (['scorch', 'burn', 'crack'] as const)[i], at: [b.at[0], b.at[1] + [0.2, -0.22, 0.02][i], 5 - [0.2, 0.12, 0][i]]})}),
+  // the three marks side by side on the ground, light to heavy
+  ...MARKS.flatMap(([f, x, force, decal, color]) => impact({f, at: [x, 0.02, 5.1], on: 'ground', force, decal, color, stay: TOTAL})),
 ];
 export function stage(f: number): Stage {
   const s = shotAt(f), lf = s.lf, P: PersonP[] = [], kota: KotaProps = {scene: 'gang', crowd: 'rig'}, C: V = [0, 0, 5];
@@ -105,9 +112,10 @@ export function stage(f: number): Stage {
   else switch (s.name) {
     case 'dash': P.push(f < RUN.f1 ? (RUN.at(f) as PersonP) : ({who: LEAD, act: 'idle', view: 'side', dir: 1, ...STEP.body(f)} as PersonP)); break;
     case 'keep': P.push({who: LEAD, p: UP, act: 'idle', view: 'front', dir: 1, ...ALIGHT.body(f)} as PersonP); break;
-    case 'door': case 'after': P.push(HIT.at(f) as PersonP); break;
+    case 'door': case 'after': P.push((s.name === 'door' ? HIT : f < BACK.f0 ? COMBO : BACK).at(f) as PersonP); break;
     case 'hunt': P.push(HUNT.at(f) as PersonP); break;
     case 'blink': P.push(BLINK.at(f) as PersonP); break;
+    case 'marks': P.push({who: LEAD, p: [0, 0, 3.7], ...seq(lf, [[0, 'idle', 'neutral'], [13, 'lookSide', 'surprised'], [36, 'lookSide', 'worried'], [60, 'idle', 'shock']])}); break;
     case 'antic': P.push(power(LEAD, GO.antic, 12)); break;
     case 'shock': P.push(power(LEAD, GO.shock, 2)); break;
     case 'flip': P.push({who: LEAD, p: [-0.75, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [16, 'lookSide', 'worried']])}); break;

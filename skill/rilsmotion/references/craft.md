@@ -54,6 +54,7 @@ Warning PACE measures the voice: words/s, a late first word, silence > 1.6 s out
 - Seated: `p[1] = sitY(who, seatTop)`. Fast moves: `gait`, `leap`, `fall`, `rise` from the motion lab (`src/engine/lab/motion/README.md`).
 - Acting with strong poses and dead holds (experimental, opt-in): fights (`punchCombo`, `hitReact`, `slashDash`), talking gestures (`gesture`), your own row of poses (`pose`): same README, "Moves"; showcase `VIDEO=_movelab`.
 - Magic and power moves (experimental, opt-in): `EFFECTS` in `stage.ts`: wind-up, shockwave, burst, light, scorch, bolts, aura, haze, frost (`src/engine/lab/effect/README.md`). Seven ready power moves, body and light in one call, in `moves.ts`: `beamMove`, `powerMove` (power up), `slashMove` (flying slash), `spellMove` (magic circle), `punchMove` (stretch punch), `flashMove` (flash step), `sealMove` (hand seals). They need the motion lab only. Vary them; do not give two fighters the same one.
+  A blow that lands gets weight and leaves a mark with `impact` / `impactOf` (burn, crack or scorch on the wall, the door, the ground): same README, "A blow that lands".
 
 ```ts
 P.push({who: 'nara', p: [-0.5, 0, 4.8],

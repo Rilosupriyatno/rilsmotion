@@ -16,6 +16,7 @@ import {handTo, labPts, pokeTo} from '../motion/joints';
 import {effectOn} from './flag';
 import {cl, type Cue, sm} from './cues';
 import {onWho} from './follow';
+import {impact, type ImpactO} from './impact';
 
 export type Body = Partial<Pick<PersonP, 'view' | 'dir' | 'act' | 'from' | 'expr' | 'gaze'>> & {lab?: LabPerson['lab']};
 type Dir = 1 | -1;
@@ -184,15 +185,17 @@ export function spellMove(o: MoveO & {shot?: string}): Move {
     {kind: 'circle', f0: go - 12, f1: go + 22, at: add(at, [-0.04 * d * S, 0, 0]), n: F ? [0.25 * d, 0, 1] : [0.75 * d, 0, 0.66], color, radius: (F ? 0.36 : 0.45) * S, grow: 12, spin: 0.09},
     ...[0, 7, 14].map((q): Cue => ({kind: 'beam', f0: go + 2 + q, f1: go + (F ? 22 : 24) + q, at, to: add(at, [to[0], to[1] - 0.012 * q, to[2]]), color: o.shot ?? '#4fb0ff', width: 0.11 * S, reach: F ? 20 : 22, tail: 0.6, attack: 1, release: 2, seed: q}))])};
 }
-export function punchMove(o: MoveO & {len?: number; hold?: number}): Move {
+/** `impact`: the fist hits something: the layers and the mark of impact() (impact.ts) in place of the plain burst, e.g. {on: DOOR, decal: 'crack'} */
+export function punchMove(o: MoveO & {len?: number; hold?: number; impact?: Omit<Partial<ImpactO>, 'f' | 'at'>}): Move {
   const {who, p, f0, go, color = '#ff7a1f'} = o, F = o.view === 'front', S = size(who), d = o.dir ?? 1, b = (f: number) => stretchPunch(f, f0, go, o), fist = handOf(b(go + 5), p, 'R', who);
   // the burst starts after two clean frames of the fist and stays BEHIND it (seen from the camera), so the fist is always a dark shape on light
   return {body: b, cues: lit([
     {kind: 'dim', f0, f1: go + 40, at: p, k: o.dim ?? 0.45, attack: 24},
     F ? {kind: 'rush', f0: go + 2, f1: go + 12, at: add(fist, [-0.5 * d, 0.25, -2.2]), to: add(fist, [0.02 * d, 0, -0.12]), color, n: 26, radius: 0.55 * S, width: 0.02}
       : {kind: 'rush', f0: go + 2, f1: go + 10, at: [p[0] + 0.45 * d * S, fist[1], p[2] + 0.05], to: [fist[0], fist[1], p[2] + 0.05], color, n: 16, radius: 0.2 * S},
+    ...(o.impact ? impact({f: go + 4, at: fist, n: F ? [0, 0, 1] : [-d, 0, 0], force: 1.1, color, ...o.impact}) : [
     {kind: 'sheet', f0: go + 6, f1: go + 30, at: F ? add(p, [0.15 * d * S, 0.75 * S, -0.7]) : add(fist, [0.36 * d * S, 0, -0.3]), color, size: (F ? 2.3 : 1.4) * S},
-    {kind: 'shock', f0: go + 4, f1: go + 22, at: fist, color, radius: 2 * S, amp: 26, ground: false, force: 1}])};
+    {kind: 'shock', f0: go + 4, f1: go + 22, at: fist, color, radius: 2 * S, amp: 26, ground: false, force: 1}] as Cue[])])};
 }
 /** `keep`, `clear`, `travel`: as in powerMove */
 export function sealMove(o: MoveO & SealO & {keep?: number; clear?: number; travel?: 'fast' | 'walk'}): Move {

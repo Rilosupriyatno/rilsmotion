@@ -96,6 +96,7 @@ export const EFFECTS: Cue[] = [{kind: 'light', f0: HIT.hit, f1: HIT.hit + 12, at
 All take `view: 'side' | 'front'`, `dir`, `tempo`, `freeze` (frames held), `recover: false` (keep the last pose).
 - **When the narrator says it (gate ACTION).** The story gates read `act`, not the pose, and a person in a move has `act: 'idle'`: "she pounds on the door" fails although she does. Say what the move is:
   `punchCombo(HERO, at, f0, {target: DOOR, act: 'push'})`, `gesture(HERO, at, f0, 'point', {act: 'point'})`. For the `*Move` functions of the effect lab: `{who, p, ...M.body(f), act: 'push'}`. Nothing changes in the picture. A verb the gate does not know: `VERBS` in cast.ts.
+- **Every blow is seen**: `...impactOf(HIT, {on: DOOR, decal: 'crack'})` gives flash, sparks, streaks and the mark on the door (`../effect/README.md`, "A blow that lands").
 - **Every blow is heard** with `"hits": true` in sound.json (`../sound/README.md`). `clip.blows` lists them: frame, force, the fist in the world. Your own beat: `blow: 0.8` (how hard), `blow: false` (only a pose); on a move `against`, `sound: false`.
 - **Which one?** A move with its light in one call: the `*Move` functions of `lab/effect/moves.ts`. The bodies here bring no light, they are for fights, talking and moves you light yourself.
   Two names exist in both files (`beamMove`, `stretchPunch`; also `powerUp`): look at the import path.
