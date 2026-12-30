@@ -41,7 +41,7 @@ function push(c: Cue, p: V3): Push | null {
   }
 }
 const GATHER = ['charge', 'circle', 'crack'];
-export type ReactO = {strength?: number; back?: number; delay?: number; seed?: number};   // strength 1; back = metres of the step (0.35); delay = latest start in frames (8)
+export type ReactO = {strength?: number; back?: number; delay?: number; seed?: number};   // strength 0.85; back = metres of the step (0.35); delay = latest start in frames (8)
 export function reactTo(people: PersonP[], cues: Cue[], f: number, o: ReactO = {}): PersonP[] {
   if (!effectOn() || !labOn()) return people;
   const start = crowdSince(f), on = cues.filter((c) => f >= c.f0 - 1 && f < c.f1 + 70 && (c.f0 >= start - 1 || c.f1 > f));   // what went off before the cut is over: the crowd stands somewhere else now
@@ -49,9 +49,9 @@ export function reactTo(people: PersonP[], cues: Cue[], f: number, o: ReactO = {
   return people.map((q0, i) => {
     const q: PersonP = {...q0, view: q0.view ?? 'front', dir: q0.dir ?? 1, seed: q0.seed ?? i * 3.7 + 1};   // view: or his step back would read as walking away; seed: the rig takes it from where he stands, and he moves
     const s = (o.seed ?? 0) * 7 + i, late = Math.round((0.15 + 0.85 * ((i * 0.618 + hash(s) * 0.3) % 1)) * (o.delay ?? 8)), p = q.p, F = Math.round(f);
-    const hits = on.flatMap((c) => { const e = push(c, p); if (!e) return []; const d = gap(e.at, p), near = (o.strength ?? 1) * (e.soft ?? 1) * sm((2 * e.far - d) / (1.25 * e.far)); if (near < 0.03) return [];
-      const a = c.f0 + (e.when ?? 0) + late + d * 1.1; return [{e, near, a, b: Math.max(a + 16, e.wind ? c.f1 : a + 14) + 8 * hash(s + 3)}]; });   // the wave takes a moment to get there
-    const hit = (f: number) => { let k = 0, blow = 0, e: Push | undefined; for (const h of hits) { const v = h.near * sm((f - h.a) / 5) * (1 - sm((f - h.b) / 26)); if (v > k) { k = v; e = h.e; } if (h.e.wind) blow = Math.max(blow, v); } return {k, blow, e}; };
+    const hits = on.flatMap((c) => { const e = push(c, p); if (!e) return []; const d = gap(e.at, p), near = (o.strength ?? 0.85) * (e.soft ?? 1) * sm((2 * e.far - d) / (1.25 * e.far)); if (near < 0.03) return [];
+      const a = c.f0 + (e.when ?? 0) + late + d * 1.1; return [{e, near, a, b: Math.max(a + 16, e.wind ? Math.min(c.f1, a + 34) : a + 12) + 8 * hash(s + 3)}]; });   // the wave takes a moment to get there
+    const hit = (f: number) => { let k = 0, blow = 0, e: Push | undefined; for (const h of hits) { const v = h.near * sm((f - h.a) / 5) * (1 - sm((f - h.b) / 20)); if (v > k) { k = v; e = h.e; } if (h.e.wind) blow = Math.max(blow, v); } return {k, blow, e}; };
     const {k, blow, e} = hit(f), H = hit(F), kf = H.k;   // the face changes on whole frames: motion blur samples f +- 0.25 and must not average two faces
     const way = (i * 2 + Math.floor(hash(s + 11) * 2) + (o.seed ?? 0)) % 5;
     const g = kf < 0.004 ? on.find((c) => (GATHER.includes(c.kind) || (c.kind === 'aura' && (c.power ?? 1) <= 1)) && F > c.f0 + late * 2 && F < c.f1 + 14 && gap(pos(c.at, F), p) < 9) : undefined;   // + 14: he keeps staring until it hits him
