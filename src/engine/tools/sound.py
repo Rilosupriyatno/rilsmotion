@@ -14,11 +14,11 @@ sound.json:
    "mood": {"<shot>": "calm|mystery|tense|chaos|reveal|win|silent", ...},
    "breaks": [["<shot>", "<word>", k]],         music drops out for the bar before this word and returns on it
    "sfx": [["<shot>", "<word>", k, "<kind>", gain_db, offset_s], ...]}
-SFX kinds: see SFX below, or 'file:<name>' = public/sfx/<name>.wav from the earshot library (sfx_lib.json; build it with
-`sound.py --sfx-lib`). Everything is deterministic numpy synthesis (no samples, no network).
+SFX kinds: see SFX below, or 'file:<name>' = public/sfx/<name>.wav from the sound library (sfx_lib.json). The files are not in git:
+`sound.py --sfx-lib` makes what is missing or outdated (needs the program `earshot`; --force = all of them), and update_engine.py says when it is due. Everything is deterministic numpy synthesis (no samples, no network).
 The agent cannot listen: it checks loudness and spectrograms, and the user judges by ear.
 """
-import json, re, sys, os, subprocess, wave
+import json, re, shutil, sys, os, subprocess, wave
 FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 import numpy as np
 
@@ -252,22 +252,35 @@ def main(vid, out):
     os.remove(out + '_mix_raw.wav')
     print(f'{vid}: {len(shots)} shots, {len(cfg.get("sfx", []))} sfx, {len(cfg.get("breaks", []))} breaks -> {out}_mix.wav ({lufs(out + "_mix.wav")} LUFS)')
 
-def sfx_lib():
-    """(re)build public/sfx/*.wav with earshot from sfx_lib.json"""
-    lib = json.load(open(os.path.join(os.path.dirname(__file__), 'sfx_lib.json'))); os.makedirs(f'{CODE}/public/sfx', exist_ok=True)
-    for name, v in lib.items():
-        if name.startswith('_'): continue
-        cmd = ['earshot', 'make', '--sound', v[0], '-o', f'{CODE}/public/sfx/{name}.wav'] + (['--dur', str(v[1])] if len(v) > 1 and not isinstance(v[1], dict) else [])
-        subprocess.run(cmd, check=True, capture_output=True)
-        if isinstance(v[-1], dict):   # {"rate": r}: play it r times faster (higher, shorter) or slower: one design at several pitches
-            out = f'{CODE}/public/sfx/{name}.wav'; tmp = out[:-4] + '_rate.wav'
-            subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', out, '-af', f'aresample=48000,asetrate={round(48000 * v[-1]["rate"])},aresample=48000', tmp], check=True); os.replace(tmp, out)
-        if v[2:3] == ['cut']:   # a sound that rings longer than asked: cut hard at v[1] seconds (e.g. the mosquito goes silent as it lands)
-            out = f'{CODE}/public/sfx/{name}.wav'; tmp = out[:-4] + '_cut.wav'
-            subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', out, '-t', str(v[1]), '-af', f'afade=t=in:d=0.08,afade=t=out:st={v[1] - 0.05}:d=0.05', tmp], check=True); os.replace(tmp, out)
-        print('sfx', name, '<-', v[0])
+def sfx_state():
+    """(library, folder, what was built from which row, names to build, names somebody put there himself)"""
+    lib = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'sfx_lib.json'))).items() if not k.startswith('_')}
+    d = f'{CODE}/public/sfx'; made = json.load(open(f'{d}/made.json')) if os.path.exists(f'{d}/made.json') else {}
+    there = lambda n: os.path.exists(f'{d}/{n}.wav')
+    return lib, d, made, [n for n in lib if not there(n) or (n in made and made[n] != lib[n])], [n for n in lib if there(n) and n not in made]
+
+def sfx_lib(force=False):
+    """build what is missing or outdated in public/sfx with earshot, from sfx_lib.json. A file it did not make itself is left alone (force: made again)"""
+    lib, d, made, todo, foreign = sfx_state()
+    if force: todo, foreign = list(lib), []
+    if foreign: print(f'kept, not made by this command (--force makes them anew): {", ".join(foreign)}')
+    if not todo: return print(f'sfx: all {len(lib)} are there')
+    if not shutil.which('earshot'):
+        raise SystemExit(f'sfx: {len(todo)} of {len(lib)} are not built, and the tool that makes them, earshot (a command line program), is not installed:\n  uv tool install git+https://github.com/Leonxlnx/earshot\nWithout it: copy public/sfx from a project or machine\n'
+                         f'that has it, put your own <name>.wav files into {d}, or use the built-in kinds, which need no files: {", ".join(SFX)}')
+    os.makedirs(d, exist_ok=True)
+    for name in todo:
+        v = lib[name]; out = f'{d}/{name}.wav'; tmp = f'{d}/{name}_tmp.wav'
+        ff = lambda *a: (subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', out, *a, tmp], check=True), os.replace(tmp, out))
+        r = subprocess.run(['earshot', 'make', '--sound', v[0], '-o', out] + (['--dur', str(v[1])] if len(v) > 1 and not isinstance(v[1], dict) else []), capture_output=True, text=True)
+        if r.returncode: raise SystemExit(f'sfx {name} <- {v[0]}: earshot failed: {(r.stderr or r.stdout).strip()[-400:]}')
+        # {"rate": r}: play it r times faster (higher, shorter) or slower: one design at several pitches
+        if isinstance(v[-1], dict): ff('-af', f'aresample=48000,asetrate={round(48000 * v[-1]["rate"])},aresample=48000')
+        # a sound that rings longer than asked: cut hard at v[1] seconds (e.g. the mosquito goes silent as it lands)
+        if v[2:3] == ['cut']: ff('-t', str(v[1]), '-af', f'afade=t=in:d=0.08,afade=t=out:st={v[1] - 0.05}:d=0.05')
+        made[name] = v; json.dump(made, open(f'{d}/made.json', 'w'), indent=1); print('sfx', name, '<-', v[0])
 
 if __name__ == '__main__':
-    if sys.argv[1:2] == ['--sfx-lib']: sfx_lib(); sys.exit()
+    if sys.argv[1:2] == ['--sfx-lib']: sfx_lib('--force' in sys.argv); sys.exit()
     if len(sys.argv) < 3: sys.exit(__doc__)
     main(sys.argv[1], sys.argv[2])

@@ -14,7 +14,7 @@
 //   BUBBLE    a comic balloon / label partly outside the frame (cut by the edge) for >= 10 frames of a camera key
 //   TINY      a framed subject (a person in the setup's sub) shorter than 15 % (9:16) / 10 % (16:9) of the frame height
 //             for >= 1 s of a key (people unreadable on a phone); `tinyOk: true` on a setup exempts a deliberate reveal
-//   PROP      a key prop the story lists in solids.ts KEY_PROPS ({name: <PROPS key>, shot?, min?}) never shown at >= min
+//   PROP      a key prop the story lists in solids.ts KEY_PROPS ({name: <PROPS key or OWN_PROPS name>, shot?, min?}) never shown at >= min
 //             (default 20 %) of the frame height for >= 15 frames (in its shot, if given): the signature element unseen
 //   CARD      a framed person seen from > 28 deg above or > 26 deg below their head (>= 15 frames): the flat 2D rig shows
 //; a deliberate far reveal sets tinyOk on the setup
@@ -46,6 +46,7 @@ import {camLabIssues} from './check_camlab';
 import {effectIssues} from './check_effect';
 import {extraIssues} from './check_extras';
 import {KOTA_CARDS, kotaSupports} from '../kits/kota/kota';
+import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
 
 const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'CAMLAB', 'EFFECT', 'MOVE', 'MISS'];
 type G = {kind: string; key: string; f: number; msg: string};
@@ -107,7 +108,8 @@ for (let fr = 0; fr < TOTAL; fr++) {
   // PROP: how big each key prop's box reads on screen this frame
   for (const kp of KEY_PROPS) {
     if (kp.shot && c.shot !== kp.shot) continue;
-    const box = PROPS[kp.name]; if (!box) continue;
+    const own = PROPS[kp.name] ? undefined : ownProps(st, f).find((o) => o.name === kp.name), box: (typeof PROPS)[string] | undefined = PROPS[kp.name] ?? (own && [[own.p[0], own.p[1] + (own.h[0] + own.h[1]) / 2, own.p[2]], [own.r ?? (own.h[1] - own.h[0]) / 2, (own.h[1] - own.h[0]) / 2, own.r ?? (own.h[1] - own.h[0]) / 2]]);
+    if (!box) continue;
     const [ctr, r] = box, e = Array.isArray(r) ? r : [r, r, r];
     const cs = [-1, 1].flatMap((x) => [-1, 1].flatMap((y) => [-1, 1].map((z) => ndc(new THREE.Vector3(ctr[0] + x * e[0], ctr[1] + y * e[1], ctr[2] + z * e[2])))));
     if (cs.some((v) => v.z > 1)) continue;
@@ -116,8 +118,9 @@ for (let fr = 0; fr < TOTAL; fr++) {
     const ys = cs.map((v) => Math.max(-1, Math.min(1, v.y))), frac = (Math.max(...ys) - Math.min(...ys)) / 2;
     if (frac >= (kp.min ?? 0.2)) propSeen.set(kp.name, (propSeen.get(kp.name) ?? 0) + 1);
   }
+  const mine = ownSupports(st, f);
   st.people.forEach((p, i) => {
-    const step = !!p.extra && !!(st as any).kota && kotaSupports((st as any).kota).some((u) => u.kind === 'top' && Math.abs(p.p[1] - u.y) < 0.02 && p.p[0] >= u.x[0] && p.p[0] <= u.x[1] && p.p[2] >= u.z[0] && p.p[2] <= u.z[1]);   // an extra on the pavement stands on something the kit knows
+    const step = standsOn(mine, p.p) || (!!p.extra && !!(st as any).kota && standsOn(kotaSupports((st as any).kota), p.p));   // an extra on the pavement stands on something the kit knows
     if (!p.inCar && !p.sit && !p.lift && !step && Math.abs(p.p[1]) > 0.02) out.push({kind: 'FLOOR', key: c.key, f: fr, msg: `${p.who} ${p.p[1] > 0 ? 'floating' : 'sunk'} y=${p.p[1].toFixed(2)}`});
     if (p.bg && Math.abs(p.p[0] - c.p.x) > 32) return;
     const q = charPts(p, f, c.p, vel[i]);
@@ -163,7 +166,7 @@ lines.sort();
 console.log(lines.join('\n'));
 console.log(`\nLIFE: stiff ${Math.round(LIFE.share * 100)} % (max 30) · longest hold ${LIFE.longest.toFixed(1)} s (${LIFE.longestWho})`);
 for (const w of GATE_WAIVERS) if (!w.why?.trim()) console.log(`waiver ignored, it has no reason (why): ${w.kind} ${w.key}`);
-if (noKit.size) console.log(`NOT CHECKED for this kit (they only know the kota kit): FLOAT SEAT HANG CROWD DEPTH and the SCRIPT nouns, in shots: ${[...noKit].join(', ')}. Look at those shots yourself.`);
+if (noKit.size) console.log(`NOT CHECKED for this kit (they only know the kota kit): ${[!hasOwnProps && 'FLOAT', !hasOwnSupports && 'SEAT', 'HANG', 'CROWD', 'DEPTH'].filter(Boolean).join(' ')} and the SCRIPT nouns, in shots: ${[...noKit].join(', ')}. Look at those shots yourself.${hasOwnProps && hasOwnSupports ? '' : ' Your own props and seats: declare them in solids.ts as OWN_PROPS / OWN_SUPPORTS (gates.md).'}`);
 if ((SOL as any).SUPPORTS && !(SOL as any).CROWDS) console.log('NOT CHECKED for your own version of the kota kit: CROWD (painted people). Look yourself, or export its rows as CROWDS from solids.ts.');
 console.log(`\nGATES: ${hard === 0 ? 'PASS' : 'FAIL'}  hard=${hard}  waived=${wv}  warnings=${soft}`);
 process.exit(hard === 0 ? 0 : 1);

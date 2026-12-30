@@ -18,7 +18,7 @@ PROJECT owns everything else (cast, style, all other videos, public, references,
 references/engine_version.json holds the fingerprint of every file as the engine shipped it; that is how an edit is told from an old version.
 A project made before that file existed is compared with the git history of the rilsmotion checkout instead.
 """
-import argparse, difflib, hashlib, json, os, shlex, shutil, subprocess, sys, time
+import argparse, difflib, hashlib, json, os, re, shlex, shutil, subprocess, sys, time
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[3]
@@ -134,6 +134,23 @@ def not_clean(root):
                   + '\nCommit or stash them first (git add -A && git commit, or git stash -u), then run this again. --check works without that.')
 
 
+def sfx_note(root):
+    """what is missing or outdated in the project's sound library (public/sfx is not in git, so an update cannot bring it), or None"""
+    lib = {k: v for k, v in json.loads((SRC / 'src/engine/tools/sfx_lib.json').read_text(encoding='utf-8')).items() if not k.startswith('_')}
+    d = root / 'public/sfx'
+    made = json.loads((d / 'made.json').read_text(encoding='utf-8')) if (d / 'made.json').is_file() else {}
+    gone = [n for n in lib if not (d / f'{n}.wav').is_file()]
+    stale = [n for n in lib if n not in gone and n in made and made[n] != lib[n]]
+    if not gone and not stale: return None
+    used = {}                                         # act -> the missing sounds it plays
+    for f in sorted((root / 'src/videos').glob('*/sound.json')):
+        names = sorted(set(re.findall(r'"file:([^"]+)"', f.read_text(encoding='utf-8'))) & set(gone))
+        if names: used[f.parent.name] = names
+    return (f'SFX: public/sfx has {len(lib) - len(gone)} of the {len(lib)} library sounds' + (f', {len(stale)} outdated' if stale else '') + ' (media is not in git, so no update brings it). Make them, in the project root:\n'
+            '  python3 src/engine/tools/sound.py --sfx-lib\n'
+            + (f'  needed now by {len(used)} acts: ' + ', '.join(list(used)[-6:]) + (', ...' if len(used) > 6 else '') + '. sound.py stops there without them' if used else '  only needed for "file:<name>" in sound.json; the built-in kinds need no files'))
+
+
 def write_version(root, new):
     p = root / VERSION
     p.parent.mkdir(exist_ok=True)
@@ -232,6 +249,7 @@ def main(argv=None, migrating=False):
 
     done = {'added': add, 'updated': [f for f in update + edited if f in new], 'removed': remove + [f for f in edited if f not in new]}
     changes = any(done.values())
+    if sfx_note(root) and not migrating: print(sfx_note(root))
     if a.check:
         print('BEHIND: commit or stash your work, then run the update before the next full render' if changes else 'UP TO DATE')
         return 1 if changes else 0

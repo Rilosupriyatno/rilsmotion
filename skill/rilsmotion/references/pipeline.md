@@ -55,9 +55,14 @@ Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--pro
 
 `Timeout (30000ms) exceeded rendering the component at frame N` with no open `delayRender()` handle: first check whether the computer slept during the render (macOS: `pmset -g log | grep "Entering Sleep"`), then render again. `caffeinate -i npm run render` stops idle sleep; closing the lid on battery still sleeps.
 
+**Sound library.** `sound.json` knows built-in kinds (synthesised, no files) and `file:<name>` = `public/sfx/<name>.wav`. Those files are media, so they are not in git and neither a new project,
+a migration nor an update carries them; the update and the migration print `SFX: public/sfx has N of M` when some are missing or outdated. Make them once per project and machine:
+`python3 src/engine/tools/sound.py --sfx-lib` (list: `src/engine/tools/sfx_lib.json`). It needs the program `earshot` (MIT; `uv tool install git+https://github.com/Leonxlnx/earshot`; works offline once installed), makes only what is missing or outdated and leaves files it did not
+make alone (`--force` = all anew). No earshot: copy `public/sfx` from a project that has it, or add your own `<name>.wav`. Your own sounds may use any other name.
+
 ## Optional: a remote render host
 Describe the host in AGENTS.md (its name in your ssh config, the workspace path, how to start a job). Generic pattern:
-1. Sync: `tar czf - src public/<id> package.json remotion.config.ts tsconfig.json | ssh <host> "tar xzf - -C <workspace>"`.
+1. Sync (`public/sfx` is only needed where `sound.py` runs): `tar czf - src public/<id> package.json remotion.config.ts tsconfig.json | ssh <host> "tar xzf - -C <workspace>"`.
 2. On Windows a render started over ssh does not reach the GPU. Write a batch file and start it from a scheduled task in the desktop session:
    ```
    @echo off

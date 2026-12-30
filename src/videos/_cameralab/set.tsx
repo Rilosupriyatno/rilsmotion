@@ -7,6 +7,7 @@ import {LabFx} from '../../engine/lab/motion/fx';
 import {shotAt} from '../../engine/core/clock';
 import {RUN, type Stage} from './stage';
 import {PLANTS} from './solids';
+import {LEAD_K} from '../../engine/core/showcase';
 export const AUDIO: {voice: string | null; bed: string | null} = {voice: null, bed: null};
 export const useSetData = () => null;
 export const FX_LAMPS: [number, number, number][] = [];
@@ -18,7 +19,7 @@ const G = {pot: new THREE.CylinderGeometry(0.13, 0.1, 0.24, 20), ball: new THREE
 const M = {pot: new THREE.MeshStandardMaterial({color: '#b5563a'}), a: new THREE.MeshStandardMaterial({color: '#3f8a4a'}), b: new THREE.MeshStandardMaterial({color: '#6aa84f'})};
 export const SetAfter: React.FC<P> = ({f, cam}) => <>
   <LabFx events={RUN.events} f={f} cam={cam} />
-  {shotAt(f).name === 'parallax' && PLANTS.map(([x, z], i) => <group key={i} position={[x, 0, z]}>
+  {shotAt(f).name === 'parallax' && PLANTS.map(([x, z], i) => <group key={i} position={[x, 0, z]} scale={Math.min(1, LEAD_K)}>
     <mesh geometry={G.pot} material={M.pot} position={[0, 0.24, 0]} scale={[1, 2, 1]} castShadow />
     <mesh geometry={G.ball} material={i % 2 ? M.a : M.b} position={[0, 0.59, 0]} scale={[0.36, 0.34, 0.36]} castShadow />
   </group>)}

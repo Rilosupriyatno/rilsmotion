@@ -10,6 +10,7 @@
 //   FLOAT    a prop that hangs in the air: it must rest on the floor, on a kit support ('top' / 'seat', kotaSupports), against a
 //            'wall', sit in a hand (a person within reach), or hang from the balloon line
 //   SEAT     a sitting person whose hips are not on a seat top (sinks into / floats above the sofa)
+//            Both also check what the act itself declares: OWN_PROPS / OWN_SUPPORTS in solids.ts (own.ts), with or without the kota kit
 //   HANG     a person in the air (lift 'air') while the camera frames them but not what holds them up (the balloon) (>= 15 frames)
 //            FLIGHT: a story whose people fly on purpose declares it in solids.ts:
 //            FLIGHT = [{who, shots, why}]. Only that person in those shots is excused, and only if staged as a flyer (rig `float`:
@@ -33,6 +34,7 @@ import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
 import {NAMES, VERBS, NOUNS, phraseAt, PEOPLE, DOES} from './lexicon';
 import {kotaSupports, kotaCrowdCards} from '../kits/kota/kota';
+import {hasOwnProps, hasOwnSupports, held, ownProps, ownSupports, rests} from './own';
 import {SIT_HIP} from '../core/seat';
 import {LOOKS} from '../chars/charparts';
 import {TAKES} from '../camera/camera';
@@ -105,11 +107,12 @@ export function storyIssues(): Issue[] {
       if (!frames(W[j].s - 0.3, W[j + m - 1].e + 1.5).some((fr) => there(fr).some((p: any) => d.moods.includes(p.extra.mood) || d.acts?.includes(p.act)))) out.push({kind: newWork ? 'ACTION' : 'extra', key: shotOf(W[j].s), f: Math.round(W[j].s * 30), msg: `"${g.say} ... ${W.slice(j, j + m).map((x) => x.raw).join(' ')}": the extras should be ${d.moods.join(' / ')} (mood in kotaExtras)`}); } }
 
   // ---- SAFE / MOTION / FLICKER over the frames
-  const ents = (st: any): Ent[] => {
+  const ents = (st: any, fr: number): Ent[] => {
     const e: Ent[] = [];
     for (const p of st.people ?? []) if (!p.inCar && p.lift !== 'air') e.push({id: p.who, who: p.who, x: p.p[0], y: p.p[1], z: p.p[2], r: 0.22});
     (st.kota?.cats ?? []).forEach((c: any, i: number) => e.push({id: 'cat' + i, x: c.p[0], y: c.p[1], z: c.p[2], r: 0.15 * (c.s ?? 1)}));
     if (st.kota?.motor) e.push({id: 'motor', x: st.kota.motor.p[0], y: st.kota.motor.p[1], z: st.kota.motor.p[2], r: 0.45});
+    for (const o of ownProps(st, storyF(fr / 30))) if (o.r && !held(st.people ?? [], o.p[0], o.p[1], o.p[2])) e.push({id: o.name, x: o.p[0], y: o.p[1] + o.h[0], z: o.p[2], r: o.r});
     return e;
   };
   const E = S.map(ents);
@@ -166,12 +169,8 @@ export function storyIssues(): Issue[] {
   const declared = (shot: string, who: string) => FLIGHT.some((x) => x.who === who && x.shots.includes(shot));
   const hit = (m: Map<string, number[]>, k: string, fr: number) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(fr); };
   for (let fr = 0; fr < F; fr += 2) {
-    const st = S[fr], kk = st.kota; if (!kk) continue;
-    const sup = SUPPORTS(kk), shot = shotOf(fr / 30), people = st.people ?? [];
-    const onFloorOrSupport = (x: number, z: number, bottom: number) => Math.abs(bottom) < 0.05 ||
-      sup.some((u) => u.kind !== 'wall' && x >= u.x[0] && x <= u.x[1] && z >= u.z[0] && z <= u.z[1] && Math.abs(bottom - u.y) < 0.05) ||
-      sup.some((u) => u.kind === 'wall' && x >= u.x[0] && x <= u.x[1] && z >= u.z[0] - 0.15 && z <= u.z[1] + 0.15 && bottom >= u.y - 0.05 && bottom <= (u.y1 ?? 9));
-    const held = (x: number, y: number, z: number) => people.some((p: any) => { const sc = (LOOKS as any)[p.who]?.scale ?? 1; return Math.hypot(p.p[0] - x, p.p[2] - z) < 0.3 + 0.5 * sc && y > p.p[1] + 0.4 * sc && y < p.p[1] + 1.45 * sc; });   // within arm's reach (arm + prop size), at hand height
+    const st = S[fr], kota = st.kota, sf = storyF(fr / 30); if (!kota && !hasOwnProps && !hasOwnSupports) continue;
+    const kk = kota ?? {}, sup = [...(kota ? SUPPORTS(kota) : []), ...ownSupports(st, sf)], shot = shotOf(fr / 30), people = st.people ?? [];
     const tethered = (x: number, z: number) => !!kk.balloon && Math.hypot(kk.balloon.p[0] - x, kk.balloon.p[2] - z) < 1.3;
     const props: [string, number[] | undefined, number, number][] = [   // name, p, bottom offset below p, visible scale
       ['nastar', kk.nastar?.p, 0.08 * (kk.nastar?.k ?? 1), kk.nastar?.k ?? 1],
@@ -183,21 +182,24 @@ export function storyIssues(): Issue[] {
       ['card', kk.card?.p, 0.2 * (kk.card?.k ?? 1) * 0.35, kk.card?.k ?? 1],
       ['calendar', kk.calendar?.p, 0.4 * (kk.calendar?.s ?? 1), 1],
     ];
+    if (hasOwnProps) { const was = fr >= 2 ? ownProps(S[fr - 2], storyF((fr - 2) / 30)) : [];
+      for (const o of ownProps(st, sf)) { const q = was.find((x) => x.name === o.name); if (o.hangs?.trim() || (q && q.p[1] - o.p[1] > 0.01)) continue;   // hung on purpose, or falling
+        if (!rests(sup, o.p[0], o.p[2], o.p[1] + o.h[0]) && !held(people, o.p[0], o.p[1], o.p[2])) hit(floatHits, `${shot}|${o.name}`, fr); } }
     const prevK = fr >= 2 ? S[fr - 2].kota : undefined;
     for (const [name, p, off, vis] of props) {
       if (!p || vis < 0.3) continue;
       const pp: any = prevK && (({nastar: prevK.nastar, thermos: prevK.thermos, thermometer: prevK.thermo, 'ice pellet': prevK.pellet, letter: prevK.letter, notebook: prevK.note, card: prevK.card, calendar: prevK.calendar} as any)[name]);
       if (pp?.p && pp.p[1] - p[1] > 0.01) continue;   // falling (it dropped since 2 frames ago): in the air on purpose
       const bottom = p[1] - off;
-      if (!onFloorOrSupport(p[0], p[2], bottom) && !held(p[0], p[1], p[2]) && !(name === 'thermometer' && tethered(p[0], p[2]))) hit(floatHits, `${shot}|${name}`, fr);
+      if (!rests(sup, p[0], p[2], bottom) && !held(people, p[0], p[1], p[2]) && !(name === 'thermometer' && tethered(p[0], p[2]))) hit(floatHits, `${shot}|${name}`, fr);
     }
     for (const p of people) {
-      if (p.sit) {
+      if (p.sit && (kota || hasOwnSupports)) {
         const hip = p.p[1] + SIT_HIP * ((LOOKS as any)[p.who]?.scale ?? 1);
         const ok = sup.some((u) => u.kind === 'seat' && p.p[0] >= u.x[0] && p.p[0] <= u.x[1] && p.p[2] >= u.z[0] && p.p[2] <= u.z[1] + 0.3 && Math.abs(hip - u.y) < 0.06);
         if (!ok) hit(seatHits, `${shot}|${p.who}`, fr);
       }
-      if (p.lift === 'air' && !kk.balloon && !kk.umbrella && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
+      if (kota && p.lift === 'air' && !kk.balloon && !kk.umbrella && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
     }
   }
   // ---- CROWD: painted people big enough to read as people

@@ -5,7 +5,7 @@
 | Gate | Fails when |
 |---|---|
 | LOGIC / SAFE / MOTION | people or things pass through each other; touching things don't move together |
-| FLOOR / FLOAT / SEAT / HANG | feet off the floor, a prop on nothing, hips not on a seat, somebody in the air with nothing holding them |
+| FLOOR / FLOAT / SEAT / HANG | feet off the floor, a prop on nothing (also your own, see below), hips not on a seat, somebody in the air with nothing holding them |
 | CAMIN / CAMFACE | camera inside geometry or < 0.5 m from a face |
 | CAMLAB | experimental camera options: a focus pull (to a person or a prop) that cannot read, a ramp off a whip, a shake that loses the head |
 | EFFECT | experimental effects: a cue that cannot run, more at once than can be drawn, strobing impact frames. Soft `effect`: a face covered or washed out |
@@ -23,6 +23,26 @@
 
 FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. (An act on your own version of that kit exports its supports in solids.ts: `export {kotaSupports as SUPPORTS} from '<your kit>'`.) In other sets the run prints `NOT CHECKED for this kit` with the shots:
 check those by eye.
+
+### Your own props
+A prop or surface the act draws itself (a score board, a plate, a bench of your own kit) is invisible to the gates until `solids.ts` declares it. It works in every set, with or without the kota kit:
+```ts
+import type {OwnProps, OwnSupports} from '../../engine/check/own';
+export const OWN_PROPS: OwnProps = (st, f) => [
+  {name: 'plate', p: platePos(f), h: [-0.02, 0.03]},                   // platePos: the same function set.tsx draws it with
+  {name: 'score board', p: [1.6, 0, 4], h: [0, 1.5], r: 0.4}];         // h = lowest and highest point from p; r = footprint people walk round
+export const OWN_SUPPORTS: OwnSupports = () => [{kind: 'top', x: [-0.6, 0.6], z: [4.2, 4.8], y: 0.75}, {kind: 'seat', x: [1, 2], z: [3, 3.5], y: 0.5}];
+export const KEY_PROPS = [{name: 'score board', shot: 'final', min: 0.25}];
+```
+| Declared | Checked by |
+|---|---|
+| every own prop | FLOAT: rests on the floor, a kit or own surface, a `wall`, or is in a hand; falling is fine; `hangs: 'on two ropes'` says why it is in the air |
+| with `r` | SAFE and MOTION: nobody walks through it. Fixed furniture may be a box in `LOGIC_SOLIDS` instead (LOGIC), one that can hide a face also in `SOLIDS` (OCCL, CAMIN) |
+| named in `KEY_PROPS` | PROP: reads on screen; it follows the prop when it moves (a name in `PROPS` of takes.ts wins) |
+| `OWN_SUPPORTS` | SEAT, FLOAT, and FLOOR (people on a stage or a step); added to the kit's surfaces, unlike `SUPPORTS`, which replaces them |
+
+That the narrator's word shows the prop (SCRIPT) is a row in `NOUNS` in `cast.ts`: `{say: 'plate', what: 'the plate', need: (st) => !!st.plate}`.
+Not checked: whether it looks right, or whether a hand really closes round it. Look at a still.
 
 CROWD: other people are rigs (`kotaExtras`), never painted rows. A painted row fails when one of its people stands inside the frame at 7.5 % of the frame
 height or more (9:16; 5 % in 16:9, half the TINY size) for 10 frames of a shot. Smaller is skyline and allowed; so are the figures painted into a `Ring` backdrop.
