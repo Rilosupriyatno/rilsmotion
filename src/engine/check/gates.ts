@@ -160,5 +160,6 @@ console.log(lines.join('\n'));
 console.log(`\nLIFE: stiff ${Math.round(LIFE.share * 100)} % (max 30) · longest hold ${LIFE.longest.toFixed(1)} s (${LIFE.longestWho})`);
 for (const w of GATE_WAIVERS) if (!w.why?.trim()) console.log(`waiver ignored, it has no reason (why): ${w.kind} ${w.key}`);
 if (noKit.size) console.log(`NOT CHECKED for this kit (they only know the kota kit): FLOAT SEAT HANG CROWD DEPTH and the SCRIPT nouns, in shots: ${[...noKit].join(', ')}. Look at those shots yourself.`);
+if ((SOL as any).SUPPORTS && !(SOL as any).CROWDS) console.log('NOT CHECKED for your own version of the kota kit: CROWD (painted people). Look yourself, or export its rows as CROWDS from solids.ts.');
 console.log(`\nGATES: ${hard === 0 ? 'PASS' : 'FAIL'}  hard=${hard}  waived=${wv}  warnings=${soft}`);
 process.exit(hard === 0 ? 0 : 1);

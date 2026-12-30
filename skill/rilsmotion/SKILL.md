@@ -29,6 +29,7 @@ needs a clean git tree; `--check` does not, and prints what would happen to ever
 file was edited. Details: `references/pipeline.md`.
 **Project from before rilsmotion** (`src/engine/` but no `src/cast/cast.ts`; its cast sits in `src/engine/chars*/charparts.ts`): never force the update, it would wipe the
 cast. Move it over once with `migrate_legacy.py` (`npm install`, then a dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.
+**Background people** are rig extras (`kotaExtras`, `crowd: 'rig'` on the kota props), never painted crowds near the camera (gate CROWD); near a power move wrap them in `reactTo`.
 **Power moves** (anime beam, aura, flash step, ...): call the `*Move` functions, `src/engine/lab/effect/README.md`. They need only the motion lab. An approved act from before the labs keeps
 `export const LOOK_LAB = false` in its `set.tsx`, so its look stays, and drops only `export const MOTION_LAB = false`.
 

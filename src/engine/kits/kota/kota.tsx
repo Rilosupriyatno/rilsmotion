@@ -228,7 +228,7 @@ const Crystal: React.FC<{p: V3; s?: number; rot?: number; melt?: number}> = ({p,
  *  9:16 frame sees, in place of the painted rows; `at` = your own spots. They react to power moves through reactTo (lab/effect/react.ts). */
 export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], at?: V3[]): PersonP[] {   // taken: cast already on stage (no duplicates)
   const near: Record<string, V3[]> = {
-    gang: [[-1.3, 0, 2.75], [1.4, 0, 2.8], [0.85, 0, 2.55]],
+    gang: [[-1.2, 0, 2.75], [1.2, 0, 2.8], [0.68, 0, 2.55]],
     pasar: [[-1.3, 0, 2.7], [1.45, 0, 2.3], [0.8, 0, 2.0]],
     stasiun: [[-1.35, 0, 2.9], [1.5, 0, 2.7], [0.9, 0, 2.5]],
   };
