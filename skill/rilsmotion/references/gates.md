@@ -2,6 +2,9 @@
 
 `VIDEO=<id> npm run gates` must end `GATES: PASS hard=0` before any HD render. A waiver (`GATE_WAIVERS` in solids.ts) needs the user's OK and a reason; without a `why` it is ignored.
 
+The report starts with `TO FIX` and `TO LOOK AT`: the kinds and shots. Then every flaw once, with its frames, the longest first; more than five warnings of one kind are summed up in one line (`GATES_ALL=1` lists all).
+`warnings=` counts flaws, the frames they last are behind it.
+
 | Gate | Fails when |
 |---|---|
 | LOGIC / SAFE / MOTION | people or things pass through each other; touching things don't move together |
@@ -17,7 +20,7 @@
 | EXTRA | an extra without a story reason; too many for the shot, too big, in front of the cast, in the path of an effect, brighter than the hero, appearing or vanishing inside a take (`extras.md`) |
 | ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names and your own VERBS / NOUNS rows in `cast.ts`); people he speaks of (PEOPLE, DOES) are not there or do something else |
 | FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
-| PULSE | no change for 12 s, hook > 6 s, no pause before the reveal, reveal outside 60-88 %, no echo at the end; no `PULSE` in solids.ts (a 16:9 act without the reveal says `PULSE = false`) |
+| PULSE | no change for 12 s, hook > 6 s, no pause before the reveal (with `PULSE = {reveal, pause: 0.8}`: less real silence in the voice than that; without `pause` a music break is enough, and soft `pulse` warns when the voice hardly stops), reveal outside 60-88 %, no echo at the end; no `PULSE` in solids.ts (a 16:9 act without the reveal says `PULSE = false`) |
 | LIVELOOK | set.tsx lacks `GROUND_AT`, `DOF_MIN` >= 15 or `MOTION_BLUR` |
 | STYLE | a region you locked has changed (empty lock = passes), or can no longer be found. Your own files (a kit, a finished act) join the lock through `"files"` in `style_lock.json` (check_style.ts) |
 
@@ -41,6 +44,9 @@ export const KEY_PROPS = [{name: 'score board', shot: 'final', min: 0.25}];
 | with `r` | SAFE and MOTION: nobody walks through it. Fixed furniture may be a box in `LOGIC_SOLIDS` instead (LOGIC), one that can hide a face also in `SOLIDS` (OCCL, CAMIN) |
 | named in `KEY_PROPS` | PROP: reads on screen; it follows the prop when it moves (a name in `PROPS` of takes.ts wins) |
 | `OWN_SUPPORTS` | SEAT, FLOAT, and FLOOR (people on a stage or a step); added to the kit's surfaces, unlike `SUPPORTS`, which replaces them |
+
+**A building or a wall of your own** goes into `SOLIDS` (hides faces, the camera stays out, hands stop at it) and `LOGIC_SOLIDS` (nobody walks through, no extra is placed in it), every one of them, not only the one the story plays at.
+They are boxes along the axes; one that stands at an angle: `turnedBox('shop', [x, z], [width, depth], ry)` from `src/engine/check/solid.ts` (the same `ry` as the mesh; a wall with a door = two). They count for the whole act: a building that is only there in one beat must stay out, look at that beat yourself.
 
 That the narrator's word shows the prop (SCRIPT) is a row in `NOUNS` in `cast.ts`: `{say: 'plate', what: 'the plate', need: (st) => !!st.plate}`.
 Not checked: whether it looks right, or whether a hand really closes round it. Look at a still.

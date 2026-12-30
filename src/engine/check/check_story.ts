@@ -229,7 +229,7 @@ export function storyIssues(): Issue[] {
     for (const [k, l] of near) if (l.length >= 3) { const [shot, who] = k.split('|'); out.push({kind: 'HANG', key: shot, f: l[0], msg: `${who} pass through each other in the air (${l.length * 2} frames)`}); } }
 
   // ---- PULSE
-  const pulse = (SOL as any).PULSE as {reveal?: string} | false | undefined;
+  const pulse = (SOL as any).PULSE as {reveal?: string; pause?: number} | false | undefined;
   if (!pulse && !actId().startsWith('_') && !(pulse === false && FORMAT === '16x9')) out.push({kind: 'PULSE', key: 'all', f: 0, msg: `solids.ts has no PULSE = {reveal: '<shot>'}: the retention method is not checked (only a 16:9 act without the reveal may say PULSE = false)`});
   if (pulse) {
     const end = W[W.length - 1].e;
@@ -244,7 +244,10 @@ export function storyIssues(): Issue[] {
       let brk = false;
       try { const sj = JSON.parse(fs.readFileSync(`src/videos/${actId()}/sound.json`, 'utf8')); brk = (sj.breaks ?? []).some((b: any) => b[0] === pulse.reveal); } catch { /* no sound.json yet */ }
       const wi = W.findIndex((x) => x.s >= tr - 0.01), gap = wi > 0 ? W[wi].s - W[wi - 1].e : 0;
-      if (!brk && gap < 0.6) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: no pause before the reveal (music break in sound.json, or >= 0.6 s of silence; gap ${gap.toFixed(2)} s)`});
+      const how = `episode.py pause <voice.wav> <words.json> <marked.txt> ${pulse.reveal} opens it, then timeline.py again`;
+      if (pulse.pause !== undefined) { if (gap < pulse.pause - 0.1) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: ${gap.toFixed(2)} s of silence before the reveal, PULSE says ${pulse.pause} s: ${how}`}); }
+      else if (brk && gap < 0.6) out.push({kind: 'pulse', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: the music stops before the reveal, but the voice only for ${gap.toFixed(2)} s: nobody hears a pause under 0.6 s. ${how}; PULSE = {reveal, pause: 0.8} checks it`});
+      else if (!brk && gap < 0.6) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: no pause before the reveal (music break in sound.json, or >= 0.6 s of silence; gap ${gap.toFixed(2)} s)`});
     } else out.push({kind: 'PULSE', key: 'all', f: 0, msg: `E: solids.ts PULSE.reveal names no shot`});
     // ---- PACE (soft)
     const [lo, hi] = ((SOL as any).PACE as {wps?: [number, number]} | undefined)?.wps ?? [2.2, 3.6];
