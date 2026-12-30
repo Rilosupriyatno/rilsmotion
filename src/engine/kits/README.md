@@ -106,7 +106,17 @@ import '../../kits/warung/surfaces';
 | `carries` | HANG: true while something in the set holds up people in the air |
 
 Without it the run says `NOT CHECKED, no registered kit on stage`, and you check those shots by eye. `OWN_SUPPORTS` in solids.ts still adds surfaces for one act.
-An engine kit is also listed in `index.ts`. Today only `kota` and `assets` are; `downtown`, `grocery`, `manor` and `tropical` are not checked.
+An engine kit is also listed in `index.ts`; all of them are. The gates find a kit by the field of the stage that holds its props:
+
+| Kit | Field in what `stage(f)` returns |
+|---|---|
+| `kota` | `kota: KotaProps` |
+| `manor` | `manor: ManorProps` |
+| `tropical` | `beach: BeachProps` |
+| `downtown` | `downtown: true` (`<Town/>` has no props); the card table is read from `things` |
+| `grocery` | `grocery: true` (`<Set/>` has no props) |
+
+An act that keeps its manor or beach props under another name, or uses the street or the shop without the flag, still reads `NOT CHECKED`. What a kit does not describe is written at the top of its `surfaces.ts`.
 
 ## Test
 1. A probe act with one shot per scene, each from the front and from about 35 degrees: `src/videos/_sets_<name>/`, copied from `_template`.
