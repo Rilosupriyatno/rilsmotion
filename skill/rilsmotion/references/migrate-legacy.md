@@ -43,7 +43,9 @@ New acts leave out both lines.
 3. Read `engine-edits-<time>/edits.patch`. Something you need that the engine lacks: report it to rilsmotion. Gates that knew your own kits' props are gone from the
    engine: words go into `VERBS` / `NOUNS` in `cast.ts`, the rest you check by eye.
 4. Prove the rest of the STYLE lock (below), then ⏸ show the user the stills. `--approve` only for what is still listed as open, and only after their OK.
-5. Missing `AGENTS.md` rules or `video-profile.md`: take them from `scripts/AGENTS.template.md` and `profiles/TEMPLATE.md`.
+5. Missing `AGENTS.md` rules or `video-profile.md`: take them from `scripts/AGENTS.template.md` and `profiles/TEMPLATE.md`. Both go in the project root
+   (the folder that holds `src/engine`), not at the top of the repo. An old profile: `fill_brief.py` lists the required keys it lacks.
+6. The run also brings the engine's showcase acts `src/videos/_effectlab` and `_cameralab`; they play with your cast.
 
 ## Approvals
 - A locked region whose code is the same (comments aside) stays approved under its new name: the hero's rows are now the hero rows in `cast.ts`, own kits and finished acts are

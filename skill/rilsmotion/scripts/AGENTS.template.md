@@ -1,5 +1,6 @@
 # AGENTS.md: <channel>
 
+This file, `video-profile.md` and `src/` lie in the project root = the folder that holds `src/engine/` (maybe a subfolder of the repo). Paths below start there.
 Read this before working here; it holds for every model and tool. Order of truth: the user's words, this file, `video-profile.md`, the skill
 (`skill/rilsmotion/SKILL.md`), the code.
 
@@ -16,9 +17,9 @@ Read this before working here; it holds for every model and tool. Order of truth
 ## Map
 | Path | What |
 |---|---|
-| `video-profile.md` | hero, voice, languages, house rules |
+| `video-profile.md` | hero, voice, languages, house rules; required and optional keys: `skill/rilsmotion/profiles/TEMPLATE.md` |
 | `src/cast/cast.ts`, `src/style/style.ts` | who appears; how it is drawn and lit |
-| `src/videos/<id>/` | one Short or one act (`_template` to copy, `_lineup` to review the cast) |
+| `src/videos/<id>/` | one Short or one act (`_template` to copy, `_lineup` to review the cast). `_effectlab`, `_cameralab`: the engine's showcase acts, updated with it; never edit them |
 | `src/engine/` | rig, camera, look, labs, kits, gates, tools |
 | `videos/<title>/` | design, script, metadata, review stills per video |
 | `briefs/` | every filled brief that was sent |

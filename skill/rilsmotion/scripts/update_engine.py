@@ -10,8 +10,9 @@ from --check it only runs on a clean git tree, so that git diff shows the update
 A project from before rilsmotion (its cast inside src/engine/chars/charparts.ts) is moved over once with migrate_legacy.py, next to this script.
 
 ENGINE  owns src/engine, src/index.ts, src/Root.tsx, src/types.d.ts, skill/rilsmotion. An edited one stops the update before anything is written.
+        Also the showcase acts src/videos/_effectlab and _cameralab, unless the project already had an act of its own under that name: that one stays.
 SHARED  package.json, package-lock.json, tsconfig.json, remotion.config.ts: updated while you have not edited them, otherwise kept and reported.
-PROJECT owns everything else (cast, style, videos, public, references, profile, AGENTS.md) and every file it ADDED under src/engine
+PROJECT owns everything else (cast, style, all other videos, public, references, profile, AGENTS.md) and every file it ADDED under src/engine
         (your own kits). Those are never written or deleted.
 
 references/engine_version.json holds the fingerprint of every file as the engine shipped it; that is how an edit is told from an old version.
@@ -21,7 +22,8 @@ import argparse, difflib, hashlib, json, os, shlex, shutil, subprocess, sys, tim
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[3]
-ENGINE = ['src/engine', 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'skill/rilsmotion']
+SHOWCASE = []      # reference acts; they play with the project's own cast (src/engine/core/showcase.ts)
+ENGINE = ['src/engine', 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'skill/rilsmotion', *SHOWCASE]
 SHARED = ['package.json', 'package-lock.json', 'tsconfig.json', 'remotion.config.ts']
 STARTER = {'package.json', 'remotion.config.ts'}      # new_project.sh points these at _template when the demo is left out
 VERSION = 'references/engine_version.json'
@@ -158,7 +160,7 @@ def main(argv=None, migrating=False):
     if not has_engine(root): stop(not_a_root(root))
     legacy = is_legacy(root)
     if not legacy and not (root / 'src/cast/cast.ts').is_file(): stop(f'{root} has src/engine but no src/cast/cast.ts: restore the project\'s cast first.')
-    links = [m for m in ['src', 'skill', *ENGINE] if (root / m).is_symlink()]
+    links = [m for m in ['src', 'src/videos', 'skill', *ENGINE] if (root / m).is_symlink()]
     if links: stop(f'{", ".join(links)} is a symlink: updating would write outside the project. Replace it with a real copy first.')
 
     new = fingerprints(SRC)
@@ -168,14 +170,17 @@ def main(argv=None, migrating=False):
     recorded = json.loads(vfile.read_text()) if vfile.is_file() else {}
     base, old = recorded.get('files', {}), recorded.get('version', 'not recorded')
     mine, hist = fingerprints(root), history()
+    shipped = lambda f: mine[f] == base.get(f) or mine[f] in hist.get(f, {})      # exactly as some engine version shipped it
+    theirs = [d for d in SHOWCASE if (fs := [f for f in mine if f.startswith(d + '/')])      # the project's own act under a showcase name
+              and not any(f in base for f in fs) and not all(mine[f] == new.get(f) or shipped(f) for f in fs)]
+    for d in theirs: new, mine = ({f: h for f, h in x.items() if not f.startswith(d + '/')} for x in (new, mine))
 
     add, update, remove, edited, kept, own = [], [], [], [], [], []
     for f in sorted(set(new) | set(mine)):
         m, n = mine.get(f), new.get(f)
-        shipped = m is not None and (m == base.get(f) or m in hist.get(f, {}))      # exactly as some engine version shipped it
         if m == n: continue
         elif m is None: add.append(f)
-        elif shipped: (update if n else remove).append(f)
+        elif shipped(f): (update if n else remove).append(f)
         elif f in SHARED: kept.append(f)
         elif n or f in base or f in hist: edited.append(f)
         else: own.append(f)
@@ -190,6 +195,7 @@ def main(argv=None, migrating=False):
 
     ver = version()
     print(f'engine: {old} -> {ver}')
+    for d in theirs: print(f'note: {d} is an act of your own, so it is left alone. To get the engine\'s showcase act, rename yours and run this again')
     if ver.endswith('-dirty'): print('note: the rilsmotion checkout has uncommitted changes; they are part of this update')
     if old not in ('not recorded', 'unknown') and has_git() and subprocess.run(
             ['git', '-C', str(SRC), 'merge-base', '--is-ancestor', old.replace('-dirty', ''), 'HEAD'], stderr=subprocess.DEVNULL).returncode:
@@ -207,7 +213,7 @@ def main(argv=None, migrating=False):
                                ('overwrite' if replace else 'conflict', edited)] for f in fs}
     why = {**{f: 'yours' for f in own}, **{f: 'you edited it' + ('; merge what you need from the diff above' if new.get(f) != base.get(f) and not legacy and not migrating else '') for f in kept},
            **{f: ('your edit is saved first' if replace else 'edited here, the update would lose it') if f in new else 'edited here, gone from the engine' for f in edited}}
-    if plan: print(f'PLAN{" (nothing is written)" if a.check else ""}, file by file; {len(set(new) & set(mine)) - len(set(plan) & set(new) & set(mine))} more are identical. Cast, style, videos, public and references are never touched:')
+    if plan: print(f'PLAN{" (nothing is written)" if a.check else ""}, file by file; {len(set(new) & set(mine)) - len(set(plan) & set(new) & set(mine))} more are identical. Cast, style, your videos, public and references are never touched:')
     for f, w in sorted(plan.items(), key=lambda x: (['conflict', 'removed', 'overwrite', 'new', 'keep'].index(x[1]), x[0])):
         print(f'  {w:10}{f}' + (f'   ({why[f]})' if f in why else ''))
     if plan: print('  ' + ', '.join(f'{list(plan.values()).count(w)} {w}' for w in ['conflict', 'removed', 'overwrite', 'new', 'keep']))
@@ -220,6 +226,7 @@ def main(argv=None, migrating=False):
         print('STOPPED: nothing was changed. The diffs above (conflict) are not in the engine, and an update would lose them.\n'
               '  - The engine lacks something: report the diff to rilsmotion, and update once it is in there.\n'
               '  - Words for the story gates: move them to VERBS / NOUNS in src/cast/cast.ts. A new kit: its own folder in src/engine/kits/.\n'
+              '  - A showcase act (_effectlab, _cameralab) you changed: copy it to src/videos/<your id>/, then --replace-edits.\n'
               '  - Not needed any more, or already fixed upstream: run again with --replace-edits (keeps a copy of your files).')
         return 1
 

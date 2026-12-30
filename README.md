@@ -40,7 +40,8 @@ Then follow [new-hero.md](skill/rilsmotion/references/new-hero.md): design, two 
 git pull                                                                     # here, in rilsmotion
 python3 skill/rilsmotion/scripts/update_engine.py ~/my-channel --check       # what would change, file by file; without --check it updates (commit first)
 ```
-Your cast, style, videos, locks and own kits stay as they are. If an engine file was edited in the project it stops, writes nothing and shows the diff:
+`~/my-channel` = the project root: the folder that holds `src/engine`, also when that is a subfolder of its repo. The update also keeps the showcase acts
+`src/videos/_effectlab` and `_cameralab` current. Your cast, style, own videos, locks and own kits stay as they are. If an engine file was edited in the project it stops, writes nothing and shows the diff:
 send that to rilsmotion instead of keeping a private patch.
 
 ## Lock your style

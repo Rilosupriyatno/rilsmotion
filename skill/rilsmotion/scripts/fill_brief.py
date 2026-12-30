@@ -3,24 +3,45 @@
 
 usage: fill_brief.py <brief.md> <video-profile.md> [KEY=VALUE ...]   (prints the filled brief)
 
-`{{key}}` placeholders come from the profile (`key: value` lines, between `---` lines when present) and
-from KEY=VALUE arguments (arguments win); `{{skill_dir}}` is filled in automatically. `{{profile_notes}}` = a `profile_notes:` line plus the prose. Exits 1 and
-lists the keys when any placeholder is left unfilled, so a half-filled brief is never sent to a subagent.
+The profile lies in the project root = the folder that holds src/engine, the same root as for update_engine.py. In a repo with the project in a
+subfolder that is the subfolder, not the top of the repo; a profile anywhere else is refused. You may also name the root itself instead of the file.
+
+`{{key}}` placeholders come from the profile (`key: value` lines, between `---` lines when present) and from KEY=VALUE arguments (arguments win);
+`{{skill_dir}}` is filled in automatically. `{{profile_notes}}` = a `profile_notes:` line plus the prose.
+Which keys a profile must have is defined by profiles/TEMPLATE.md: a missing REQUIRED key is an error, a missing OPTIONAL one gets the template's
+value, a key the template does not know is a warning (it still works as a placeholder). Exits 1 and lists the keys when a required key or a placeholder
+is left unfilled, so a half-filled brief is never sent to a subagent. Warnings go to stderr.
 """
-import os
+import difflib
 import re
 import sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True      # no __pycache__ in the project
+import update_engine as ue
+
+PROFILE = 'video-profile.md'
+SKILL = Path(__file__).resolve().parents[1]
+TEMPLATE = SKILL / 'profiles/TEMPLATE.md'
+
+
+def same(a, b):
+    return a.exists() and a.samefile(b)
+
+
+def key_line(line):
+    return re.match(r'([a-z_][a-z0-9_]*)\s*:\s*(.*)$', line.strip())
 
 
 def read_profile(path):
     """`key: value` lines between `---` lines (or, without `---`, every `key: value` line); the rest is prose."""
     text = open(path, encoding='utf-8').read()
-    parts = text.split('---', 2)
+    parts = re.split(r'^---[ \t]*$', text, maxsplit=2, flags=re.M)
     head, prose = (parts[1], parts[2]) if len(parts) >= 3 else (text, '')
     vals, rest = {}, []
     for line in head.splitlines():
         s = line.strip()
-        m = re.match(r'([a-z_]+)\s*:\s*(.*)$', s)
+        m = key_line(s)
         if m:
             vals[m.group(1)] = m.group(2).strip()
         elif s and not s.startswith('#'):
@@ -30,27 +51,78 @@ def read_profile(path):
     return vals
 
 
+def template_keys():
+    """({required key: hint}, {optional key: default}) as profiles/TEMPLATE.md lists them"""
+    required, optional = TEMPLATE.read_text(encoding='utf-8').split('\n# OPTIONAL', 1)
+    keys = lambda text: {m.group(1): m.group(2).strip() for m in map(key_line, text.split('\n---')[0].splitlines()) if m}
+    return keys(required.split('---', 1)[1]), keys(optional)
+
+
+def find_profile(arg):
+    """the profile and its project root, or stop and say where it belongs"""
+    p = Path(arg).resolve()
+    if p.is_dir():
+        p = p / PROFILE
+    root = p.parent
+    if not ue.has_engine(root):
+        there = f'{p} is not in the project root.' if p.is_file() else f'{p} does not exist.'
+        sys.exit(f'{there} {PROFILE} belongs in the folder that holds src/engine'
+                 + (': move it there, then name it there.' if p.is_file() else '.') + f'\n{ue.not_a_root(root)}')
+    if not p.is_file():
+        up = next((d / PROFILE for d in list(root.parents)[:6] if (d / PROFILE).is_file()), None)
+        sys.exit(f'{p} does not exist. ' + (f'There is one in {up.parent}, but that is not the project root: move it to {root}.' if up
+                 else f'Fill one with the user: copy {TEMPLATE} there.'))
+    return p, root
+
+
+def check(vals, args, root):
+    """everything wrong with the filled-in values, as lines"""
+    required, optional = template_keys()
+    bad = []
+    missing = [k for k in required if not vals.get(k)]
+    if missing:
+        bad.append(f'{PROFILE} lacks required keys (add the lines; `none` is a valid value):\n' + '\n'.join(f'  {k}: {required[k]}' for k in missing))
+    known = {*required, *optional, 'profile_notes'}
+    for k in [k for k in vals if k not in known and k not in args and k != 'skill_dir']:
+        near = difflib.get_close_matches(k, known - set(vals) | set(missing), 1, 0.75)
+        print(f'warning: {PROFILE} has a key the template does not know: {k}' + (f' (did you mean {near[0]}?)' if near else ''), file=sys.stderr)
+    templ = [k for k, v in vals.items() if v.startswith('<') and v.endswith('>')]
+    if templ:
+        bad.append('profile still has template values: ' + ', '.join(templ))
+    own = vals.get('project_root', '')
+    if own and 'project_root' not in args and 'project_root' not in templ and not same(Path(own).expanduser(), root):
+        bad.append(f'project_root is {own}, but the project root (the folder that holds src/engine and this profile) is {root}: correct the line (in a git worktree: pass project_root={root})')
+    gone = [a for a in dict.fromkeys(re.findall(r'src/videos/\w[\w-]*', vals.get('quality_bar', ''))) if not (root / a).is_dir()]
+    if gone:
+        bad.append(f'quality_bar names an act this project does not have: {", ".join(gone)}. Name an approved act of yours, or src/videos/_effectlab'
+                   + ('' if (root / 'src/videos/_effectlab').is_dir() else ' (update_engine.py brings it)'))
+    return bad, optional
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
     brief = open(sys.argv[1], encoding='utf-8').read()
-    vals = {'skill_dir': os.path.dirname(os.path.dirname(os.path.abspath(__file__))), **read_profile(sys.argv[2])}
+    path, root = find_profile(sys.argv[2])
+    args = {}
     for arg in sys.argv[3:]:
         k, sep, v = arg.partition('=')
         if not sep:
             sys.exit(f'bad argument {arg!r}: use KEY=VALUE')
-        vals[k] = v
-    out = re.sub(r'\{\{(\w+)\}\}', lambda m: vals.get(m.group(1), m.group(0)), brief)
-    left = sorted(set(re.findall(r'\{\{(\w+)\}\}', out)))
+        args[k] = v
+    vals = {'skill_dir': str(SKILL), **read_profile(path), **args}
+    bad, optional = check(vals, args, root)
+    vals = {**vals, **{k: v for k, v in optional.items() if not vals.get(k)}}
+    # A missing required key is reported above, not a second time as a placeholder. Test the brief, not the result: a value may hold braces.
+    left = sorted(k for k in set(re.findall(r'\{\{(\w+)\}\}', brief)) if k not in vals and not any(f'  {k}: ' in b for b in bad))
     if left:
-        sys.exit('unfilled: ' + ', '.join(left))
-    templ = [k for k, v in vals.items() if re.fullmatch(r'<[^>]*>', v)]
-    if templ:
-        sys.exit('profile still has template values: ' + ', '.join(templ))
-    agents = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), 'AGENTS.md')
-    if os.path.exists(agents) and re.search(r'<(channel|fill in)[^>]*>', open(agents, encoding='utf-8').read()):
-        sys.exit(f'{agents} still has template placeholders (<channel>, <fill in ...>): fill it first')
-    sys.stdout.write(out)
+        bad.append('unfilled, give them as KEY=VALUE: ' + ', '.join(left))
+    agents = root / 'AGENTS.md'
+    if agents.exists() and re.search(r'<(channel|fill in)[^>]*>', agents.read_text(encoding='utf-8')):
+        bad.append(f'{agents} still has template placeholders (<channel>, <fill in ...>): fill it first')
+    if bad:
+        sys.exit('\n'.join(bad))
+    sys.stdout.write(re.sub(r'\{\{(\w+)\}\}', lambda m: vals[m.group(1)], brief))
 
 
 if __name__ == '__main__':

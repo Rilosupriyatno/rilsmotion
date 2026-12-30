@@ -1,6 +1,6 @@
 # Pipeline commands
 
-Run from the project root. `<id>` = act id, `<work>` = the video's folder. Needs ffmpeg / ffprobe and python3 with numpy and Pillow. The python tools call `ffmpeg` by name; set `FFMPEG=<full path>` where that name does not work (a Windows render host).
+Run from the project root = the folder that holds `src/engine` (maybe a subfolder of the repo); `video-profile.md` and `AGENTS.md` lie there too. `<id>` = act id, `<work>` = the video's folder. Needs ffmpeg / ffprobe and python3 with numpy and Pillow. The python tools call `ffmpeg` by name; set `FFMPEG=<full path>` where that name does not work (a Windows render host).
 
 ## Step 2: narration
 ```bash
@@ -29,7 +29,8 @@ python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                
 - `.` = the folder that holds `src/engine`. A wrong folder is refused with the paths it found nearby.
 - The plan: `new`, `overwrite` (an engine file you never edited), `removed` (gone from the engine), `keep` (yours), `conflict` (you edited an engine file: this stops the update).
 - "from before rilsmotion": `references/migrate-legacy.md`.
-- Your cast, style, videos, locks, profile and own kits are never touched. `references/engine_version.json` records the version: commit it.
+- The showcase acts `src/videos/_effectlab` and `_cameralab` belong to the engine: a project that lacks them gets them. An act of your own under one of these names is left alone (the run says so).
+- Your cast, style, all other videos, locks, profile and own kits are never touched. `references/engine_version.json` records the version: commit it.
 - `STOPPED` = somebody edited an engine file. Nothing was written; the diff is printed. Report it to rilsmotion; `--replace-edits` takes the engine's
   version and keeps a copy of the edited files in `engine-edits-<time>/`.
 - Afterwards, before the next full render: types, gates, `npm run style` and `golden.py compare` (required after every engine update; render the goldens on the
