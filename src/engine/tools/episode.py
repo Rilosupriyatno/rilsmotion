@@ -13,6 +13,9 @@
   fix    <words.json> <script.txt>
       Replace misheard Whisper words with the script's spelling (where the alignment pairs them one-to-one),
       so stage.ts can cue on the real words (a name whisper misheard). Numbers Whisper wrote as digits ("20") get the script's words.
+  pause  <voice.wav> <words.json> <marked.txt> <beat> [seconds]
+      The silence before the reveal, for real: a voice hardly ever leaves it by itself. Opens the gap before the first word of [beat] to
+      `seconds` (default 1.0) and moves the later words, in both files. Run it before loudnorm and timeline.py. A gap that is long enough stays.
   srt    <out.srt> <offsets.json> <words_B1.json> <words_B2.json> ...
       Sentence subtitles for the joined video. A cue ends at . ? ! (or at , ; : once it has 7+ words, or at 16 words).
   chapters <offsets.json> "Title 1" "Title 2" ...
@@ -21,8 +24,14 @@
 import json, re, subprocess, sys, difflib, os
 FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 
+def probe():
+    """ffprobe: $FFPROBE, else the one next to $FFMPEG (a render host may have neither on its PATH), else the bare name"""
+    if os.environ.get('FFPROBE'): return os.environ['FFPROBE']
+    d, n = os.path.split(os.environ.get('FFMPEG', '')); p = os.path.join(d, n.replace('ffmpeg', 'ffprobe'))
+    return p if d and os.path.exists(p) else 'ffprobe'
+
 def sh(*a): return subprocess.run(a, check=True, capture_output=True, text=True)
-def dur(path): return float(sh('ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path).stdout)
+def dur(path): return float(sh(probe(), '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', path).stdout)
 def load_words(p):
     W = json.load(open(p)); W = W['words'] if isinstance(W, dict) and 'words' in W else W
     return [(x['w'], x['s'], x['e']) if isinstance(x, dict) else tuple(x) for x in W]
@@ -65,6 +74,38 @@ def fix(wj, script):
 
 def _refix(wj, script, out, n):
     json.dump([{'w': w, 's': s, 'e': e} for w, s, e in out], open(wj, 'w'), ensure_ascii=False); return fix(wj, script)
+
+def beat_word(W, marked, beat):
+    """index of the first spoken word of [beat]"""
+    toks, at = [], None
+    for t in open(marked).read().split():
+        if t == f'[{beat}]': at = len(toks)
+        elif not re.fullmatch(r'\[\w+\]', t): toks.append(norm(t))
+    if at is None: sys.exit(f'{marked} has no beat [{beat}]')
+    for m in difflib.SequenceMatcher(a=toks, b=[norm(w[0]) for w in W], autojunk=False).get_matching_blocks():
+        if m.size and m.a <= at < m.a + m.size: return m.b + at - m.a
+    sys.exit(f'the first word of [{beat}] was not found in the voice: run `episode.py fix` first')
+
+def pause(wav, wj, marked, beat, secs=1.0):
+    import wave
+    import numpy as np
+    W = load_words(wj); i = beat_word(W, marked, beat)
+    if not i: sys.exit(f'[{beat}] is the first beat: nothing comes before it')
+    a, b = W[i - 1][2], W[i][1]; gap = b - a; add = secs - gap
+    if add < 0.05: print(f'{gap:.2f} s before [{beat}]: long enough, nothing changed'); return
+    with wave.open(wav, 'rb') as w: P = w.getparams(); raw = w.readframes(P.nframes)
+    if P.sampwidth != 2: sys.exit(f'{wav} is not 16-bit PCM: convert it first (ffmpeg -i in.wav -c:a pcm_s16le out.wav)')
+    x = np.frombuffer(raw, '<i2').reshape(-1, P.nchannels); r = P.framerate; n = int(r * 0.02)
+    # whisper's word ends are a little off: open the quietest 20 ms between the two words, not the middle on paper
+    lo, hi = max(0, int((min(a, b) - 0.06) * r)), min(len(x) - n, int((max(a, b) + 0.06) * r))
+    at = min(range(lo, max(lo + 1, hi), max(1, n // 4)), key=lambda k: float((x[k:k + n].astype(np.float64) ** 2).mean())) + n // 2
+    L, R, f = x[:at].astype(np.float64), x[at:].astype(np.float64), min(int(r * 0.008), at, len(x) - at); ramp = np.linspace(1, 0, f)[:, None]
+    L[-f:] *= ramp; R[:f] *= ramp[::-1]
+    out = np.concatenate([L, np.zeros((int(add * r), P.nchannels)), R]).astype('<i2')
+    with wave.open(wav, 'wb') as w: w.setparams(P); w.writeframes(out.tobytes())
+    # a word that whisper lets begin before the cut but that sounds after it still moves: the index decides, not the time
+    json.dump([{'w': w, 's': round(s + (add if k >= i else 0), 3), 'e': round(e + (add if k >= i else 0), 3)} for k, (w, s, e) in enumerate(W)], open(wj, 'w'), ensure_ascii=False)
+    print(f'{gap:.2f} -> {secs:.2f} s before [{beat}] ("{W[i - 1][0]}" | "{W[i][0]}"): {wav} and {wj} are {add:.2f} s longer')
 
 def silences(wav, db=-38, d=0.25):
     err = subprocess.run([FFMPEG, '-hide_banner', '-i', wav, '-af', f'silencedetect=n={db}dB:d={d}', '-f', 'null', '-'], capture_output=True, text=True).stderr
@@ -145,6 +186,7 @@ if __name__ == '__main__':
         files = [x for i, x in enumerate(r) if not x.startswith('--') and (i == 0 or not r[i - 1].startswith('--'))]
         join(files[0], files[1:], xf, bed, bdb)
     elif cmd == 'fix': fix(r[0], r[1])
+    elif cmd == 'pause': pause(*r[:4], *(float(x) for x in r[4:5]))
     elif cmd == 'srt': srt(r[0], r[1], r[2:])
     elif cmd == 'chapters': chapters(r[0], r[1:])
     else: sys.exit(__doc__)

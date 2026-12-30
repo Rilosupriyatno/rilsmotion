@@ -107,19 +107,24 @@ A test Short of about 2:20 (a visitor who smiles at every blow). The hook held, 
 - [ ] Every sentence has a tag that survives its test; no filler, no verdicts
 - [ ] The length comes from the beats; over 60 s has its reason
 - [ ] The reveal gives the first shot a new meaning; the share sentence works
+- [ ] No "he" / "she" / "ia" that could be somebody else: the name costs one word
 - [ ] At most ~15 s after the reveal; the last sentence runs into the first
 
 ## The check
 ```bash
-npx tsx src/engine/check/check_script.ts <video>/script/<code>_marked.txt --list          # long: all act files in order; --wps <measured> for a known voice
+npx tsx src/engine/check/check_script.ts "<video>/script/<code>_marked.txt" --list          # long: all act files in order; --wps <words/s> to set the speed yourself
 ```
-It reads the script and DESIGN.md next to it (or one folder up): the script test table, `PULSE = {reveal: '<beat>'}` and the `Duration:` line. The table needs a column called `Tag`; the first column is the
+It reads the script and DESIGN.md next to it (or one folder up): the script test table, `PULSE = {reveal: '<beat>', pause: 0.8}` and the `Duration:` line. The table needs a column called `Tag`; the first column is the
 beat, the tags stand in the order of the sentences (the headings may be in your language, `Tag`, the four tags and `Duration` / `Durasi` may not):
 ```
 | Beat | Sentence | Tag |
 |---|---|---|
 | hook | three blows, asks for more / what does he want | NEW / QUESTION |
 ```
-FAIL (exit 1): no question in the first 30 words, no table, half of the sentences without a tag. Everything else warns: rewrite it, or say in the report why it stays.
+FAIL (exit 1): no question in the first 30 words, no table, half of the sentences without a tag, a Short with more than 15 s after the reveal and no line `After the reveal: 18 s, because <what those seconds give>` in DESIGN.md
+(`Setelah reveal: ...` works too). Everything else warns: rewrite it, or say in the report why it stays.
+**Seconds.** The speed is measured on the voices this project has recorded in the same language (the test says on which acts), so it gets right with the first video. Before that it is a table value, and the test says how much longer the
+voice may turn out. A new narrator: `--wps`. One second of silence before the reveal is added; `episode.py pause` makes it real (`pipeline.md`, step 2), gate PULSE checks it.
+**Who is "he"?** A sentence that opens with he / she / ia / dia after a sentence that names two people, or that ends on somebody new, gets a warning: say the name. The names are `NAMES` in cast.ts; a title ("the thief") is not known to it, so read those sentences yourself.
 More words for your channel or language: `src/cast/script_words.json`, same shape as `src/engine/check/script_words.json`.
 **It counts, it does not judge.** Tags are your own claim, and a dull script can pass. The read-aloud and the share test are yours.
