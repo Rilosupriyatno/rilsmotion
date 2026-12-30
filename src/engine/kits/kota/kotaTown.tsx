@@ -272,9 +272,21 @@ const D = typeof document === 'undefined' ? null as any : {
 };
 const ground = (mat: THREE.Material, w = 40, d = 26, z = 6) => <mesh geometry={box} material={mat} position={[0, -0.06, z]} scale={[w, 0.12, d]} receiveShadow />;
 
+/** The painted crowd rows of the town scenes (n flat people each). One source of truth: the scene draws them from here and the CROWD gate reads it.
+ *  Old look only: new work sets `crowd: 'rig'` on the kota props and stages kotaExtras instead. */
+export type CrowdCard = {p: V3; h: number; draw: 'shoppers' | 'shoppersB' | 'commuters' | 'kids'; n: number; ry?: number; flip?: boolean; sway: number; seed?: number};
+export const TOWN_CROWDS: Partial<Record<TownScene, CrowdCard[]>> = {
+  pasar: [{p: [-6.2, 0, 3.2], h: 1.7, draw: 'shoppers', n: 10, ry: 0.4, sway: 0.6}, {p: [1.0, 0, -0.4], h: 1.65, draw: 'shoppersB', n: 8, sway: 0.5, seed: 2},
+    {p: [6.6, 0, 0.2], h: 1.7, draw: 'shoppers', n: 10, flip: true, ry: -0.4, sway: 0.6, seed: 4}, {p: [-3.0, 0, -2.4], h: 1.6, draw: 'shoppersB', n: 8, flip: true, sway: 0.5, seed: 6}],
+  stasiun: [{p: [2.6, 0, 2.8], h: 1.7, draw: 'commuters', n: 8, sway: 0.4}, {p: [-6.6, 0, 2.6], h: 1.7, draw: 'commuters', n: 8, flip: true, ry: 0.4, sway: 0.4, seed: 3}],
+  gang: [{p: [-4.0, 0, -1.8], h: 1.4, draw: 'kids', n: 6, sway: 0.5}, {p: [4.4, 0, -2.2], h: 1.7, draw: 'shoppers', n: 10, flip: true, sway: 0.5, seed: 3}],
+};
+const painted = (k: TownProps, f: number) => (k.crowd === 'rig' ? null : TOWN_CROWDS[k.scene]?.map((c, i) => <Card key={'crowd' + i} p={c.p} h={c.h} draw={D[c.draw]} ry={c.ry} flip={c.flip} sway={c.sway} f={f} seed={c.seed} />));
+
 export type TownScene = 'pasar' | 'stasiun' | 'kereta' | 'gang';
 export type TownProps = {
   scene: TownScene; dusk?: boolean;
+  crowd?: 'painted' | 'rig';     // 'rig' = no painted crowd rows (the people are kotaExtras); absent = painted, as before
   kioskEmpty?: boolean;          // the kiosk without its bottles
   motor?: {p: V3; ry?: number; lean?: number; wheel?: number};
   cats?: CatP[];
@@ -294,10 +306,7 @@ export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
       <Crates p={[-1.4, 0, 0.6]} goods="banana" />
       <Pennants a={[-8, 3.6, 3.2]} b={[8, 3.6, 3.2]} n={22} f={f} />
       <Pennants a={[-8, 3.9, -0.6]} b={[8, 3.9, -0.6]} n={22} f={f} />
-      <Card p={[-6.2, 0, 3.2]} h={1.7} draw={D.shoppers} ry={0.4} sway={0.6} f={f} />
-      <Card p={[1.0, 0, -0.4]} h={1.65} draw={D.shoppersB} sway={0.5} f={f} seed={2} />
-      <Card p={[6.6, 0, 0.2]} h={1.7} draw={D.shoppers} flip ry={-0.4} sway={0.6} f={f} seed={4} />
-      <Card p={[-3.0, 0, -2.4]} h={1.6} draw={D.shoppersB} flip sway={0.5} f={f} seed={6} />
+      {painted(k, f)}
       <Card p={[6.4, 0, 4.6]} h={0.8} draw={D.clutter} ry={-0.4} />
       <Card p={[-7.0, 0, 5.4]} h={0.8} draw={D.clutterB} ry={0.4} />
     </group>}
@@ -311,8 +320,7 @@ export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
       <Bench p={[-3.6, 0, 3.4]} />
       <Bench p={[4.2, 0, 3.4]} />
       <PotPlant p={[-5.6, 0, 4.2]} /> <PotPlant p={[6.0, 0, 4.4]} s={0.9} />
-      <Card p={[2.6, 0, 2.8]} h={1.7} draw={D.commuters} sway={0.4} f={f} />
-      <Card p={[-6.6, 0, 2.6]} h={1.7} draw={D.commuters} flip ry={0.4} sway={0.4} f={f} seed={3} />
+      {painted(k, f)}
     </group>}
     {k.scene === 'kereta' && <group>
       {ground(MAT.floor, 20, 10, 5)}
@@ -333,8 +341,7 @@ export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
       <Pennants a={[-9, 4.4, -1.4]} b={[9, 4.4, -1.4]} n={26} f={f} />
       <Card p={[-8.6, 0, 1.4]} h={3.8} draw={D.palm} sway={0.6} f={f} seed={2} />
       <Card p={[8.8, 0, 1.0]} h={3.4} draw={D.palmB} sway={0.6} f={f} seed={5} />
-      <Card p={[-4.0, 0, -1.8]} h={1.4} draw={D.kids} sway={0.5} f={f} />
-      <Card p={[4.4, 0, -2.2]} h={1.7} draw={D.shoppers} flip sway={0.5} f={f} seed={3} />
+      {painted(k, f)}
     </group>}
     {k.motor && <Motor {...k.motor} />}
     {k.cats?.map((c, i) => <Cat key={i} {...c} />)}

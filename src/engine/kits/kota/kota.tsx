@@ -8,14 +8,14 @@
 //   sky     - the balloon climb: no ground, cloud Ring + cloud cards; `alt` (km) cools the sky and grows ice crystals
 //   field   - a city field in the rain, skyline behind
 //   pasar / stasiun / kereta / gang - small-town scenes and cats, in kotaTown.tsx
-// Rule: 3D only for what characters touch; walls, skylines, crowds and clutter are layer2d.
+// Rule: 3D only for what characters touch; walls, skylines and clutter are layer2d. People are rigs (kotaExtras), never painted rows near the camera.
 import React from 'react';
 import * as THREE from 'three';
 import {lookToon, type Tod} from '../../look/look';
 import type {V3} from '../../core/clock';
 import {Card, Ring, Bubble} from '../layer2d/layer2d';
 import * as P2 from '../layer2d/paint2d';
-import {TownSet, type TownScene, type CatP} from './kotaTown';
+import {TownSet, TOWN_CROWDS, type CrowdCard, type TownScene, type CatP} from './kotaTown';
 import {RumahSet, rumahSupports, type RumahProps} from './kotaRumah';
 import {AlunSet, Fireworks, type AlunScene, type AlunProps} from './kotaAlun';
 import type {PersonP} from '../../chars/rig';
@@ -24,6 +24,7 @@ import {EXTRAS} from '@cast/cast';
 export type KotaScene = 'mall' | 'office' | 'home' | 'terrace' | 'roof' | 'harbor' | 'sky' | 'field' | TownScene | AlunScene;   // TownScene: kotaTown.tsx; AlunScene: kotaAlun.tsx
 export type KotaProps = {
   scene: KotaScene;
+  crowd?: 'painted' | 'rig';                           // town scenes: 'rig' = no painted people, stage kotaExtras instead (new work: always). Absent = painted rows, as old acts have them
   dusk?: boolean;                                      // town scenes: evening sky
   kioskEmpty?: boolean;                                // pasar: the perfume kiosk stripped bare
   motor?: {p: V3; ry?: number; lean?: number; wheel?: number};   // the ojek motorbike
@@ -187,9 +188,6 @@ const D = {
   mall: P2.mallAtrium(3), city: P2.jakartaSkyline(5), cityNight: P2.jakartaSkyline(5, true),
   home: P2.homeWall(2), homeNight: P2.homeWall(2, true), office: P2.homeWall(9, true), harbor: P2.harborKelapa(4),
   skyLow: P2.cloudSky(6, 0), skyHigh: P2.cloudSky(6, 1),
-  crowd: P2.crowd({seed: 61, n: 12, tunics: ['#c8352c', '#2f6f73', '#e2a640', '#3a5a9a', '#f4ead6', '#8a3a5a'], mood: 'calm'}),
-  kids: P2.crowd({seed: 17, n: 6, tunics: ['#e2a640', '#3a5a9a', '#c8352c', '#5aa05a'], mood: 'cheer'}),
-  workers: P2.crowd({seed: 23, n: 8, tunics: ['#3a5a9a', '#efe0c0', '#2f6f73', '#8a5a32'], mood: 'calm'}),
   officeStuff: P2.officeStuff(4), pots: P2.potPlants(5, 5), potsB: P2.potPlants(11, 3),
   palm: P2.palm(3), palmB: P2.palm(8), shelf: P2.shelf(2), shelfB: P2.shelf(7),
 };
@@ -226,8 +224,14 @@ const Crystal: React.FC<{p: V3; s?: number; rot?: number; melt?: number}> = ({p,
 };
 /** Background extras as real rig characters: per scene a
  *  few cast members at the edges of the set, each cycling idle -> look -> wave/talk on its own clock. Push them into the
- *  stage's people (P.push(...kotaExtras(k, f))) so every gate checks them too. */
-export function kotaExtras(k: KotaProps, f: number, taken: string[] = []): PersonP[] {   // taken: cast already on stage (no duplicates)
+ *  stage's people (P.push(...kotaExtras(k, f))) so every gate checks them too. With `crowd: 'rig'` the town scenes use spots a
+ *  9:16 frame sees, in place of the painted rows; `at` = your own spots. They react to power moves through reactTo (lab/effect/react.ts). */
+export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], at?: V3[]): PersonP[] {   // taken: cast already on stage (no duplicates)
+  const near: Record<string, V3[]> = {
+    gang: [[-1.3, 0, 2.75], [1.4, 0, 2.8], [0.85, 0, 2.55]],
+    pasar: [[-1.3, 0, 2.7], [1.45, 0, 2.3], [0.8, 0, 2.0]],
+    stasiun: [[-1.35, 0, 2.9], [1.5, 0, 2.7], [0.9, 0, 2.5]],
+  };
   const spots: Record<string, V3[]> = {
     mall: [[-5.4, 0, 3.6], [-4.6, 0, 3.1], [-3.9, 0, 3.8], [5.2, 0, 3.4], [5.9, 0, 2.9], [4.5, 0, 3.0]],
     terrace: [[5.4, 0, 3.8], [6.0, 0, 3.3]],
@@ -238,8 +242,9 @@ export function kotaExtras(k: KotaProps, f: number, taken: string[] = []): Perso
     field: [[-4.8, 0, 3.6], [-5.4, 0, 3.2], [4.6, 0, 3.4], [5.3, 0, 3.0]],
   };
   const acts: [string, string][] = [['idle', 'neutral'], ['lookSide', 'happy'], ['wave', 'happy'], ['talk', 'smirk'], ['idle', 'happy'], ['shrug', 'neutral']];
-  return EXTRAS.filter((who) => !taken.includes(who)).slice(0, (spots[k.scene] ?? []).length).map((who, i) => {
-    const p = spots[k.scene][i];
+  const S = at ?? (k.crowd === 'rig' ? near[k.scene] : undefined) ?? spots[k.scene] ?? [];
+  return EXTRAS.filter((who) => !taken.includes(who)).slice(0, S.length).map((who, i) => {
+    const p = S[i];
     const per = 95 + i * 17, ph = Math.floor((f + i * 41) / per), a = acts[(ph + i) % acts.length];
     const lf = (f + i * 41) % per;
     return {who, p, act: a[0] as any, expr: a[1] as any, lf, k: Math.min(1, lf / 8), from: {act: acts[(ph + i + acts.length - 1) % acts.length][0] as any}, gaze: [0, 1.4, 5.5] as V3, talk: a[0] === 'talk'};
@@ -249,8 +254,9 @@ export function kotaExtras(k: KotaProps, f: number, taken: string[] = []): Perso
 /** What props and sitters may rest on, per scene (the FLOAT and SEAT gates read this): 'top' = a horizontal surface, 'seat' =
  *  a seat top, 'wall' = a vertical face at z (props hang on it within y0..y1). Keep in step with the geometry below. */
 export type Support = {kind: 'top' | 'seat' | 'wall'; x: [number, number]; z: [number, number]; y: number; y1?: number};
-/** CROWD gate: flat 2D crowd cards a scene still draws (must be 0 for new work; real extras come from kotaExtras) */
-export const kotaCrowdCards = (_k: KotaProps) => 0;
+/** the painted crowd rows this scene really draws (gate CROWD measures them on screen). `crowd: 'rig'` = none. The tiny figures painted
+ *  into the Ring backdrops (24 m and more away) are part of the backdrop and not in the list */
+export const kotaCrowdCards = (k: KotaProps): CrowdCard[] => (k.crowd === 'rig' ? [] : TOWN_CROWDS[k.scene as TownScene] ?? []);
 export function kotaSupports(k: KotaProps): Support[] {
   if (k.rumah) { const {rumah, ...rest} = k; return [...rumahSupports(rumah), ...(rumah.ruang ? [] : kotaSupports(rest))]; }
   switch (k.scene) {
