@@ -76,7 +76,8 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
 ```
 
 ## Sets
-- Near the camera = 3D, far = 2D: a `Ring` backdrop plus dressing; a 2D card within 8 m of the lens fails DEPTH.
+- Sets are 3D, near and far: no painted cards or backdrops. Far things are simple 3D pieces (`Row`, `Skyline`, `Grove`, `Hills`, `SkyDome`) and the fog makes them soft; the floor runs to the horizon.
+  Ready pieces: `src/engine/kits/assets` (README of the kits, "Assets").
 - Other people in the picture are extras: characters with a part in the story, rigs like the cast, never painted crowds. None unless the beat needs them; how many at most,
   where, how they act and react: `extras.md`.
 - Rich beats empty: textured floors, saturated walls, a landmark, dressing at several depths. Tables 0.55-0.7 m high (the cast is ~1.5 m).

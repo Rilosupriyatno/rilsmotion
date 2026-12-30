@@ -13,7 +13,7 @@
 | CROP / OCCL / FGBLOCK | the subject's face cut, hidden, or covered by somebody in front |
 | STILL / STIFF | one hold > 20 s; > 30 % of framed time in holds > 8 s |
 | TINY / PROP | subject under 15 % (9:16) / 10 % (16:9) of the frame height for 1 s; a KEY_PROP that never reads |
-| CARD / DEPTH / CROWD | the flat rig seen too steeply; 2D cards near the lens; painted people big enough to read as people (rule below) |
+| CARD / DEPTH / CROWD | the flat rig seen too steeply; painted 2D cards near the lens; painted people big enough to read as people (rule below) |
 | EXTRA | an extra without a story reason; too many for the shot, too big, in front of the cast, in the path of an effect, brighter than the hero, appearing or vanishing inside a take (`extras.md`) |
 | ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names and your own VERBS / NOUNS rows in `cast.ts`); people he speaks of (PEOPLE, DOES) are not there or do something else |
 | FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
@@ -46,10 +46,12 @@ That the narrator's word shows the prop (SCRIPT) is a row in `NOUNS` in `cast.ts
 Not checked: whether it looks right, or whether a hand really closes round it. Look at a still.
 
 CROWD: other people are rigs (`kotaExtras`), never painted rows. A painted row fails when one of its people stands inside the frame at 7.5 % of the frame
-height or more (9:16; 5 % in 16:9, half the TINY size) for 10 frames of a shot. Smaller is skyline and allowed; so are the figures painted into a `Ring` backdrop.
-Fix: `kota: {scene: 'gang', crowd: 'rig'}`: no painted rows, and nobody else either. If the story needs people, add extras with a reason (`extras.md`). Without `crowd: 'rig'` the town scenes (`pasar`, `stasiun`, `gang`)
-still draw the painted rows, so approved acts keep their pixels: such an act gets one waiver per shot (`{key: '<shot>', kind: 'CROWD', why: 'approved before the
-gate counted'}`) with the user's OK. An act on your own kota kit (it exports `SUPPORTS`) is not measured unless solids.ts exports `CROWDS`, a function like `kotaCrowdCards`.
+height or more (9:16; 5 % in 16:9, half the TINY size) for 10 frames of a shot.
+Fix: take the row out. If the story needs people, add extras with a reason (`extras.md`); in kota with `crowd: 'rig'`. An act approved with painted rows of its own gets one waiver per shot
+(`{key: '<shot>', kind: 'CROWD', why: 'approved before the gate counted'}`) with the user's OK. An act on your own kota kit (it exports `SUPPORTS`) is not measured unless solids.ts exports `CROWDS`, a function like `kotaCrowdCards`.
+
+Sets are 3D. The engine's kits have no painted rows and no painted cards, so CROWD and DEPTH only speak about art of your own (`crowds`, `cards` in its `surfaces.ts`).
+Warning `flat2d`: the act or a kit of yours still imports `Card` or `Ring` from `layer2d`. It works, but it shows: build it from `src/engine/kits/assets` (README of the kits, "Assets").
 
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
 (numbers and reasons: craft.md, Pace), and about the script (below). When a review finds a new kind of flaw, add a lexicon row in `cast.ts`; a new gate is an engine change (report it to rilsmotion).

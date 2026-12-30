@@ -24,9 +24,10 @@
 //   EXTRA     extras without a story reason, too many, too big, in front of the cast, in the path of an effect, brighter than the hero (check_extras.ts)
 //   STYLE     locked look/motion code (ink, skeleton, hero, expressions, part painters, poses + acts, look pipeline, 2D layer)
 //             differs from references/style_lock.json
-//   DEPTH     a 2D card (a kit's `cards`, kits/registry.ts) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
+//   DEPTH     a 2D card (a kit's `cards`, kits/registry.ts) on screen within 8 m of the camera for >= 15 frames. The engine's kits have none: sets are 3D
 //   ACTION SCRIPT SAFE MOTION FLICKER PULSE: see check_story.ts (narration <-> picture, collisions, flicker, PULSE)
-// Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, PACE (check_story.ts), effect (a face covered or washed out by an effect)
+// Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, PACE (check_story.ts), effect (a face covered or washed out by an effect),
+//   flat2d (the set is still built with the painted cards of layer2d: check_flat2d.ts)
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
@@ -44,6 +45,7 @@ import {styleIssues} from './check_style';
 import {liveLookIssues} from './check_livelook';
 import {camLabIssues} from './check_camlab';
 import {effectIssues} from './check_effect';
+import {flat2dIssues} from './check_flat2d';
 import {extraIssues} from './check_extras';
 import {kitsOn} from '../kits';
 import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
@@ -75,7 +77,7 @@ for (let fr = 0; fr < TOTAL; fr++) {
   // DEPTH: 2D cards near the lens
   for (const cd of kits.flatMap(({kit, k}) => kit.cards?.(k) ?? [])) {
     const ctr = new THREE.Vector3(cd.p[0], cd.p[1] + cd.h / 2, cd.p[2]), v = ndc(ctr), d = ctr.distanceTo(c.p);
-    if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && d < 8) push(depthHits, {kind: 'DEPTH', key: c.key, f: fr, msg: `2D card '${cd.draw}' only ${d.toFixed(1)} m from the camera (min 8): make it 3D or move it back`});
+    if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && d < 8) push(depthHits, {kind: 'DEPTH', key: c.key, f: fr, msg: `2D card '${cd.draw}' only ${d.toFixed(1)} m from the camera (min 8): make it 3D (kits/assets)`});
   }
   // CARD: the camera's elevation over each framed person's head
   if (!c.setup.tinyOk) for (const who of framedWho(c.setup.sub)) {
@@ -145,6 +147,7 @@ for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, backgroun
 for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera options (check_camlab.ts)
 for (const i of effectIssues()) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
 for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
+for (const i of flat2dIssues()) out.push(i);   // warning: painted 2D cards in the set (check_flat2d.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
 
 // ---- framing (every 2nd real frame) ----

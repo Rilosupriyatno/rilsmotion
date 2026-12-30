@@ -94,7 +94,7 @@ export const buildWarehouse = (b: Build, o: {w?: number; d?: number; h?: number;
   const {w = 12, d = 8, h = 3.8, wall = '#d8c8a8', roof = '#a8553a', sign} = o;
   b.box(wall, [0, h / 2, -d / 2], [w, h, d], undefined, 'pat:plaster'); gableRoof(b, w, d, h, 1.9, roof, wall, 'x', 0.5);
   for (let x = -w / 2 + 2; x < w / 2 - 1; x += 4) { b.box('#5a3a2a', [x, 1.4, 0.04], [2.2, 2.8, 0.1], undefined, 'pat:planks'); b.box(CREAM, [x, 2.86, 0.06], [2.5, 0.14, 0.14]); if (x + 2 < w / 2 - 0.6) windowOn(b, x + 2, 2.2, 0, 0.8, 0.8); }
-  if (sign) b.sign(sign, [0, h - 0.35, 0.1], Math.min(5, w * 0.5), 0.6);
+  if (sign) b.sign(sign, [0, h - 0.68, 0.14], Math.min(5, w * 0.5), 0.5);
 };
 /** a public building with steps, columns and a gable: museum, court, bank, town hall */
 export const buildHall = (b: Build, o: {w?: number; h?: number; d?: number; wall?: string; columns?: number; sign?: string; signBg?: string; night?: boolean}) => {
