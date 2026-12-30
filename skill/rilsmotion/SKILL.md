@@ -58,7 +58,7 @@ The *director* is a strong subagent (Opus) that writes and builds; the *producer
 | 5 | producer | engine update, golden, mix, HD render, mux, sheet, flicker, LOOK; join; srt + chapters; thumbnail | same, one act | all PASS, sheets opened |
 | 6 | producer | ⏸ user reviews, then publish / schedule | same | read back from the platform |
 
-Commands: `references/pipeline.md`. Writing the script: `references/script.md`. Rules of the craft: `references/craft.md`. Gates: `references/gates.md`.
+Commands: `references/pipeline.md`. Writing the script: `references/script.md`; it starts with the **mode**: NARRATOR (mystery, facts) or SCENE (duel, comedy, power move: the characters talk, the narrator hardly). Rules of the craft: `references/craft.md`. Gates: `references/gates.md`.
 
 **Filling a brief:** `python3 <skill>/scripts/fill_brief.py <brief> video-profile.md KEY=VALUE ... > briefs/<code>_<brief>.md`. Run it in the
 project root. It fails on a missing required profile key, a key left open, a profile outside the project root, an open `render_host` / `pc_root` or a `quality_bar` act that is not there, so a half-filled brief is never

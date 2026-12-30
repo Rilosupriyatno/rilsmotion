@@ -48,6 +48,10 @@ sfx_source: none (built-in synthesis)
 publishing: by hand
 youtube_account: none
 postiz_integration: none
+# how the scripts are told: NARRATOR, SCENE (dialogue carries it) or this: the writer chooses per video (references/script.md, section 0). For one video: mode=SCENE on the command line of fill_brief.py
+mode: the writer chooses
+# SCENE mode: a TTS voice for each speaking character, <name or id in cast.ts>=<voice>, comma separated. The narrator keeps `voice`. none = one narrator reads everything
+voices: none
 # short name of this profile, when you keep several
 profile: none
 ---

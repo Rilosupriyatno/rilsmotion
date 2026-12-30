@@ -1,7 +1,7 @@
 # Craft rules (story, acting, camera, sets, sound)
 
 ## Story
-How to write the script (hooks, open loops, density, length, ending): `script.md`.
+How to write the script (mode, hooks, open loops, density, length, ending): `script.md`. **Choose the mode first**: NARRATOR (mystery, facts) or SCENE (duel, comedy, power move). The rules below are for NARRATOR; what SCENE changes stands under "Dialogue".
 - Sentence 1 = one strange or contradictory fact, spoken in under 6 s. A "why?" within 3 s after it.
 - Three clues, shown before they are explained. Reveal at 70-85 % of the runtime (the gate allows 60-88 %), with ~1 s of silence before it.
 - The hero's signature gets a close insert. The last sentence echoes the first; the last shot mirrors second 0.
@@ -13,6 +13,13 @@ How to write the script (hooks, open loops, density, length, ending): `script.md
 **PULSE**: *Pattern interrupt* (voice says A, picture shows B; a change every 8-12 s), *Urgency* (question + time pressure), *Layered pacing*
 (rising layers, silence before the reveal), *Setup and payoff*, *End echo*.
 
+## Dialogue (SCENE mode, `script.md` section 7)
+- The people carry it: at least 60 % of the lines, the narrator two sentences at most. Each character has a voice of their own (`voices` in the profile, pipeline.md step 2).
+- Every line answers, turns or raises the one before. 2-6 words; one-word lines are allowed here, because every line is its own recording.
+- 0.8-1.6 words/s over the whole Short. One wordless beat of 4-10 s at the biggest action, marked `[silent 5s]`: real silence in the voice, so the picture, the camera and the sound effects have to fill it.
+- Reactions get flatter as the damage grows. The one who listens acts too: a look, a half step, dust on a sleeve.
+- Twist in words at 75-88 %, then within 10 s one that only the picture tells. The echo is a picture here; the last line need not repeat the first.
+
 ## Pace: dense, not rushed
 Speed does not separate hits from flops (evidence below). Cut words that do nothing; do not speed up the voice.
 
@@ -21,6 +28,7 @@ Speed does not separate hits from flops (evidence below). Cut words that do noth
 | English | 2.6-3.6 | 3.0 | ~180 words | ~345 |
 | Indonesian | 2.2-2.8 | 2.5 | ~150 words | ~300 |
 
+SCENE mode: 0.8-1.6 words/s in any language, wordless beats included; spoken lines themselves at the normal speed. Check: `check_script.ts`.
 Long, English: 2.4-3.3, middle 2.8; Indonesian long videos were not measured. Other languages: measure three channels your viewers watch, then set `PACE = {wps: [min, max]}` in solids.ts.
 
 **Script test, before the voice** (command and rewrites: `script.md`)
