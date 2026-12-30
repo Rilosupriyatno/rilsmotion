@@ -21,8 +21,8 @@ banned_topics: <topics never used>
 safety_line_rule: <when a video needs a safety line>
 # an approved script that sets the voice, or none
 canon_reference: <path of an approved script, or none>
-# the act builders copy: your best approved act. Before you have one: a showcase act of the engine if src/videos/
-# has any (they have no voice or sound), else src/videos/_template. new_project.sh fills in one that is there
+# the act builders copy: your best approved act. Before you have one: a showcase act if this engine version has
+# any (SKILL.md says how to list them; they have no voice or sound), else src/videos/_template. new_project.sh fills in one that is there
 quality_bar: <path of an approved act to match>
 # the folder this file is in, as an absolute path
 project_root: <absolute path of the project>

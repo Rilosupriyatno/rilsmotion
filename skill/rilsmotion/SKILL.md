@@ -37,8 +37,8 @@ Yours: `src/cast/` (also lexicon rows), `src/style/`, `src/videos/`, new kits in
 a bug, tell the user and report the gap (what, where, a proposed diff) to rilsmotion; then update.
 **Before every full render** update the engine, so nothing is rendered twice: `<run> update_engine.py <project>`
 (`<run>`: "Engine commands" above). Never run `git switch` in the user's checkout for this. `<project>` = the folder that holds `src/engine`, often a subfolder of the repo. Commit or stash first: it
-needs a clean git tree; `--check` does not, and prints what would happen to every file. It also brings the engine's showcase acts, when that version has any (`src/videos/_*`
-besides `_template` and `_lineup`; they play with the project's cast; don't edit them, copy them). It never touches the project's files, and stops with a diff if an engine
+needs a clean git tree; `--check` does not, and prints what would happen to every file. Some engine versions also ship showcase acts, which play with
+the project's cast (don't edit them, copy them); many ship none. The update and `new_project.sh` print which ones there are; in a project: `grep -l core/showcase src/videos/_*/*.ts*` (no output = none). It never touches the project's files, and stops with a diff if an engine
 file was edited. Details: `references/pipeline.md`.
 **Project from before rilsmotion** (`src/engine/` but no `src/cast/cast.ts`; its cast sits in `src/engine/chars*/charparts.ts`): never force the update, it would wipe the
 cast. Move it over once with `<run> migrate_legacy.py <project>` (`npm install`, then a dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.

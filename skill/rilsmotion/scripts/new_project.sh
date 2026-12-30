@@ -47,6 +47,7 @@ BAR=$(ue 'print(ue.first_bar(pathlib.Path(sys.argv[1])))' "$DEST")      # an act
 sed -e "s#^project_root: .*#project_root: $DEST_SED#" -e "s#^quality_bar: .*#quality_bar: $BAR#" "$SKILL/profiles/TEMPLATE.md" > "$DEST/video-profile.md"
 python3 "$SCRIPTS/update_engine.py" "$DEST" --init ${REF:+--ref "$REF"}          # what the engine shipped: update_engine.py tells your edits from old versions by it
 echo "created $DEST"
+ue 'print("showcase acts of this engine version:", ", ".join(ue.showcase(pathlib.Path(sys.argv[1]))) or "none")' "$SRC"
 echo "sounds: the built-in kinds need no files; for \"file:<name>\" in sound.json run once: python3 src/engine/tools/sound.py --sfx-lib"
 INIT="git init && "; git -C "$DEST" rev-parse --git-dir >/dev/null 2>&1 && INIT=""          # already inside a repo: the project is a subfolder of it
 echo "next: cd \"$DEST\" && ${INIT}npm install && npm run gates; then fill video-profile.md (with the user; also render_host: which machine does the full renders) and AGENTS.md (both stay in this folder, the project root), and make your character (skill/rilsmotion/references/new-hero.md)"

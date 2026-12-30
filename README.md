@@ -42,8 +42,8 @@ git pull                                                                        
 git show main:skill/rilsmotion/scripts/run.sh | bash -s . update_engine.py ~/my-channel --check       # what would change, file by file; without --check it updates (commit first)
 ```
 Run in this checkout, both take script and engine from `main`, whatever branch is checked out, and never switch it (the script files themselves belong to the current branch and may be old). `--ref <branch|tag|commit>` picks another version, `--ref .` the files as they are.
-`~/my-channel` = the project root: the folder that holds `src/engine`, also when that is a subfolder of its repo. The update also keeps the engine's showcase acts
-current, when it has any (`src/videos/_*` besides `_template` and `_lineup`). Your cast, style, own videos, locks and own kits stay as they are. If an engine file was edited in the project it stops, writes nothing and shows the diff:
+`~/my-channel` = the project root: the folder that holds `src/engine`, also when that is a subfolder of its repo. If the engine version has showcase acts, the update
+keeps them current and prints which ones; many versions have none. Your cast, style, own videos, locks and own kits stay as they are. If an engine file was edited in the project it stops, writes nothing and shows the diff:
 send that to rilsmotion instead of keeping a private patch.
 
 ## Lock your style

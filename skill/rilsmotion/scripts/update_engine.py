@@ -340,6 +340,7 @@ def main(argv=None, migrating=False):
 
     ver = version()
     print(f'engine: {old} -> {ver}')
+    print(f'showcase acts of this engine version: {", ".join(SHOWCASE) or "none"}')
     for d in theirs: print(f'note: {d} is an act of your own, so it is left alone. To get the engine\'s showcase act, rename yours and run this again')
     for d, odd in changed.items():
         print(f'WARNING: {d} is a showcase act this engine version no longer has, but it is not as the engine shipped it ({", ".join(odd)}), so it stays. '
