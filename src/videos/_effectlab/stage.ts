@@ -30,7 +30,7 @@ const B = LEAD, A = PARTNER;
 const M = {
   beam: beamMove({who: B, p: [-0.75, 0, 5], f0: S.beam + 8, go: GO.beam, color: BLUE}), slash: slashMove({who: B, p: [-0.5, 0, 5], f0: S.slash + 6, go: GO.slash, color: VIOLET}),
   power: powerMove({who: B, p: [0, 0, 5], f0: S.power + 8, go: GO.power, end: S.spell - 20, color: FIRE}), spell: spellMove({who: B, p: [-0.6, 0, 5], f0: S.spell + 6, go: GO.spell, color: ICE}),
-  punch: punchMove({who: B, p: [-0.6, 0, 5], f0: S.punch + 6, go: GO.punch, color: FIRE}), flash: flashMove({who: B, from: [-0.65, 0, 5], to: [0.6, 0, 5], go: GO.flash, color: VIOLET}),
+  punch: punchMove({who: B, p: [-0.6, 0, 5], f0: S.punch + 6, go: GO.punch, color: FIRE, impact: {}}), flash: flashMove({who: B, from: [-0.65, 0, 5], to: [0.6, 0, 5], go: GO.flash, color: VIOLET}),
   beam2: beamMove({who: A, view: 'front', p: [-0.3, 0, 5], f0: S.beam2 + 6, go: GO.beam2, color: FIRE}), slash2: slashMove({who: A, view: 'front', p: [-0.2, 0, 5], f0: S.slash2 + 6, go: GO.slash2, color: ICE}),
   power2: powerMove({who: A, view: 'side', p: [0, 0, 5], f0: S.power2 + 6, go: GO.power2, end: S.spell2 - 20, clear: 0.8, color: BLUE}), spell2: spellMove({who: A, view: 'front', p: [-0.2, 0, 5], f0: S.spell2 + 6, go: GO.spell2, color: VIOLET, shot: '#8a3cff'}),
   punch2: punchMove({who: A, view: 'front', p: [-0.15, 0, 5], f0: S.punch2 + 6, go: GO.punch2, color: FIRE}), flash2: flashMove({who: A, view: 'front', from: [-0.6, 0, 3.6], to: [0.3, 0, 5.4], go: GO.flash2, color: BLUE}),
@@ -41,7 +41,7 @@ type MoveName = keyof typeof M;
 const FROM: V = [-0.2, 0, 5], RUN = gait(LEAD, 'run', [-2.6, 0, 5], FROM, S.dash + 2, GO.dash - 4, {start: false, stop: false, expr: 'angry'}), STEP = flashMove({who: LEAD, from: FROM, to: [0.75, 0, 5], go: GO.dash, ante: 4, lead: RUN, color: VIOLET});
 // she powers up, is at the wall in a flash step and hits it, alight all the way: `keep` names the end, and one take holds both beats. Then a hard cut: same flame, same phase. The gaits say 'walk':
 // somebody who burns does not stroll, so it becomes a flash step (short way), a run (room for one) or a row of flash steps (asked for)
-const UP: V = [-0.85, 0, 5], GOAL: V = [WALL.x - 0.62 * LEAD_K, 0, 5], ALIGHT = powerMove({who: LEAD, p: UP, f0: S.keep + 6, go: GO.keep, end: S.door - 16, keep: S.blink + 60, color: FIRE});
+const UP: V = [-0.85, 0, 5], GOAL: V = [WALL.x - 0.62 * LEAD_K, 0, 5], ALIGHT = powerMove({who: LEAD, p: UP, f0: S.keep + 6, go: GO.keep, end: S.door - 16, keep: S.marks, color: FIRE});
 const HIT = chain(gait(LEAD, 'walk', UP, GOAL, S.door + 14, S.door + 46, {expr: 'angry'}), pose(LEAD, GOAL, S.door + 46, [{to: 'chamber', ease: 'ease', in: 8, hold: 5}, {to: 'punch', in: 2, hold: 60, mark: 'hit', dust: 0.6, blow: 1.2}], {dir: 1})),
   COMBO = punchCombo(LEAD, GOAL, S.after + 4, {target: [WALL.x, 0.62 * LEAD_K, 5]});   // three more blows after the cut: every one leaves its mark on the wall
 export const BACK = flash(LEAD, COMBO.pos(COMBO.f1), [-1.9, 0, 5], COMBO.f1, COMBO.f1 + 30, {dir: 1, view: 'side'});   // and she steps back, so they can be seen
@@ -98,7 +98,7 @@ export const EFFECTS: Cue[] = [
   {kind: 'burn', f0: GO.all + 4, f1: S.all + 150, at: [0.85, 0, 4.6], radius: 0.5, color: BLUE, seed: 8},
   {kind: 'frost', f0: GO.all + 8, f1: S.all + 150, at: [0, 0, 5.2], radius: 1.9, grow: 50, fade: 24, color: ICE},
   // the power moves
-  ...Object.values(M).flatMap((m) => m.cues).map((c): Cue => ({...c, cut: 'ok'})), ...STEP.cues, ...ALIGHT.cues, ...stepCues([HIT, BACK, HUNT, BLINK]),   // cut: 'ok' = the beats are separate demonstrations, a story keeps its flame (see ALIGHT)
+  ...Object.values(M).flatMap((m) => m.cues).map((c): Cue => ({...c, cut: 'ok'})), ...STEP.cues, ...ALIGHT.cues.map((c): Cue => ({...c, cut: 'ok'})), ...stepCues([HIT, BACK, HUNT, BLINK]),   // cut: 'ok' = the beats are separate demonstrations, a story keeps its flame (see ALIGHT, which burns until the last demonstration begins)
   // a blow that lands: flash, rings, sparks, chips, streaks and the mark it leaves, all from the clip. The marks are on the wall for as long as the wall is there
   ...impactOf(HIT, {on: WALL_BOX, decal: 'crack', color: FIRE, stay: S.hunt, fade: 1}), ...impactOf(COMBO, {on: WALL_BOX, color: FIRE, stay: S.hunt, fade: 1, each: (b, i) => ({decal: (['scorch', 'burn', 'crack'] as const)[i], at: [b.at[0], b.at[1] + [0.2, -0.22, 0.02][i], 5 - [0.2, 0.12, 0][i]]})}),
   // the three marks side by side on the ground, light to heavy
