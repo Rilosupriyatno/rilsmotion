@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Move a project from before rilsmotion (its cast inside src/engine/chars*/charparts.ts) to the current layout, once. Then it updates the engine.
 
-  python3 <rilsmotion>/skill/rilsmotion/scripts/migrate_legacy.py <project>            dry run: builds the result in a temporary folder to look at
-  python3 .../migrate_legacy.py <project> --apply                                      write it (COMMIT OR STASH FIRST: needs a clean git tree)
-  python3 .../migrate_legacy.py <project> --prove [--frames <act>:<frame>,<frame>,...] after --apply: renders the golden frames (and yours) with the old and the
+  git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> migrate_legacy.py <project>
+                                                                                       dry run: builds the result in a temporary folder to look at
+  ... migrate_legacy.py <project> --apply                                              write it (COMMIT OR STASH FIRST: needs a clean git tree)
+  ... migrate_legacy.py <project> --prove [--frames <act>:<frame>,<frame>,...] after --apply: renders the golden frames (and yours) with the old and the
                                                                                        new engine on this machine; same pixels = the rest of the STYLE lock is valid again
   --hero <id>     who the STYLE lock protects, when the old check_style.ts does not say
   --ref <ref>     the engine version to move to: a branch, tag or commit of the rilsmotion checkout (default: main, whatever is checked out there); . = its files
@@ -22,7 +23,7 @@ Every run needs the project's node_modules (npm install or npm ci): the old and 
               approved under its new name; one whose code changed waits for --prove or the user's OK, and is listed
   engine      everything else becomes the current engine. Your version of each replaced file is kept in engine-edits-<time>/
 """
-import argparse, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile
+import argparse, datetime, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import update_engine as ue
@@ -428,6 +429,7 @@ def main():
     ap.add_argument('--frames', default='')
     ap.add_argument('--ref')
     a = ap.parse_args()
+    ue.hand_over('migrate_legacy.py', a.ref, sys.argv[1:])
     root = a.project.resolve()
     if ue.not_checkout(root): stop(ue.not_checkout(root))
     if not ue.has_engine(root): stop(ue.not_a_root(root))
@@ -436,7 +438,7 @@ def main():
         frames = parse_frames(root, a.frames)
         if no_modules(root): stop('STOPPED: ' + no_modules(root))
         sys.exit(prove(root, frames))
-    if (root / 'src/cast/cast.ts').is_file(): stop(f'{root} already has src/cast/cast.ts: nothing to move. Use update_engine.py.')
+    if (root / 'src/cast/cast.ts').is_file(): stop(f'{root} already has src/cast/cast.ts: nothing to move. Use {ue.command("update_engine.py", shlex.quote(str(root)))}')
     if not ue.is_legacy(root): stop(f'{root} has no src/cast/cast.ts, and no LOOKS in src/engine/chars/charparts.ts either: not a layout this script knows.')
     if (root / 'src/engine/kits_legacy').exists(): stop('src/engine/kits_legacy exists already: a migration was interrupted. Undo it with git first.')
     links = [m for m in ('src', 'src/engine', 'src/videos', 'references', 'skill') if (root / m).is_symlink()]
@@ -463,7 +465,8 @@ def main():
               '  VIDEO=<act> npm run types && VIDEO=<act> npm run gates          for a finished act and your lineup act\n'
               '  VIDEO=<act> npm run still -- --frame=<n>                        compare with the same frame of the finished video\n'
               '  engine-edits-<time>/edits.patch: what you had changed in engine files; report what is still missing to rilsmotion\n'
-              '  python3 <this script> <project> --prove --frames <act>:<n>,<n>,...  same pixels with the old and the new engine: the listed regions stay approved\n'
+              f'  {ue.command("migrate_legacy.py", shlex.quote(str(root)))} --prove --frames "<act>:<n>,<n>,..."\n'
+              '                                                                  same pixels with the old and the new engine: the listed regions stay approved\n'
               '  what is still open then needs the user: npx tsx src/engine/check/check_style.ts --approve "<reason>"')
     else:
         print(f'DRY RUN: the project was not touched. The result to look at: {target}\n  (start with src/cast/cast.ts; types and gates run there too)\n'

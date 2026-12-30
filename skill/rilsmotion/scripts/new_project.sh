@@ -1,11 +1,12 @@
 #!/bin/bash
 # Start a new project from rilsmotion: engine, style defaults, placeholder cast, template + lineup, the showcase acts if the engine has any, skill, rules file, profile.
-# usage: new_project.sh <new-dir> [--with-demo] [--ref <branch|tag|commit>]
+# usage: git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> new_project.sh <new-dir> [--with-demo] [--ref <branch|tag|commit>]
 #   --with-demo   keeps the demo Short and its cast as a worked example
 #   --ref         the version to start from (default: main, whatever branch the rilsmotion checkout is on; it is never switched). --ref . = its files as they are now
 # Refuses a folder that is not empty. Does not install packages, does not touch anything outside <new-dir>.
 set -euo pipefail
 USAGE="usage: new_project.sh <new-dir> [--with-demo] [--ref <branch|tag|commit>]"
+ARGS=("$@")
 DEST=${1:?$USAGE}; shift
 case "$DEST" in -*) echo "$USAGE" >&2; exit 1;; esac
 DEMO=""; REF=""
@@ -15,10 +16,12 @@ while [ $# -gt 0 ]; do case "$1" in
   *) echo "unknown option $1. $USAGE" >&2; exit 1;;
 esac; done
 SCRIPTS=$(cd -P "$(dirname "$0")" && pwd)
-CHECKOUT=$(cd -P "$SCRIPTS/../../.." && pwd)
+CHECKOUT=${RILSMOTION_CHECKOUT:-$(cd -P "$SCRIPTS/../../.." && pwd)}          # run.sh runs this file from a temporary folder and names the checkout
 [ -d "$CHECKOUT/src/engine" ] || { echo "no engine at $CHECKOUT/src/engine" >&2; exit 1; }
 [ -d "$DEST" ] && [ -n "$(ls -A "$DEST")" ] && { echo "$DEST is not empty; not touching it" >&2; exit 1; }
 ue() { PYTHONPATH="$SCRIPTS" python3 -B -c "import sys, pathlib, update_engine as ue; $1" "${@:2}"; }
+OTHER=$(ue 'print(ue.other_version("new_project.sh", sys.argv[1] or None) or "")' "$REF")      # this file belongs to another branch than the wanted version: run that one's
+if [ -n "$OTHER" ]; then git -C "$CHECKOUT" show "$OTHER:skill/rilsmotion/scripts/run.sh" | bash -s "$CHECKOUT" new_project.sh "${ARGS[@]}"; exit; fi
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 SRC=$(ue 'ue.use_ref(sys.argv[1] or None, sys.argv[2]); print(ue.SRC)' "$REF" "$TMP")      # the engine of that version
 SKILL="$SRC/skill/rilsmotion"

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Bring a project's engine to the version on this rilsmotion checkout's main branch.
 
-  python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>                  update
-  python3 .../update_engine.py <project> --check           change nothing, print what would happen to every file; exit 1 when the engine is behind or was edited
-  python3 .../update_engine.py <project> --replace-edits   save edited engine files to engine-edits-<time>/, then take the engine's version
+  git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> update_engine.py <project>      update (run.sh says why this form)
+  ... update_engine.py <project> --check           change nothing, print what would happen to every file; exit 1 when the engine is behind or was edited
+  ... update_engine.py <project> --replace-edits   save edited engine files to engine-edits-<time>/, then take the engine's version
   ... --ref <branch|tag|commit>                            another version than main; --ref . = the checkout's files as they are now, uncommitted ones too
 
 The checkout may have any branch checked out: the version is read from git into a temporary folder, and the checkout itself is never switched or changed.
-(A copy of rilsmotion without git, e.g. an unpacked zip, is used as it is.)
+Started as a file of the checkout (python3 .../update_engine.py), this script first compares itself with the wanted version and hands over to that one if it differs.
+(A copy of rilsmotion without git, e.g. an unpacked zip, is used as it is: python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>.)
 
 <project> is the folder that holds src/engine (often not the top of the repo; a wrong folder gets a suggestion). COMMIT OR STASH FIRST: apart
 from --check it only runs on a clean git tree, so that git diff shows the update and git can undo it.
@@ -26,7 +27,9 @@ A project made before that file existed is compared with the git history of the 
 import argparse, atexit, difflib, hashlib, json, os, re, shlex, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 
-CHECKOUT = Path(__file__).resolve().parents[3]      # where git is asked
+HERE = Path(__file__).resolve().parent
+SCRIPTS = 'skill/rilsmotion/scripts'
+CHECKOUT = Path(os.environ.get('RILSMOTION_CHECKOUT') or HERE.parents[2]).resolve()      # where git is asked; run.sh names it
 SRC, REF = CHECKOUT, None      # the engine files that are copied, and the commit they come from (None = the checkout's files as they are): use_ref()
 
 
@@ -91,6 +94,27 @@ def halt(msg):
     print(msg, file=sys.stderr); sys.exit(2)          # 1 = --check says behind
 
 
+def command(script, *args):
+    """the command line that runs main's version of a script, whatever is checked out"""
+    at = shlex.quote(str(CHECKOUT)) if has_git() else '<rilsmotion>'
+    return f'git -C {at} show main:{SCRIPTS}/run.sh | bash -s {at} {script} ' + ' '.join(args)
+
+
+def other_version(script, ref=None):
+    """the version whose scripts have to run instead of these ones, or None: these lie in the checkout and may belong to another branch than the wanted version"""
+    if ref == '.' or HERE != CHECKOUT / SCRIPTS or not has_git(): return None
+    name = next((r for r in (ref, 'main', 'origin/main') if r and git('rev-parse', '--verify', '-q', f'{r}:{SCRIPTS}/run.sh')), None)
+    if not name or subprocess.run(['git', '-C', str(CHECKOUT), 'diff', '--quiet', name, '--', SCRIPTS]).returncode == 0: return None
+    print(f'note: the scripts lying in {CHECKOUT} are not those of {name}; running {script} from {name} instead (--ref . keeps these)', file=sys.stderr)
+    return name
+
+
+def hand_over(script, ref, argv):
+    """run the wanted version of this script instead, if this is another one"""
+    name = other_version(script, ref)
+    if name: sys.exit(subprocess.run(['bash', '-s', str(CHECKOUT), script, *argv], input=git('show', f'{name}:{SCRIPTS}/run.sh')).returncode)
+
+
 def use_ref(ref=None, into=None, quiet=False):
     """take the engine from a branch, tag or commit of the checkout (default: main) instead of from the files lying there; '.' = those files"""
     global SRC, REF, SHOWCASE, ENGINE
@@ -147,7 +171,7 @@ def not_checkout(root):
     """why this copy of the scripts cannot update anything, or None"""
     if root == CHECKOUT or (CHECKOUT / VERSION).is_file() or not all((CHECKOUT / m).exists() for m in ENGINE + SHARED):
         return ('This copy of the script is not in a rilsmotion checkout (it is in a project, or the skill folder was copied alone). Run the checkout\'s:\n'
-                f'  python3 <rilsmotion>/skill/rilsmotion/scripts/{Path(sys.argv[0]).name} <project>')
+                f'  git -C <rilsmotion> show main:{SCRIPTS}/run.sh | bash -s <rilsmotion> {Path(sys.argv[0]).name} <project>')
 
 
 def is_legacy(root):
@@ -228,6 +252,7 @@ def main(argv=None, migrating=False):
     mode.add_argument('--init', action='store_true', help='used by new_project.sh: record the version of a fresh copy')
     ap.add_argument('--ref', help='branch, tag or commit of the checkout to take the engine from (default: main); . = its files as they are')
     a = ap.parse_args(argv)
+    if not migrating and not a.init: hand_over('update_engine.py', a.ref, sys.argv[1:] if argv is None else argv)
     root = a.project.resolve()
     if not_checkout(root): halt(not_checkout(root))
     if not has_engine(root): halt(not_a_root(root))
@@ -294,7 +319,7 @@ def main(argv=None, migrating=False):
 
     if legacy:
         print(f'STOPPED: nothing was changed. This project is from before rilsmotion: its cast is inside src/engine/chars*/charparts.ts and an update would wipe it.\n'
-              f'Move it over once (a dry run; add --apply to write):\n  python3 {Path(__file__).resolve().parent / "migrate_legacy.py"} {root}')
+              f'Move it over once (a dry run; add --apply to write):\n  {command("migrate_legacy.py", shlex.quote(str(root)))}')
         return 1
     if edited and not replace:
         print('STOPPED: nothing was changed. The diffs above (conflict) are not in the engine, and an update would lose them.\n'

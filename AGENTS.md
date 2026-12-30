@@ -1,6 +1,7 @@
 # AGENTS.md (rilsmotion itself)
 
-This repo is the shared engine + recipe; channels live in their own projects (`skill/rilsmotion/scripts/new_project.sh`).
+This repo is the shared engine + recipe; channels live in their own projects (`new_project.sh`, run as SKILL.md "Engine commands" says).
+- The project scripts run as `main` has them. To try a change to them or to the engine before it is on `main`: `python3 skill/rilsmotion/scripts/update_engine.py <scratch project> --ref .`
 - `src/engine/` must stay free of characters, channel names, people, hosts and keys. Cast: `src/cast/`. Style: `src/style/`.
 - The demo stays neutral: Nara and Tomo are examples, not anybody's hero.
 - After an engine change: `npm run types`, `npm run gates`, both again with `VIDEO=_template` and `VIDEO=_lineup`, then look at stills.

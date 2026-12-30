@@ -9,11 +9,20 @@ One method, any channel. What changes per project is the **profile** (hero, voic
 (`src/cast/cast.ts`) and the **style** (`src/style/style.ts`). Talk to the user in the profile's `report_language`; code and
 engine docs stay in English. `<skill>` below = this folder; the engine is two levels up from it when the skill is a symlink.
 
+## Engine commands
+`new_project.sh`, `update_engine.py` and `migrate_legacy.py` are always run like this (bash and zsh), written `<run>` below:
+```bash
+git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> <script> <arguments>
+```
+`<rilsmotion>` = the rilsmotion checkout (when this skill is a symlink, the repo it points into), never the project. The command takes script and engine from the checkout's `main`, whatever branch is
+checked out there; it switches nothing. Don't run the files in `<rilsmotion>/skill/` directly: they belong to the checked-out branch, may be old, and an old one installs that branch's engine.
+Other version: add `--ref <branch|tag|commit>`. Only a git error and nothing else = nothing ran (no local `main`: `git -C <rilsmotion> fetch origin main:main`).
+
 ## Step 0: project, profile, hero
 **Project root** = the folder that holds `src/engine/` (the same root as for `update_engine.py`). In a repo it is often a subfolder: then everything called "root" here is
 that subfolder, never the top of the repo. Run every command from it.
 1. **Project.** Ready when the project root has `src/engine/`, `src/cast/cast.ts` and `AGENTS.md`. `src/engine/` without `cast.ts`: an old project, `references/migrate-legacy.md`. Nothing there:
-   `bash <skill>/scripts/new_project.sh <dir>` (engine + placeholder cast + rules file; `--with-demo` adds the demo act and its cast).
+   `<run> new_project.sh <dir>` (engine + placeholder cast + rules file; `--with-demo` adds the demo act and its cast).
 2. **Profile.** `video-profile.md` in the project root, next to `src/`. One at the top of the repo instead: move it. Missing or still full of `<…>`: ask the user and fill it
    from `profiles/TEMPLATE.md`, which says which keys are required and which are optional (with their defaults), then get their OK. Always ask where full renders run
    (`render_host`: this machine or another one; then also `pc_root`, its workspace, and the host's description in `AGENTS.md`). Never invent a hero for them and never borrow the demo cast.
@@ -26,14 +35,13 @@ that subfolder, never the top of the repo. Run every command from it.
 In a channel project, never edit a file that came with `src/engine/` or `skill/rilsmotion/`: the next update stops on it, and no other project gets the fix.
 Yours: `src/cast/` (also lexicon rows), `src/style/`, `src/videos/`, new kits in their own folder in `src/engine/kits/`. If the engine lacks something or has
 a bug, tell the user and report the gap (what, where, a proposed diff) to rilsmotion; then update.
-**Before every full render** update the engine, so nothing is rendered twice: `python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>`
-(from the rilsmotion checkout, not the project's copy). Like `new_project.sh` it takes the checkout's `main`, whatever branch is checked out there, and never switches it;
-`--ref <branch|tag|commit>` = another version. Never run `git switch` in the user's checkout for this. `<project>` = the folder that holds `src/engine`, often a subfolder of the repo. Commit or stash first: it
+**Before every full render** update the engine, so nothing is rendered twice: `<run> update_engine.py <project>`
+(`<run>`: "Engine commands" above). Never run `git switch` in the user's checkout for this. `<project>` = the folder that holds `src/engine`, often a subfolder of the repo. Commit or stash first: it
 needs a clean git tree; `--check` does not, and prints what would happen to every file. It also brings the engine's showcase acts, when that version has any (`src/videos/_*`
 besides `_template` and `_lineup`; they play with the project's cast; don't edit them, copy them). It never touches the project's files, and stops with a diff if an engine
 file was edited. Details: `references/pipeline.md`.
 **Project from before rilsmotion** (`src/engine/` but no `src/cast/cast.ts`; its cast sits in `src/engine/chars*/charparts.ts`): never force the update, it would wipe the
-cast. Move it over once with `migrate_legacy.py` (`npm install`, then a dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.
+cast. Move it over once with `<run> migrate_legacy.py <project>` (`npm install`, then a dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.
 **Extras** (other people in the picture) are characters and part of the story: none unless a beat needs them, each with a reason (`kotaExtras(..., {why, ...})`, gate EXTRA), never painted crowds. Read `references/extras.md` before you write one in.
 
 ## The pipeline

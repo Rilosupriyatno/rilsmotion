@@ -7,8 +7,9 @@ Signs: `src/engine/` exists, `src/cast/cast.ts` does not, and the characters (`L
 cd <project>                                                    # the folder that holds src/engine
 git switch -c rilsmotion && git status                          # must be clean: commit, or git stash -u
 npm install                                                     # or npm ci. Without node_modules the script stops at once; so it does when git tracks node_modules
-python3 <rilsmotion>/skill/rilsmotion/scripts/migrate_legacy.py .            # dry run: builds the result in a temporary folder and prints the plan
-python3 <rilsmotion>/skill/rilsmotion/scripts/migrate_legacy.py . --apply    # writes it, and updates the engine in the same run
+# <run> below = the command form in SKILL.md, "Engine commands"
+git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> migrate_legacy.py .            # dry run: builds the result in a temporary folder and prints the plan
+git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> migrate_legacy.py . --apply    # writes it, and updates the engine in the same run
 ```
 "Before" stills by hand are optional when you use `--prove` (see "Approvals"): it renders before and after itself. Without it, render some before `--apply`: the lineup act from the
 front and the side, the hero in a real act, everybody with a painted costume or own hat.
@@ -51,7 +52,7 @@ New acts leave out both lines.
 ## Approvals
 - A locked region whose code is the same (comments aside) stays approved under its new name: the hero's rows are now the hero rows in `cast.ts`, own kits and finished acts are
   `files` in `style_lock.json`. The script runs the code for this, so it needs `node_modules`.
-- A region whose code changed is listed and not locked. `migrate_legacy.py . --prove --frames 02_harbour:600,1400,_lineup:15`
+- A region whose code changed is listed and not locked. `<run> migrate_legacy.py . --prove --frames 02_harbour:600,1400,_lineup:15`
   (a number alone belongs to the act before it) renders the golden frames plus yours with the engine from
   before the migration and with the current one, on this machine, full and lite (about 15 s per frame). Same pixels = locked without a new approval; the lock's history says so.
   It proves what the frames show: name frames from the act the user approved last, the lineup, and unusual faces and hats.

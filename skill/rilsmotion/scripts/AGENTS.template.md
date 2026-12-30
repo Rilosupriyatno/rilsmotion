@@ -12,7 +12,8 @@ Read this before working here; it holds for every model and tool. Order of truth
 - Remotion only through the npm scripts or `./node_modules/.bin/remotion`, never through npx: it can pick up another version from a parent folder ("Version mismatch").
 - Gates pass before a render. "Done" means proof: gate line, render checks, contact sheets opened.
 - The engine (`src/engine/`) holds no character and no channel names: cast in `src/cast/`, style in `src/style/`.
-- Never edit a file that came with `src/engine/` or `skill/rilsmotion/`: report the gap to rilsmotion, then run its `update_engine.py` (skill, `references/pipeline.md`).
+- Never edit a file that came with `src/engine/` or `skill/rilsmotion/`: report the gap to rilsmotion, then update with
+  `git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> update_engine.py .` (never the script file itself: skill, "Engine commands").
   New kits go in their own folder in `src/engine/kits/`. Update before a full render.
 
 ## Map

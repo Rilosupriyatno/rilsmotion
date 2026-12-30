@@ -32,16 +32,16 @@ Another act: `VIDEO=<id> npm run gates` (also `types`, `still`, `render`). On Wi
 
 ## Your own project and character
 ```bash
-bash skill/rilsmotion/scripts/new_project.sh ~/my-channel        # --with-demo keeps the example
+git show main:skill/rilsmotion/scripts/run.sh | bash -s . new_project.sh ~/my-channel        # --with-demo keeps the example
 ```
 Then follow [new-hero.md](skill/rilsmotion/references/new-hero.md): design, two rows in `cast.ts`, optional own hat, lineup still, approval.
 
 ## Update a project's engine
 ```bash
-git pull                                                                     # here, in rilsmotion, on main
-python3 skill/rilsmotion/scripts/update_engine.py ~/my-channel --check       # what would change, file by file; without --check it updates (commit first)
+git pull                                                                                          # here, in rilsmotion, on main
+git show main:skill/rilsmotion/scripts/run.sh | bash -s . update_engine.py ~/my-channel --check       # what would change, file by file; without --check it updates (commit first)
 ```
-Both scripts take the engine from `main`, whatever branch this checkout is on, and never switch it. `--ref <branch|tag|commit>` picks another version, `--ref .` the files as they are.
+Run in this checkout, both take script and engine from `main`, whatever branch is checked out, and never switch it (the script files themselves belong to the current branch and may be old). `--ref <branch|tag|commit>` picks another version, `--ref .` the files as they are.
 `~/my-channel` = the project root: the folder that holds `src/engine`, also when that is a subfolder of its repo. The update also keeps the engine's showcase acts
 current, when it has any (`src/videos/_*` besides `_template` and `_lineup`). Your cast, style, own videos, locks and own kits stay as they are. If an engine file was edited in the project it stops, writes nothing and shows the diff:
 send that to rilsmotion instead of keeping a private patch.

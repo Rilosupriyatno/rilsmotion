@@ -29,11 +29,11 @@ python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/word
 ```bash
 git -C <rilsmotion> branch --show-current                                               # the checkout the skill was installed from
 git -C <rilsmotion> pull                                                                # only when that says main; otherwise see "Which version"
-python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py . --check                # the plan, file by file; changes nothing
+git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> update_engine.py . --check   # the plan, file by file; changes nothing
 git add -A && git commit -m "before the engine update"                                  # or git stash -u: the update refuses a git tree with changes
-python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                        # git diff then shows the update
+git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> update_engine.py .           # git diff then shows the update
 ```
-- **Which version**: `update_engine.py`, `new_project.sh` and `migrate_legacy.py` read `main` from the checkout's git into a temporary folder. The checkout may be on any
+- **Which version**: script and engine are read from the checkout's `main` into a temporary folder (SKILL.md, "Engine commands"; why not to run the files directly is there too). The checkout may be on any
   branch or have uncommitted work: it is not switched, and that work is not used (the run says so). On another branch don't pull or switch; get the newest published version with
   `git -C <rilsmotion> fetch` and add `--ref origin/main`. `--ref <branch|tag|commit>` = any other version, `--ref .` = the files as they lie there (to try out engine work).
 - `.` = the folder that holds `src/engine`. A wrong folder is refused with the paths it found nearby.
