@@ -14,7 +14,7 @@ mkdir -p "$DEST/public" "$DEST/src/videos" "$DEST/references/golden_frames" "$DE
 DEST=$(cd "$DEST" && pwd)
 cp "$SRC"/{package.json,package-lock.json,tsconfig.json,remotion.config.ts,.gitignore} "$DEST/"
 cp -R "$SRC"/src/{engine,style,cast,index.ts,Root.tsx,types.d.ts} "$DEST/src/"
-cp -R "$SRC"/src/videos/{_template,_lineup} "$DEST/src/videos/"
+cp -R "$SRC"/src/videos/{_template,_lineup,_cameralab} "$DEST/src/videos/"
 cp -R "$SKILL" "$DEST/skill/rilsmotion"
 touch "$DEST/public/.gitkeep" "$DEST/references/golden_frames/.gitkeep"
 echo '{"frames": []}' > "$DEST/references/golden_frames.json"          # your approvals, not the source project's

@@ -22,7 +22,7 @@ import argparse, difflib, hashlib, json, os, re, shlex, shutil, subprocess, sys,
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[3]
-SHOWCASE = []      # reference acts; they play with the project's own cast (src/engine/core/showcase.ts)
+SHOWCASE = ['src/videos/_cameralab']      # reference acts; they play with the project's own cast (src/engine/core/showcase.ts)
 ENGINE = ['src/engine', 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'skill/rilsmotion', *SHOWCASE]
 SHARED = ['package.json', 'package-lock.json', 'tsconfig.json', 'remotion.config.ts']
 STARTER = {'package.json', 'remotion.config.ts'}      # new_project.sh points these at _template when the demo is left out
