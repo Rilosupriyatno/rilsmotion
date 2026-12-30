@@ -74,7 +74,18 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
 
 ## Sets
 - Near the camera = 3D, far = 2D: a `Ring` backdrop plus dressing; a 2D card within 8 m of the lens fails DEPTH. People in the background are always rig extras (`kotaExtras` + `crowd: 'rig'` on the kota props), never painted crowds near the camera: next to the cast they look pasted on (gate CROWD).
-- Crowds: in `pasar`, `stasiun` and `gang` with `crowd: 'rig'`, `kotaExtras(k, f, taken, {count?, density?, at?})` fills the picture by itself: 7 people a beat in 9:16, 11 in 16:9 (an ordinary street), as far as they fit. It looks through the camera of the beat: whole faces, near / middle / far rows, nobody in front of the action. `density: 0.5` = a quiet street, 2 = a festival or market rush; more than that reads as a concert audience, not a street. The project's `EXTRAS` come first, then 28 generated townsfolk (`chars/folk.ts`: children, old people, hats, glasses, clothes); a row `folk3` in cast.ts replaces one of them. They keep their places for one take; a cut may move them.
+- Background people are atmosphere, not an audience: the eye goes to the action first, then notices that the street is alive. In `pasar`, `stasiun` and `gang` with `crowd: 'rig'`, `kotaExtras(k, f, taken, {count?, density?, at?})` places them through the camera of the take: behind the cast and smaller, beside the action with air round every face, whole faces where the rules allow. How many follows from how big the cast is in the picture, not from the size label:
+
+| cast height in the frame | 9:16 | 16:9 |
+|---|---|---|
+| over 95 % (CU) | 0 | 1 |
+| 70-95 % (MCU; an `FS` of one person; 16:9: from 60 %) | 1 | 3 |
+| 50-70 % (MS) | 1-2 | 3 |
+| 42-50 % (FS, two people) | 3 | 5 |
+| 25-42 % (WS) | 5 | 8 |
+| under 25 % (EWS) | 7 | 11 |
+
+  These are upper limits: where the cast fills the width there may be nobody, and that is right. `density` multiplies them (0.5 quiet, 2 a festival or market rush; more reads as a concert audience), `count` sets the EWS number and the rest follows, `at` = exactly your spots. The project's `EXTRAS` come first, then 28 generated townsfolk (`chars/folk.ts`); a row `folk3` in cast.ts replaces one. They keep their places for one take; a cut may move them. Their acting is small (breath, blink, glances, a chat): do not give them big gestures.
 -
 - Rich beats empty: textured floors, saturated walls, a landmark, dressing at several depths. Tables 0.55-0.7 m high (the cast is ~1.5 m).
 - Never two faces in one plane: keep 2 cm between them (z-fighting shimmers). Spin less than 0.15 rad per frame.
