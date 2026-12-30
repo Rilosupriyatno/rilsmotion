@@ -1,0 +1,19 @@
+{
+  "_": "Word lists for check_script.ts, per language. A project adds its own in src/cast/script_words.json (same shape, the lists are joined, wps replaces; a new language is allowed). filler = says nothing; vague = praise or size without a fact; rewind = restarts the story after the hook; turn = a word that turns the story (used only when there are no tags); stop = ignored when sentences are compared.",
+  "en": {
+    "wps": 3.0,
+    "filler": ["as you know", "as we know", "of course", "basically", "actually", "in this video", "let's take a look", "let's dive in", "without further ado", "did you know", "it is important to note", "needless to say", "long story short", "at the end of the day", "in other words", "the thing is", "for some reason", "and then", "in order to", "it turns out that", "the fact that", "began to", "started to"],
+    "vague": ["very", "really", "amazing", "incredible", "unbelievable", "awesome", "epic", "so strange", "very strange", "something strange", "many things", "all kinds of", "a lot of"],
+    "rewind": ["one hour earlier", "an hour earlier", "hours earlier", "earlier that day", "a few days earlier", "it all started", "it all began", "that morning", "that afternoon", "one day", "once upon a time"],
+    "turn": ["but", "yet", "however", "instead", "except", "until", "suddenly", "turns out"],
+    "stop": ["the", "and", "that", "this", "for", "with", "one", "has", "have", "had", "was", "were", "are", "his", "her", "him", "she", "they", "their", "its", "but", "then", "from", "into", "said", "says", "still", "also", "all", "not", "who", "what", "why", "how", "you", "your", "just", "again", "same", "too", "out", "off"]
+  },
+  "id": {
+    "wps": 2.5,
+    "filler": ["pada dasarnya", "sebenarnya", "tentu saja", "seperti yang kita tahu", "perlu diketahui", "di video ini", "kali ini kita", "mari kita", "tanpa basa-basi", "tahukah kamu", "singkat cerita", "singkatnya", "dengan kata lain", "pada akhirnya", "entah kenapa", "bisa dibilang", "boleh dibilang", "seperti biasa", "dan kemudian", "setelah itu", "mulai untuk", "yang namanya", "adalah merupakan"],
+    "vague": ["sangat", "aneh sekali", "luar biasa", "menakjubkan", "keren banget", "banget", "tersinggung berat", "sesuatu yang", "berbagai macam", "banyak hal", "beberapa hal"],
+    "rewind": ["satu jam sebelumnya", "beberapa jam sebelumnya", "sehari sebelumnya", "beberapa hari sebelumnya", "semua berawal", "semuanya berawal", "pagi itu", "siang itu", "sore itu", "malam itu", "pada suatu hari", "suatu hari", "alkisah"],
+    "turn": ["tapi", "tetapi", "namun", "ternyata", "malah", "justru", "padahal", "tiba-tiba"],
+    "stop": ["dan", "ini", "itu", "yang", "dari", "dengan", "untuk", "dalam", "lalu", "tapi", "karena", "tanpa", "tadi", "dia", "kata", "juga", "masih", "tetap", "lagi", "sudah", "belum", "tidak", "bukan", "akan", "ada", "adalah", "pada", "para", "oleh", "saja", "cuma", "hanya", "malah", "maka", "jadi", "kita", "mereka", "saya", "kamu", "kenapa", "ternyata", "sebuah", "seorang", "seekor", "kali", "semua"]
+  }
+}

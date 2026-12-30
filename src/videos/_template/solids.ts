@@ -7,3 +7,4 @@ export const KEY_PROPS: {name: string; shot?: string; min?: number}[] = [];
 //   export const OWN_PROPS: OwnProps = (st, f) => [{name: 'plate', p: [0, 0.77, 4.5], h: [-0.02, 0.03]}];
 //   export const OWN_SUPPORTS: OwnSupports = () => [{kind: 'top', x: [-0.6, 0.6], z: [4.2, 4.8], y: 0.75}];
 // in a real video name the shot that answers the hook (gate PULSE):  export const PULSE = {reveal: '<shot>'};
+// and its design, so the PACE warnings can read the script test table:  export const PACE = {design: '<path from the project root>/DESIGN.md'};

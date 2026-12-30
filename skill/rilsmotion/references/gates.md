@@ -51,10 +51,14 @@ still draw the painted rows, so approved acts keep their pixels: such an act get
 gate counted'}`) with the user's OK. An act on your own kota kit (it exports `SUPPORTS`) is not measured unless solids.ts exports `CROWDS`, a function like `kotaCrowdCards`.
 
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
-(numbers and reasons: craft.md, Pace). When a review finds a new kind of flaw, add a lexicon row in `cast.ts`; a new gate is an engine change (report it to rilsmotion).
+(numbers and reasons: craft.md, Pace), and about the script (below). When a review finds a new kind of flaw, add a lexicon row in `cast.ts`; a new gate is an engine change (report it to rilsmotion).
 
 After the render: `flicker.py` (strobing, and z-fighting with a still or a moving camera; `Z-FIGHT` lines give frames and place, open those frames. Fast tumbling or flying counts as motion. It can miss z-fighting that is shorter than 0.8 s, smaller than about 0.5 % of the frame or between two similar colours), `look_check.py` (contrast, colour, detail, flat area against `src/style/look_ref.json`), `golden.py compare`.
 When flat fails, look_check says where: the screen band, the worst seconds, and how many of them are dark. Mostly normal brightness means an untextured surface in that band (texture the set); mostly dark means the dim or night is too strong or too long. Fix what it names; don't guess.
+
+**Script test** (`check_script.ts`; rules and command: `script.md`). Before the voice it runs on the marked script and FAILS on no question in the first 30 words, no script test table in DESIGN.md or half of
+the sentences without a tag. In `npm run gates` the same test reads the recorded words and only warns (PACE), because the script is approved by then: facts only for > 8 s (16:9: 25 s), a sentence that repeats
+an earlier one, filler, a rewind after the hook, a Short over 60 s without a reason, > 15 s after the reveal. `PACE = {design: '<path>/DESIGN.md'}` in solids.ts lets it read the tags and the reason.
 
 ## Review checklist (gates are necessary, not sufficient)
 Open the contact sheets: hook, every gag, reveal, signature insert, ending. Is the story clear with the sound off? Is every head whole? Does each prop
