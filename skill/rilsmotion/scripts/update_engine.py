@@ -248,7 +248,7 @@ def main(argv=None, migrating=False):
     if not changes: print('UP TO DATE'); return 0
     if migrating: return 0
     print('UPDATED. Next:' + (' npm install;' if {'package.json', 'package-lock.json'} & set(done['added'] + done['updated']) else '')
-          + ' types and gates of the act you are working on, then golden.py compare (references/pipeline.md).\n'
+          + ' types, gates and npm run style of the act you are working on, then golden.py compare: required before the next full render (references/pipeline.md).\n'
           'A STYLE failure now means the engine changed a locked part of the look: show the user stills before any --approve.')
     return 0
 

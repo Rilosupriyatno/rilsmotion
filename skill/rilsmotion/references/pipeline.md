@@ -32,13 +32,14 @@ python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                
 - Your cast, style, videos, locks, profile and own kits are never touched. `references/engine_version.json` records the version: commit it.
 - `STOPPED` = somebody edited an engine file. Nothing was written; the diff is printed. Report it to rilsmotion; `--replace-edits` takes the engine's
   version and keeps a copy of the edited files in `engine-edits-<time>/`.
-- Afterwards: types, gates and `golden.py compare`. If STYLE or GOLDEN fails, the engine changed the look: ⏸ show stills, don't approve it yourself.
+- Afterwards, before the next full render: types, gates, `npm run style` and `golden.py compare` (required after every engine update; render the goldens on the
+  machine that made the references, or compare there). If STYLE or GOLDEN fails, the engine changed the look: ⏸ show stills, don't approve it yourself.
 
 ## Step 5: checks and render (local, the default)
 ```bash
 VIDEO=<id> npm run types && VIDEO=<id> npm run gates
 python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py compare out/golden references/golden_frames   # after engine / kit / style changes
-python3 src/engine/tools/sound.py <id> out/<id>_sound                                                   # writes ..._mix.wav
+python3 src/engine/tools/sound.py <id> out/<id>_sound                                                   # writes ..._mix.wav; skip and reuse the old mix only if timeline.json and sound.json are unchanged
 VIDEO=<id> REMOTION_LOOK=full npx remotion render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=2
 ffmpeg -y -i out/<id>_hd.mp4 -i out/<id>_sound_mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -af apad -shortest out/<id>_mux.mp4   # apad: a shorter mix must not cut video frames
 python3 src/engine/tools/sheet.py out/<id>_mux.mp4 out/sheet_<id>
