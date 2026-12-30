@@ -70,28 +70,29 @@ export function placeCrowd(f: number, key: string, who: string[], n: number, zon
     /** his face and body on every sampled frame, or null when he cannot stand there; vis = share of the beat he is seen. loose = the far background
      *  of a close shot: he may be cut by the edge for less than half of the beat, out of focus */
     const look = (w: string, p: V3, loose: boolean) => { const L = LOOKS[w as PersonP['who']], S = L.scale ?? 1, hk = L.headK ?? 1, hat = L.hat ? hatSize(L.hat) : null, hw = 0.258 * hk * S * Math.max(1.12, hat?.w ?? 1), hy = p[1] + S * (0.885 + 0.205 * hk), top = Math.max(0.29, hat?.top ?? 0) * hk * S, ch = 0.26 * hk * S;
-      const face: (R | null)[] = [], body: (R | null)[] = []; let vis = 0, cut = 0;
-      for (const V of views) { v.set(p[0], hy, p[2]); const z = v.sub(V.at).dot(V.fw); if (z < 0.6) { face.push(null); body.push(null); continue; }
+      const face: (R | null)[] = [], body: (R | null)[] = [], on: number[] = []; let vis = 0, cut = 0;
+      for (const V of views) { v.set(p[0], hy, p[2]); const z = v.sub(V.at).dot(V.fw); if (z < 0.6) { face.push(null); body.push(null); on.push(0); continue; }
         v.set(p[0], hy, p[2]).applyMatrix4(V.m); const x = v.x, y = v.y, wx = hw * V.kx / z, px = pad(p[2]) * V.kx / z, t = y + top * V.ky / z, c = y - ch * V.ky / z;
         const ins = Math.abs(x) + wx + px < 0.985 && t < 0.97 && c > -0.95, gone = Math.abs(x) - wx - px > 1.01 || c > 1.01 || t < -1;
         if (!ins && !gone && V.hold && (!loose || z < V.subj * 1.7 || ++cut > views.length * 0.45)) return null;   // cut by the edge of the picture
         const F: R = [x - wx, x + wx, c, t], B: R = [x - wx * 0.8, x + wx * 0.8, y - hy * V.ky / z, c];
         if (!gone && z < V.subj + 0.35 && x + wx * 1.5 > V.act[0] && x - wx * 1.5 < V.act[1]) return null;   // in front of what we came to see
-        if (!ins) { face.push(null); body.push(null); continue; }
+        if (!ins) { face.push(null); body.push(null); on.push(0); continue; }
         let hid = 0; for (const q of V.cast) { const o = over(F, q.face); if (q.z > z) { if (o > 0) return null; continue; } hid = Math.max(hid, (o + over(F, q.body)) / area(F)); }
-        face.push(F); body.push(B); vis += hid < 0.12 ? 1 : hid < 0.35 ? 0.4 : 0; }
-      return {face, body, vis: vis / views.length}; };
-    type Put = Spot & {face: (R | null)[]; body: (R | null)[]; zone: number; z: number};
+        const o = hid < 0.12 ? 1 : hid < 0.35 ? 0.4 : 0; face.push(F); body.push(B); on.push(o); vis += o; }
+      return {face, body, on, vis: vis / views.length}; };
+    const seen = views.map(() => 0), gain = (on: number[]) => { let a = 0, b = 0; on.forEach((o, j) => { const w = 1 / (1 + seen[j]); a += o * w; b += w; }); return a / b; };   // an angle that still shows few people counts more
+    type Put = Spot & {on: number[]; face: (R | null)[]; body: (R | null)[]; zone: number; z: number};
     const put: Put[] = [], pool = who.filter((w) => !names.has(w)), share = zones.map((z) => z.share ?? 1), got = zones.map(() => 0);
     for (const loose of [false, true]) for (let i = 0; i < pool.length && put.length < n; i++) { const w = pool[i]; if (put.some((q) => q.who === w)) continue; const S = LOOKS[w as PersonP['who']].scale ?? 1;
       const order = zones.map((_, z) => z).sort((x, y) => (got[x] + 1) / share[x] - (got[y] + 1) / share[y]);
       for (const zi of order) { let best: Put | null = null, bs = 0.05;
         for (let k = 0; k < cand[zi].length; k++) { const p = cand[zi][k]; if (put.some((q) => Math.hypot(q.p[0] - p[0], q.p[2] - p[2]) < 0.62)) continue;
-          const l = look(w, p, loose); if (!l || l.vis < 0.3) continue;
+          const l = look(w, p, loose); if (!l || l.vis < 0.2) continue;
           let bad = false, near = 0; for (const q of put) { let hid = 0, m = 0, dx = 9; l.face.forEach((F, j) => { const G = q.face[j]; if (!F || !G) return; m++; dx = Math.min(dx, Math.abs(F[0] + F[1] - G[0] - G[1]) / 2); const o = over(F, G) / Math.min(area(F), area(G)), bo = p[2] < q.p[2] ? over(F, q.body[j]!) / area(F) : over(G, l.body[j]!) / area(G); hid += o + bo; });
             if (m && hid / m > 0.3) { bad = true; break; } if (m) near += (Math.exp(-((dx / 0.16) ** 2)) + hid / m) * (q.zone === zi ? 1 : 0.35); }
-          if (bad) continue; const sc = l.vis - 0.12 * near + 0.12 * hash(k * 3.7 + i * 11 + seed) + (S < 0.85 ? 0.04 * p[2] : 0); if (sc > bs || !best && sc > 0) { bs = sc; best = {who: w, p, face: l.face, body: l.body, zone: zi, z: p[2]}; } }
-        if (best) { put.push(best); got[zi]++; break; } } }
+          if (bad) continue; const sc = gain(l.on) - 0.12 * near + 0.12 * hash(k * 3.7 + i * 11 + seed) + (S < 0.85 ? 0.04 * p[2] : 0); if (sc > bs || !best && sc > 0) { bs = sc; best = {who: w, p, face: l.face, body: l.body, on: l.on, zone: zi, z: p[2]}; } }
+        if (best) { put.push(best); best.on.forEach((o, j) => { seen[j] += o; }); got[zi]++; break; } } }
     const out: Crowd = {spots: put.map(({who: w, p}) => ({who: w, p})), focus: nf ? [foc[0] / nf, 1, foc[1] / nf] : none.focus, start: none.start}; memo.set(id, out); return out;
   } finally { busy = false; }
 }
