@@ -7,12 +7,14 @@ One call per script file. Read the WHOLE video in one call (acts separated by a 
 The key is read from GEMINI_API_KEY, or from the file named in GEMINI_KEY_FILE (a line GEMINI_API_KEY=...). Never put the key in the repo.
 Cost: use a *flash* TTS model. It is inside the free tier of a project without billing; a 429 error means the free
 quota is used up (nothing is charged), so wait and run again. Pro TTS models are not free.
-Check every act: the model sometimes reads the style prompt aloud.
-Run whisper on the act and look at the first words; if the prompt was spoken, rerun that act with --style "".
+The model sometimes reads the style instruction aloud before the script, also this short English one. So after whisper always run
+`episode.py check <out.wav> <words.json> <script.txt> --trim`: it compares what was said with the script and cuts it out. --style "" sends no instruction.
 """
 import base64, json, os, sys, time, urllib.request, urllib.error
+from shlex import quote
+from episode import dur as seconds
 
-# English and short: a long or non-English instruction gets read aloud; this one is not.
+# English and short: a long or non-English instruction is read aloud more often. `episode.py check` finds it when it happens.
 STYLE = 'Read aloud in a warm, witty storyteller tone at a natural, lively pace:'
 
 def key():
@@ -53,9 +55,8 @@ if __name__ == '__main__':
     out, src = a[0], a[1]
     voice = opt('--voice', os.environ.get('TTS_VOICE', ''))
     if not voice: sys.exit('pick a voice: --voice <name> or TTS_VOICE (your profile names it)')
-    text = open(src).read().strip()
+    text = open(src, encoding='utf-8').read().strip()
     mime, data = tts(text, voice, opt('--model', 'gemini-3.8-flash-tts'), opt('--style', STYLE))
     write_wav(out, mime, data)
-    import subprocess
-    dur = float(subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', out], capture_output=True, text=True).stdout or 0)
-    print(f'{out}: {dur:.1f} s, {len(text.split())} words, {len(text.split()) / max(dur, 1e-6):.2f} words/s')
+    dur = seconds(out)
+    print(f'{out}: {dur:.1f} s, {len(text.split())} words, {len(text.split()) / max(dur, 1e-6):.2f} words/s\nnext: whisper, then episode.py check {quote(out)} <words.json> {quote(src)} --trim (was only the script read?)')

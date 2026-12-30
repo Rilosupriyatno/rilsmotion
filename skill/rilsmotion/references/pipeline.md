@@ -14,6 +14,7 @@ export GEMINI_KEY_FILE=<path of a file with a line GEMINI_API_KEY=...>          
 python3 src/engine/tools/tts.py <work>/voice_raw.wav <work>/script/<code>.txt --voice <voice>        # the whole video in ONE call
 python3 src/engine/tools/fw_transcribe.py <work>/voice_raw.wav <work>/voice.json --lang <code> [--device cpu --model small]
 python3 src/engine/tools/episode.py words <work>/voice.json <work>/words.json
+python3 src/engine/tools/episode.py check <work>/voice_raw.wav <work>/words.json <work>/script/<code>.txt --trim      # was only the script read? cuts a spoken style instruction
 python3 src/engine/tools/episode.py fix <work>/words.json <work>/script/<code>.txt                     # whisper's mishearings -> the script's words
 python3 src/engine/tools/episode.py pause <work>/voice_raw.wav <work>/words.json <work>/script/<code>_marked.txt <reveal beat>      # ~1 s of real silence before the reveal
 mkdir -p public/<id> && ffmpeg -y -i <work>/voice_raw.wav -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 public/<id>/voice.wav
@@ -23,7 +24,7 @@ python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/word
 - `timeline.py` prints words/s. Compare it with craft.md, Pace, before anything is built on this voice. Too slow: trim pauses in the wav before whisper,
   or record again with a livelier `--style`. Too fast: cut words.
 - Any TTS works as long as you end with one wav; `tts.py` is the Gemini example. Send only the script text to it.
-- If the voice speaks the style instruction first, trim it and shift every word time by the same amount.
+- `episode.py check --trim`: a TTS model sometimes reads its style instruction aloud first (about 6 s). This compares whisper's words with the script, cuts what comes before it out of the wav and the word times, and fails when words are added or a stretch of the script is missing. Every voice, also from another TTS; `fix` refuses to go on with a spoken instruction.
 - Whisper mishears names and writes digits: `episode.py fix` puts the script's words back (the script is right, whisper gives the times). Check its output before `timeline.py`.
 - Long: `episode.py split <voice.wav> <words.json> <outdir> <B1_marked.txt> ... <B5_marked.txt>`, then normalise and build a timeline per act; `--tail 4` on the last.
 

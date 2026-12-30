@@ -7,6 +7,7 @@ usage: python3 sheet.py <video.mp4> <outdir> [every=0.5]
 import sys, os, subprocess, numpy as np
 FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 from PIL import Image, ImageDraw
+from episode import probe
 src, out = sys.argv[1], sys.argv[2]; every = float(sys.argv[3]) if len(sys.argv) > 3 else 0.5
 os.makedirs(out, exist_ok=True)
 def frames(fps, w):
@@ -14,7 +15,7 @@ def frames(fps, w):
     h = None
     while True:
         if h is None:
-            info = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', src]).decode().split(',')
+            info = subprocess.check_output([probe(), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', src]).decode().split(',')
             h = int(round(int(info[1]) * w / int(info[0]) / 2) * 2)
         b = p.stdout.read(w * h * 3)
         if len(b) < w * h * 3: break
