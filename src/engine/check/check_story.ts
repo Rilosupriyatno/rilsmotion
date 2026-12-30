@@ -27,6 +27,7 @@
 //   PACE     (soft: warns, never blocks; needs PULSE) words per second first word -> last word, pauses included, outside
 //            2.2-3.6; a late first word (> 0.5 s); a silence > 1.6 s that is not the pause before the reveal; in 9:16 more
 //            than 6 s without a new camera key. Another language or a slow story: solids.ts PACE = {wps: [min, max]}.
+//            A SCENE act (SPEAK in timeline.ts): 0.8-1.6 words/s, written silences are fine, no echo of the first sentence needed (PULSE), and the SCENE script test.
 //            Also the script test on the recorded voice (check_script.ts): facts only for > 8 s, repeats, filler, length. PACE = {design:
 //            '<path>/DESIGN.md'} lets it read the tags and the reason for the length; without it turns are guessed from words like "but".
 import {same} from '../chars/costume';
@@ -35,6 +36,7 @@ import {stage} from '../core/staging';
 import {storyF, storySpeed, camAt, applyCam, ASPECT} from '../camera/camera';
 import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
+import * as TIMELINE from '@story/timeline';
 import {NAMES, VERBS, NOUNS, phraseAt, PEOPLE, DOES} from './lexicon';
 import {kitsOn, type CrowdRow, type KitProp, type Support} from '../kits';
 import {hasOwnProps, hasOwnSupports, held, ownProps, ownSupports, rests, there} from './own';
@@ -44,7 +46,7 @@ import {TAKES} from '../camera/camera';
 import * as SOL from '@story/solids';
 import {FORMAT} from '@story/format';
 import {actId} from './check_livelook';
-import {scriptTest} from './check_script';
+import {modeOf, sceneTest, scriptTest} from './check_script';
 declare const require: any;   // node at check time (no @types/node in this project)
 const fs = require('fs');
 
@@ -249,27 +251,31 @@ export function storyIssues(): Issue[] {
       else if (brk && gap < 0.6) out.push({kind: 'pulse', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: the music stops before the reveal, but the voice only for ${gap.toFixed(2)} s: nobody hears a pause under 0.6 s. ${how}; PULSE = {reveal, pause: 0.8} checks it`});
       else if (!brk && gap < 0.6) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: no pause before the reveal (music break in sound.json, or >= 0.6 s of silence; gap ${gap.toFixed(2)} s)`});
     } else out.push({kind: 'PULSE', key: 'all', f: 0, msg: `E: solids.ts PULSE.reveal names no shot`});
-    // ---- PACE (soft)
-    const [lo, hi] = ((SOL as any).PACE as {wps?: [number, number]} | undefined)?.wps ?? [2.2, 3.6];
+    // ---- PACE (soft). SCENE mode (script.md, section 7): its own speed, planned silences, its own script test, and the echo is a picture. SPEAK / QUIET are written by timeline.py
+    const {SPEAK, QUIET = []} = TIMELINE as {SPEAK?: [string, number, number][]; QUIET?: [number, number][]};
+    const design = (SOL as any).PACE?.design as string | undefined, short = FORMAT === '9x16', plan = design && fs.existsSync(design) ? fs.readFileSync(design, 'utf8') : undefined, scene = !!SPEAK && modeOf(plan ?? 'Mode: SCENE') === 'SCENE';
+    const [lo, hi] = ((SOL as any).PACE as {wps?: [number, number]} | undefined)?.wps ?? (scene ? [0.8, 1.6] : [2.2, 3.6]);
     const wps = W.length / (end - W[0].s), first = shots[0][0], tReveal = (SHOT_REAL as any)[pulse.reveal ?? ''] ?? -1;
     if (wps < lo || wps > hi) out.push({kind: 'PACE', key: 'all', f: 0, msg: `${wps.toFixed(2)} words/s (${lo}-${hi}): ${wps < lo ? 'trim pauses or read brisker, do not pad' : 'cut words, do not speed up the voice'}`});
     if (W[0].s > 0.5) out.push({kind: 'PACE', key: first, f: 0, msg: `the first word starts at ${W[0].s.toFixed(2)} s (max 0.5)`});
     for (let i = 1; i < W.length; i++) {
       const gap = W[i].s - W[i - 1].e, beforeReveal = W[i - 1].e <= tReveal + 0.01 && W[i].s >= tReveal - 0.01;
-      if (gap > 1.6 && !beforeReveal) out.push({kind: 'PACE', key: shotOf(W[i - 1].s), f: Math.round(W[i - 1].e * 30), msg: `${gap.toFixed(2)} s of silence after "${W[i - 1].raw}" (max 1.6 outside the reveal pause)`});
+      if (gap > 1.6 && !beforeReveal && !(scene && QUIET.some(([a, b]) => a < W[i].s && b > W[i - 1].e))) out.push({kind: 'PACE', key: shotOf(W[i - 1].s), f: Math.round(W[i - 1].e * 30), msg: `${gap.toFixed(2)} s of silence after "${W[i - 1].raw}" (max 1.6 outside the reveal pause)`});
     }
     if (FORMAT === '9x16') for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > 6) out.push({kind: 'PACE', key: shotOf(cuts[i - 1]), f: Math.round(cuts[i - 1] * 30), msg: `${(cuts[i] - cuts[i - 1]).toFixed(1)} s without a new camera key (9:16: max 6, aim for 2-4)`});
-    const design = (SOL as any).PACE?.design as string | undefined, short = FORMAT === '9x16';
     if (design && !fs.existsSync(design)) out.push({kind: 'PACE', key: 'all', f: 0, msg: `solids.ts PACE.design: no file ${design} (path from the project root)`});
     // the voice is recorded and approved by now, so even a structural miss only warns here; it fails in check_script.ts, before the voice
-    for (const i of scriptTest(W.map((x) => ({w: x.raw, s: x.s, e: x.e, beat: shotOf(x.s)})), {short, act: !short, reveal: pulse.reveal, design: design && fs.existsSync(design) ? fs.readFileSync(design, 'utf8') : undefined}).issues)
+    const opts = {short, act: !short, reveal: pulse.reveal, design: plan};
+    const script = scene ? sceneTest(SPEAK!.map(([who, a, b]) => ({who: who || undefined, intent: '', text: W.slice(a, b + 1).map((x) => x.raw).join(' ').replace(/^["“]|["”]$/g, ''), words: W.slice(a, b + 1).map((x) => x.w), beat: shotOf(W[a].s), s: W[a].s, e: W[b].e})),
+      QUIET.map(([s, e]) => ({beat: shotOf(s + 0.3), s, e})), {...opts, twist: (pulse as {twist?: string}).twist, recorded: true}) : scriptTest(W.map((x) => ({w: x.raw, s: x.s, e: x.e, beat: shotOf(x.s)})), opts);
+    for (const i of script.issues)
       out.push({kind: 'PACE', key: i.beat, f: Math.round(i.t * 30), msg: i.msg});
     const lastStart = (() => { for (let i = W.length - 2; i >= 0; i--) if (/[.!?]["']?$/.test(W[i].raw)) return i + 1; return 0; })();
     const stop = new Set(['the', 'and', 'that', 'this', 'for', 'with', 'one', 'has', 'was', 'are', 'his', 'her', 'dan', 'di', 'ini', 'itu', 'yang', 'ke', 'dari', 'dengan', 'untuk', 'satu', 'dalam', 'lalu', 'tapi', 'karena', 'tanpa', 'tadi', 'dia', 'kata']);
     const key = (a: typeof W) => new Set(a.map((x) => x.w).filter((x) => x.length > 2 && !stop.has(x)));
     const A = key(W.slice(0, firstEnd + 1)), B = key(W.slice(lastStart));
     const shared = [...A].filter((x) => B.has(x));
-    if (shared.length < 2) out.push({kind: 'PULSE', key: shots[shots.length - 1][0], f: Math.round(W[lastStart].s * 30), msg: `E: the last sentence does not echo the first (shared key words: ${shared.join(', ') || 'none'})`});
+    if (shared.length < 2 && !scene) out.push({kind: 'PULSE', key: shots[shots.length - 1][0], f: Math.round(W[lastStart].s * 30), msg: `E: the last sentence does not echo the first (shared key words: ${shared.join(', ') || 'none'})`});
   }
   return out;
 }

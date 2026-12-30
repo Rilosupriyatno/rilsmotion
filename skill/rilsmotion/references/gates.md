@@ -81,6 +81,8 @@ When flat fails, look_check says where: the screen band, the worst seconds, and 
 **Script test** (`check_script.ts`; rules and command: `script.md`). Before the voice it runs on the marked script and FAILS on no question in the first 30 words, no script test table in DESIGN.md or half of
 the sentences without a tag. In `npm run gates` the same test reads the recorded words and only warns (PACE), because the script is approved by then: facts only for > 8 s (16:9: 25 s), a sentence that repeats
 an earlier one, filler, a rewind after the hook, a Short over 60 s without a reason, > 15 s after the reveal. `PACE = {design: '<path>/DESIGN.md'}` in solids.ts lets it read the tags and the reason.
+**SCENE mode** (`Mode: SCENE` in DESIGN.md, `SPEAK` in timeline.ts): the test is another one (`script.md`, section 7 and "The check"). In the gates PACE then expects 0.8-1.6 words/s and accepts the silences written in the script, PULSE asks for no echo of the
+first sentence, and `PULSE = {reveal, pause, twist: '<beat>'}` names the picture's own twist. What a character says in quotation marks need not be on screen (SCRIPT); what the narrator says must.
 
 ## Review checklist (gates are necessary, not sufficient)
 Open the contact sheets: hook, every gag, reveal, signature insert, ending. Is the story clear with the sound off? Is every head whole? Does each prop
