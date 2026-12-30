@@ -28,7 +28,7 @@ const cartBoxOf = (c: {p: V3; ry?: number; sc?: number}): Box => { const r = c.r
 const V3v = (p: V3) => new THREE.Vector3(p[0], 1.0, p[2]);
 const inside = (p: THREE.Vector3, b: Box, m = 0.04) => p.x > b[0] - m && p.x < b[1] + m && p.y > b[2] - m && p.y < b[3] + m && p.z > b[4] - m && p.z < b[5] + m;
 /** does segment a->b hit the box (ignoring the last `tail` metres near b)? slab test */
-function segHits(a: THREE.Vector3, b: THREE.Vector3, bx: Box, tail = 0.05) {
+export function segHits(a: THREE.Vector3, b: THREE.Vector3, bx: Box, tail = 0.05) {
   const d = b.clone().sub(a), L = d.length(); let t0 = 0, t1 = 1 - tail / Math.max(L, 1e-6);
   const A = [a.x, a.y, a.z], D = [d.x, d.y, d.z], lo = [bx[0], bx[2], bx[4]], hi = [bx[1], bx[3], bx[5]];
   for (let i = 0; i < 3; i++) {

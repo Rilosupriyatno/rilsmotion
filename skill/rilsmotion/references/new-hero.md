@@ -33,15 +33,32 @@ Add the id (lower case letters / digits) to `Who`, set `HERO`, add its name to `
    or the hips (body). Fill and outline with `H.fillInk`, `H.inkS`, `H.inkUnder` so the line matches the rest. Handle `front`, `side` and `back`.
 3. Need more canvas? Return `up` / `down` / `side` (metres).
 
-## 4. Expressions and acts
+## 4. Costumes: the same person, looking different
+A hat knocked askew, a wet coat, pyjamas, flour in the face. Not a new character: then the narrator says her name and gate ACTION does not find her. A row in `COSTUMES` in `cast.ts`, with only what changes:
+```ts
+type Person = 'nara' | 'tomo';
+export type Who = Person | 'narahat' | 'narawet';                       // costume ids: lower case letters and digits
+export const LOOKS: Record<Person, Look> = {...};                       // rows for people only; SHAPES the same
+export const COSTUMES = {
+  narahat: {of: 'nara', shape: {tilt: 0.45}},                           // the hat askew
+  narawet: {of: 'nara', look: {main: '#14524f', hair: '#1c1218'}},
+};
+```
+- In the staging write the costume: `{who: 'narahat', ...}` from the moment it changes. The camera (`K(..., 'nara', ...)`), ACTION / SCRIPT, FLICKER and effects on her (`onWho('nara')`) take her for the same person; moves (`punchCombo('narahat', ...)`) take the costume id.
+- Change it on a cut, behind an effect, or on the frame of a hit. Never have both on stage.
+- Your painters in `paintExtra` run for the costume as they do for the person, with the colours of the costume. A piece of its own: ask for the costume's id there, or give it another `hat`.
+- Old projects with a second cast row for this: keep the row, add `narahat: {of: 'nara'}` to `COSTUMES`; the row's own look wins.
+- `_lineup` shows the costumes at the end of the row. Show them to the user like a new character.
+
+## 5. Expressions and acts
 `EXPR` in `engine/chars*/charparts.ts` maps 16 names to eyes + brows + mouth; acts are listed in `ActName` (`engine/chars_full/rig.tsx`). Pick 4-5
 expressions that are *this* hero's default range and note them in the profile. A missing expression is an engine gap: report it to rilsmotion; never repurpose one.
 
-## 5. The style
+## 6. The style
 `src/style/style.ts`: ink colour, outline width, brush direction (`RIBBON`), light per time of day, sky, fog, palette swaps, grade, bloom, and the
 `LOOK_LAB` config. Change one group at a time and compare the same still before and after.
 
-## 6. The lineup still (⏸)
+## 7. The lineup still (⏸)
 ```bash
 for v in front:30 side:90 back:150; do          # name:frame, split with %% and ##: zsh does not split an unquoted $v at spaces
   VIDEO=_lineup REMOTION_LOOK=full ./node_modules/.bin/remotion still src/index.ts Video "out/lineup_${v%%:*}.png" --frame="${v##*:}" --scale=0.5
@@ -50,7 +67,7 @@ done
 Open all three. Check: the silhouettes differ, no accessory disappears in a view, hats sit on heads, line weight is even across the cast, sizes make
 sense. Also render a close-up from `_template` (`VIDEO=_template ... --frame=60`). Show the user; repeat until they approve.
 
-## 7. Lock it
+## 8. Lock it
 After the user's OK, and never before:
 ```bash
 npx tsx src/engine/check/check_style.ts --approve "hero and style approved by the user"

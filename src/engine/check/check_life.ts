@@ -7,6 +7,7 @@
 //   STIFF  (hard) more than STIFF_MAX of the framed screen time is spent in holds longer than STIFF_AT seconds
 // Calibrated on an approved long video. Run alone for the numbers:
 //   npx tsx --tsconfig src/videos/<id>/tsconfig.json src/engine/check/check_life.ts
+import {same} from '../chars/costume';
 import * as THREE from 'three';
 import {camAt, applyCam, storyF, ASPECT, setupAt, framedWho} from '../camera/camera';
 import {TOTAL, shotAt} from '../core/clock';
@@ -39,7 +40,7 @@ export function life() {
     const rt = fr / 30, f = storyF(rt), st = stage(f), c = camAt(rt); applyCam(cam, c); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
     const seen = new Set<string>(), sub = new Set(framedWho(setupAt(rt).s.sub));
     for (const p of st.people as PersonP[]) {
-      if (p.extra) extras.add(p.who); else if (p.bg || p.inCar || !sub.has(p.who)) continue;   // who the camera is framing, and the story's extras; other listeners in the back may hold
+      if (p.extra) extras.add(p.who); else if (p.bg || p.inCar || ![...sub].some((w) => same(w, p.who))) continue;   // who the camera is framing, and the story's extras; other listeners in the back may hold
       v.set(p.p[0], p.p[1] + 1.1, p.p[2]).project(cam);
       if (v.z > 1 || Math.abs(v.x) > 1 || Math.abs(v.y) > 1) continue;   // not in view: no stiffness to see
       seen.add(p.who);

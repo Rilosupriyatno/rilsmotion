@@ -3,7 +3,8 @@
 // y-DOWN frame whose origin is the part's pivot (anchor).
 import * as THREE from 'three';
 import * as CAST from '@cast/cast';
-import {paintExtra, type Who} from '@cast/cast';
+import type {Who} from '@cast/cast';
+import {COSTUME_LOOKS, COSTUME_SHAPES, paintCast} from '../chars/costume';
 import {FOLK_LOOKS, FOLK_SHAPES} from '../chars/folk';
 import {INK_COLOUR, LINE, FACE_COLOUR, RIBBON} from '@style/style';
 import type {Look, PaintKit, Shape, View} from '../chars/types';
@@ -33,7 +34,7 @@ const LIMB_INK = LINE.limbOutline;                // limb/hand/foot outline (was
 // The cast is the project's: who exists, how they look and their head shapes live in src/cast/cast.ts
 export type {Who} from '@cast/cast';
 /** the cast's rows, over the generated townsfolk (folk.ts) */
-export const LOOKS: Record<Who, Look> = {...FOLK_LOOKS, ...CAST.LOOKS}, SHAPES: Record<Who, Shape> = {...FOLK_SHAPES, ...CAST.SHAPES};
+export const LOOKS = {...FOLK_LOOKS, ...COSTUME_LOOKS, ...CAST.LOOKS} as Record<Who, Look>, SHAPES = {...FOLK_SHAPES, ...COSTUME_SHAPES, ...CAST.SHAPES} as Record<Who, Shape>;
 export type {View, Look} from '../chars/types';
 type Pt = [number, number];
 /** filled brush stroke along a quadratic curve p0-c-p1 with width w0 -> wm (middle) -> w1 (pointed or blunt ends) */
@@ -207,7 +208,7 @@ const cache = new Map<string, PartTex>();
 const XH: PaintKit = {INK, RX: SK.RX, RY: SK.RY, FACE, inkS: (g, w, col) => inkS(g, w, col), fillInk: (g, col, w) => fillInk(g, col, w), inkUnder: (g, path) => inkUnder(g, path), cel: (g, path, dx, dy, col) => celBand(g, path, dx, dy, col),
   poly: (g, pts) => poly(g, pts), sack: (who, view) => sackPts(-SK.TOP, SK.BOT, sackFor(who as Who, view as View)), look: (who) => LOOKS[who as Who]};
 function mk(key: string, w: number, h: number, ax: number, ay: number, ppm: number, draw: (g: G) => void): PartTex {
-  const xt = paintExtra(key, XH); if (xt) { const base = draw, sd = xt.side ?? 0, up = xt.up ?? 0; w += 2 * sd; ax += sd; h += up + (xt.down ?? 0); ay += up; draw = (g) => { base(g); xt.draw(g); }; }   // the cast's own painters, over the base part
+  const xt = paintCast(key, XH); if (xt) { const base = draw, sd = xt.side ?? 0, up = xt.up ?? 0; w += 2 * sd; ax += sd; h += up + (xt.down ?? 0); ay += up; draw = (g) => { base(g); xt.draw(g); }; }   // the cast's own painters, over the base part
   if (inkFlip < 0) key += '|inkM';   // mirrored rig -> own texture with the heavy side flipped back to screen lower-right
   const hit = cache.get(key); if (hit) return hit;
   const c = document.createElement('canvas'); c.width = Math.ceil(w * ppm); c.height = Math.ceil(h * ppm);
