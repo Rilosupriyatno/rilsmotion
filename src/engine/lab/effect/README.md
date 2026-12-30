@@ -1,7 +1,7 @@
 # Effect lab (experimental)
 
 Anime aura and magic, opt-in. An act exports a list of cues from `stage.ts`; the renderer draws them. An act without `EFFECTS` mounts nothing.
-Showcase: `VIDEO=_effectlab`, in every project, played by its own cast (one beat per effect, all in one move, then one beat per power move). Same act without: `--props='{"effectlab":false}'`; gates: `EFFECTLAB=0`.
+Showcase: `VIDEO=_effectlab`, in every project, played by its own cast (one beat per effect, all in one move, then one beat per power move, then a run into a flash step and an aura that lasts through a walk and a cut). Same act without: `--props='{"effectlab":false}'`; gates: `EFFECTLAB=0`.
 
 ```ts
 // stage.ts: frames are absolute story frames, like everything else here; `at` is a point or (f) => point
@@ -20,7 +20,7 @@ export const EFFECTS: Cue[] = [
 | Effect | Cue | Start with | Notes |
 |---|---|---|---|
 | anticipation | `charge` + `windUp` | 55-65 frames, `still` 8-9 | lines fall in faster and faster, then nothing moves. The stillness sells the hit: do not cut it below 6. Keep `at` at the belly, 0.35 m in front |
-| shockwave | `shock` | 26 frames, `radius` 3-4.5 m, `amp` 22 (small) / 40 px | bends the picture and draws a torn ring on the ground (`ground: false` = air only). `impact` = 2 two-tone frames, once per scene |
+| shockwave | `shock` | 26 frames, `radius` 3-4.5 m, `amp` 22 (small) / 40 px | bends the picture and draws a torn ring on the ground (`ground: false` = air only). `n: [-1, 0, 0]` stands the ring up in the air at `at`, facing that way: a fist on a door, a blade on a shield (below). `impact` = 2 two-tone frames, once per scene |
 | flipbook | `sheet` | 48 frames `on: 3`, or 24-32 `on: 2`; `size` 1.2-2.1 m | 16 drawings baked from a small curl-noise simulation. Keep `at` y at half of `size` or higher, or the ground cuts it flat. `sheet: 'smoke'` = no fire, no light |
 | dynamic light | `light` | `i` 1.2-2, `range` 3-5 m | flat light bands plus a rim on the side of the light. `orb: 0.07` draws the source; `back` = from behind, rim all round. Bolts, auras, charges and bursts light by themselves |
 | burn decal | `burn` | `radius` 0.5-0.8 m, `hot` 50, `fade` 26 | glowing cracks cool, the soot stays, then breaks up. `n` = surface normal (default: ground) |
@@ -37,7 +37,7 @@ export const EFFECTS: Cue[] = [
 | speed lines | `rush` (`at` -> `to`) | 7-9 frames, `radius` 0.2-0.5 m | start them 0.45 m ahead of the body or they cross the face |
 | afterimages | `ghost` (`at` -> `to`, `who`, `pose`, `view`) | 20 frames, `n` 3 | the person's own drawing (hat, hair, clothes) in one pose and three tones of the colour, tearing into strips. No face |
 
-Common: `color` (one per power, saturated: `#3f9dff`, `#a45cff`, `#ff7a1f`), `seed`, `on` (new drawing every n frames, default 2).
+Common: `cut: 'ok'` (a camera cut may break this one, see "Through a cut"), `color` (one per power, saturated: `#3f9dff`, `#a45cff`, `#ff7a1f`), `seed`, `on` (new drawing every n frames, default 2).
 Limits per frame: 6 lights (the strongest win), 4 decals, 3 hazes, 3 shock rings.
 
 ## Power moves
@@ -74,6 +74,13 @@ the body of `flashMove`. `handOf` says where the hand of a body is.
   outline. Below 7 frames per sign the row turns into flicker. Put neighbours with different outlines next to each other; `sealAt` gives the sign for a sound cue.
 - Expression `shout` (a wide open mouth, any act: `expr: 'shout'`) is peak-only, like `rage`.
 - Stretch punch: the burst starts two frames after the fist arrives and stays behind it. Keep that order in your own cues or the fist drowns in light.
+- **At the point of contact**: the ring lies on the ground unless `n` says how it faces. `at: handAt(HIT, 'R')` (`lab/motion/moves.ts`) is where the fist is; with `n` the ring stays where it struck when the hand leaves:
+  `{kind: 'shock', f0: HIT.hit, f1: HIT.hit + 24, at: handAt(HIT, 'R'), n: [-1, 0, 0.35], radius: 0.9, amp: 26}`. A little toward the camera (z), or a ring in profile is a line.
+- **Run into a flash step**: the run ends where the step begins, at full speed, and hands its last pose over. `ante` = frames of dip before he is gone:
+  ```ts
+  const RUN = gait(HERO, 'run', [-2.6, 0, 5], FROM, S.dash, GO - 4, {start: false, stop: false}), STEP = flashMove({who: HERO, from: FROM, to: [0.75, 0, 5], go: GO, ante: 4, lead: RUN});
+  // stage(f):  f < RUN.f1 ? RUN.at(f) : {who: HERO, act: 'idle', ...STEP.body(f)}
+  ```
 - Frame the ground the move covers, not only the person: `PROPS = {lane: [[0, 0.7, 5], [1, 0.7, 0.2]]}`, `K(t, [HERO, 'prop:lane'], 'FS', ...)`.
 - Gates: `MOVE` (hard) = a beam or charge that starts away from every hand; `move` (soft) = head or hand of a posed person off screen for 6 frames. The camera
   solver and the other gates still see the act's own pose: they do not know that somebody crouches or reaches.
@@ -87,6 +94,17 @@ What is left when something is switched off:
 | look lab | unchanged | unchanged |
 
 An act that exports `MOTION_LAB = false` from its set must not use moves: the cues only look at the `motionlab` switch, so the light would play round somebody who stands still.
+
+## Through a cut: the flame belongs to him
+Somebody who powers up stays alight until the story puts it out. An aura that goes dark because the picture changes looks like a mistake, and it is one: the move ends with its pose, `go + 40` or `end + 20`, and stays where he stood.
+1. **Better no cut.** The power-up and what he does with it are one take: leave the next beat out of `TAKES` and move the camera with a key at its start. Follow (`move: 'dolly'` to him and his goal), orbit (`'arc'`), `truck`, `pushIn`, a whip with a `ramp`.
+2. **`keep: <story frame>`** on `powerMove` and `sealMove`: the flame and the dark last until then and go with him, through walks, beats and hard cuts. It is one cue, so strength and phase run on. End it where the story does: when he lets go, gets hit, or it has done its work.
+3. Your own cues: `at: onWho('nara')` (`follow.ts`; second argument = metres off his feet) instead of a point, `f1` = the real end.
+```ts
+const UP = powerMove({who: HERO, p: P0, f0: S.up + 6, go: GO, end: S.door - 16, keep: S.after + 60});          // stage.ts: he walks to the door in the beat `door`, alight
+{name: 'up', keys: [K(R.up, HERO, 'WS', 0, 7, 40), K(R.door, 'prop:path', 'FS', -6, 5, 40, {move: 'dolly', lead: 0.1, dur: 1.2})]},      // takes.ts: `door` has no take of its own
+```
+Gate `effect` (a warning) names every hard cut that puts out a flame while he is still in the picture, or leaves it behind at the old place. `cut: 'ok'` on the cue = meant.
 
 ## Bystanders
 Only when the story needs witnesses, and few: the rules are in the skill, `references/extras.md`. They are rigs from `kotaExtras`; `reactTo` makes them react:
@@ -108,7 +126,7 @@ last part, and people who `flee` are left alone:
 
 Full force up to about 3 m, gone at about 8; further off only the face reacts. Everybody has his own delay (up to `delay` 8 frames) and his own pose. Short, then they are background again. Options: `strength` 0.85, `back` 0.35 m, `delay`, `seed`.
 - The colour on them comes from the same lights as on the cast, as far as the light's `range` (about 3-4 m): the front row takes it, the back rows hardly.
-- `power` 2 fills a 9:16 frame: whoever stands behind the flame is seen through it. A wider shot shows them better.
+- `power` 2 fills a 9:16 frame and hides whoever stands behind it (warning `effect`). Beside the flame (`at`), a wider shot, or `clear: 0.8` on `powerMove` / `sealMove` / the aura: its inside turns to glass, the rim stays. In the showcase: `power2`.
 - Needs the motion lab. With `effectlab` or `motionlab` off they stand and chat as usual.
 
 ## How it works
@@ -130,4 +148,4 @@ Simulations (`bake.ts`) are computed once with fixed seeds: no files, no depende
 ## Gate EFFECT
 Fails: a cue that ends before it starts, more decals / hazes / rings than can be drawn, impact frames closer than 10 frames (strobing).
 `MOVE` / `move`: see Power moves.
-Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more.
+Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more; an extra behind a thick aura; a hard cut that breaks an effect ("Through a cut").

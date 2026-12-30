@@ -19,6 +19,15 @@ let CAM: Api | null = null, busy = false;
 export const crowdCamera = (api: Api) => { CAM = api; };
 export const placing = () => busy;
 
+/** the cast of a story frame, without the crowd: for whoever is asked by stage() itself where somebody is (an effect that follows a person, lab/effect/follow.ts).
+ *  The answer never depends on who asks first */
+const CAST = new Map<number, PersonP[]>();
+export function castAt(f: number): PersonP[] {
+  let P = CAST.get(f); if (P) return P; const was = busy; busy = true;
+  try { P = ((STAGE.stage(f) as {people: PersonP[]}).people ?? []).filter((p) => !p.extra); } finally { busy = was; }
+  if (CAST.size > 9000) CAST.clear(); CAST.set(f, P); return P;
+}
+
 /** ground people may stand on; y = its height; share = how much of the crowd it should take */
 export type Zone = {x: [number, number]; z: [number, number]; y?: number; share?: number};
 export type Spot = {who: string; p: V3};

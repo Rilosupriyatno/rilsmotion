@@ -61,7 +61,7 @@ Counted in the picture, from how tall the biggest cast member stands in the fram
 - **Empty space stays empty** round the action and where it is going.
 - **No line-up**: not on one depth, not one head above the other, not evenly spaced, no steps or stands.
 - **Out of the way**: 1.25 m from the path of a beam, a shot or a slash (the gate fails under 0.8 m). People who will flee need a free way out.
-- **Not behind the flame**: a full aura fills a 9:16 frame and hides everybody. A reaction that matters goes before it, after it, or into a wider shot. No gate sees this.
+- **Not behind the flame**: a full aura fills a 9:16 frame and hides everybody. A reaction that matters goes beside it, before it, after it, or into a wider shot; or `clear: 0.8` on the move lets them show through. The gate warns (`effect`).
 - **One take, one crowd**: they keep their places while the take runs, also across two story beats, and nobody appears or vanishes in it. A cut may move or change
   them; people the story knows keep their side of the hero.
 

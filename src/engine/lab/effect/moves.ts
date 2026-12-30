@@ -8,12 +8,13 @@
 import {LOOKS} from '../../chars/charparts';
 import type {PersonP} from '../../chars/rig';
 import type {V3} from '../../core/clock';
-import {type LabPerson, type LabPose, mixPose, P, STAND} from '../motion/clips';
+import {type Clip, type LabPerson, type LabPose, mixPose, P, STAND} from '../motion/clips';
 import {labOn} from '../motion/flag';
 import {type Seal, SEALS} from '../motion/hands';
 import {handTo, labPts, pokeTo} from '../motion/joints';
 import {effectOn} from './flag';
 import {cl, type Cue, sm} from './cues';
+import {onWho} from './follow';
 
 export type Body = Partial<Pick<PersonP, 'view' | 'dir' | 'act' | 'from' | 'expr' | 'gaze'>> & {lab?: LabPerson['lab']};
 type Dir = 1 | -1;
@@ -121,14 +122,14 @@ export function handSeals(f: number, f0: number, go: number, o: SealO = {}): Bod
 
 const DASH = {side: pose({hip: 0.25, fL: [0.26, 0, 0], fR: [-0.3, 0.05, -0.5], aR: [-1.2, 0.35, 0], aL: [-0.95, 0.35, 0], lean: 0.5, hd: -0.3}), front: front({hip: 0.27, fL: [0.18, 0, 0], fR: [0.08, 0, 0], aR: [0.95, 0.2, 0], aL: [0.95, 0.2, 0], lean: 0.1, hy: -0.04})};
 /** FLASH STEP, the body only (the whole move with its afterimages is flashMove): a dip, gone for `gone` frames, there again low and sliding to a stop. Gives `p` as well; with a lab off the person walks over
- *  instead. Front view: `from` and `to` may differ in depth, so somebody can appear right in front of the camera */
-export function flashStep(f: number, from: V3, to: V3, go: number, o: Look & {gone?: number; ante?: number} = {}): Body & {p: V3} {
+ *  instead. `lead`: the clip that brings him here (a run with stop: false that ends `ante` frames before `go`): the dip then grows out of its last pose, not out of a stand. Front view: `from` and `to` may differ in depth, so somebody can appear right in front of the camera */
+export function flashStep(f: number, from: V3, to: V3, go: number, o: Look & {gone?: number; ante?: number; lead?: Clip} = {}): Body & {p: V3} {
   const gone = o.gone ?? 4, ante = o.ante ?? 8, w = sm((f - go + 10) / 24); if (!effectOn() || !labOn()) return {p: from.map((v, i) => v + (to[i] - v) * w) as V3, act: w > 0 && w < 1 ? 'walk' : 'idle'};
   const F = Math.floor(f + 0.5), p = F < go + Math.ceil(gone / 2) ? from : to, back = go + gone, dir = o.dir ?? ((to[0] >= from[0] ? 1 : -1) as Dir), L: Look = {...o, dir}, fr = o.view === 'front', N = rest(L);
   if (off(f, go - ante, back + 20)) return {p, view: o.view ?? 'side', dir};
   const dip = fr ? front({hip: 0.28, fL: [0.13, 0, 0], fR: [0.13, 0, 0], aR: [0.4, -0.5, 0], aL: [0.4, -0.5, 0], hy: -0.03, lean: 0.06}) : pose({hip: 0.28, fL: [0.13, 0, 0], fR: [-0.13, 0, 0], aR: [-0.6, 0.5, 0], aL: [-0.5, 0.5, 0], lean: 0.25, hd: -0.12});
   const land = fr ? front({hip: 0.24, fL: [0.27, 0, 0], fR: [0.27, 0, 0], aR: [1.05, 0.15, 0], aL: [1.05, 0.15, 0], hy: -0.045, sq: 0.94}) : pose({hip: 0.25, fL: [0.27, 0, 0], fR: [-0.25, 0, 0], aR: [-1.15, 0.2, 0], aL: [-0.95, 0.2, 0], lean: 0.32, hd: -0.2, sq: 0.96});
-  const q = F < back ? track(f, [[go - ante, N], [go, dip]]) : track(f, [[back, land], [back + 6, {...land, hip: 0.27, sq: 1}], [back + 20, N]]), s = F >= back ? 0.16 * Math.exp(-(F - back) / 2.5) : 0, D = Math.hypot(to[0] - from[0], to[2] - from[2]) || 1;
+  const q = F < back ? track(f, [[go - ante, o.lead ? o.lead.pose(o.lead.f1) : N], [go, dip]]) : track(f, [[back, land], [back + 6, {...land, hip: 0.27, sq: 1}], [back + 20, N]]), s = F >= back ? 0.16 * Math.exp(-(F - back) / 2.5) : 0, D = Math.hypot(to[0] - from[0], to[2] - from[2]) || 1;
   return {p: [p[0] - s * (to[0] - from[0]) / D, p[1], p[2] - s * (to[2] - from[2]) / D], ...body({...q, hide: F >= go && F < back}, L, {act: 'idle', expr: 'angry'})};
 }
 
@@ -159,15 +160,17 @@ export function slashMove(o: MoveO): Move {
     {kind: 'slash', f0: go + 1, f1: go + 10, at: add(p, [0.12 * d * S, 0.72 * S, 0.1]), color, radius: 0.8 * S, thick: 0.26, dir: d},
     {kind: 'slash', f0: go + 3, f1: go + (F ? 21 : 33), at: from, to: add(from, aimOf(o, [3, 0.05, 0], [0.75, -0.3, 3])), color, radius: (F ? 0.5 : 0.85) * S, thick: F ? 0.34 : 0.36, tilt: F ? -0.5 : -0.2, dir: d}])};
 }
-/** its cues also play with the motion lab off: a standing person may be on fire */
-export function powerMove(o: MoveO & {end: number}): Move {
+/** `keep`: the story frame until which he stays alight. The flame (and the dark that lets it read) then goes with him, whatever he does after the move and however often
+ *  the picture cuts: one cue, so strength and phase run on. Without it it ends with the pose, where he stood. `clear`: Aura.clear
+ *  Its cues also play with the motion lab off: a standing person may be on fire */
+export function powerMove(o: MoveO & {end: number; keep?: number; clear?: number}): Move {
   const {who, p, f0, go, end, color = '#ff7a1f'} = o, S = size(who), a = (S + 1) / 2;   // the aura of a small person is not that much smaller
   return {body: (f) => powerUp(f, f0, go, end, o), cues: [
-    {kind: 'dim', f0, f1: end + 20, at: p, k: o.dim ?? 0.8, attack: 40},
+    {kind: 'dim', f0, f1: Math.max(end + 20, o.keep ?? 0), at: p, k: o.dim ?? 0.8, attack: 40},
     {kind: 'debris', f0: f0 + 18, f1: end + 14, at: p, color, n: 18, radius: 1.15 * a, rise: 1.5 * a},
     {kind: 'crack', f0: f0 + 22, f1: end + 20, at: add(p, [0, 0, 0.1]), radius: 1.6 * a, grow: 34, fade: 1, hot: 200, color},
     {kind: 'aura', f0: f0 + 10, f1: go, at: p, color, power: 0.8, w: 1.8 * a, h: 2.1 * a, attack: 24, release: 2},
-    {kind: 'aura', f0: go, f1: end + 20, at: p, color, power: 2, w: 1.9 * a, h: 2.5 * a, attack: 3, release: 10},
+    {kind: 'aura', f0: go, f1: Math.max(end + 20, o.keep ?? 0), at: o.keep ? onWho(who) : p, color, power: 2, w: 1.9 * a, h: 2.5 * a, attack: 3, release: 10, clear: o.clear},
     {kind: 'shock', f0: go, f1: go + 26, at: add(p, [0, 0.5 * S, 0]), color, radius: 4 * a, amp: 36, impact: true}]};
 }
 export function spellMove(o: MoveO & {shot?: string}): Move {
@@ -188,19 +191,20 @@ export function punchMove(o: MoveO & {len?: number; hold?: number}): Move {
     {kind: 'sheet', f0: go + 6, f1: go + 30, at: F ? add(p, [0.15 * d * S, 0.75 * S, -0.7]) : add(fist, [0.36 * d * S, 0, -0.3]), color, size: (F ? 2.3 : 1.4) * S},
     {kind: 'shock', f0: go + 4, f1: go + 22, at: fist, color, radius: 2 * S, amp: 26, ground: false}])};
 }
-export function sealMove(o: MoveO & SealO): Move {
+/** `keep`, `clear`: as in powerMove */
+export function sealMove(o: MoveO & SealO & {keep?: number; clear?: number}): Move {
   const {who, p, f0, go, color = '#ff7a1f'} = o, S = size(who), b = (f: number) => handSeals(f, f0, go, o), n = (o.seals ?? SEALS).length, mid = (f: number): V3 => { const R = handOf(b(f), p, 'R', who), L = handOf(b(f), p, 'L', who); return [(R[0] + L[0]) / 2, (R[1] + L[1]) / 2, p[2] - 0.12]; }, st = sealAt(f0, f0, go, o).step;
   return {body: b, cues: lit([
-    {kind: 'dim', f0, f1: go + 40, at: p, k: o.dim ?? 0.75, attack: 24},
+    {kind: 'dim', f0, f1: Math.max(go + 40, o.keep ?? 0), at: p, k: o.dim ?? 0.75, attack: 24},
     // a beat of light behind every sign: it sets the dark outline off and gives the change a rhythm
     ...Array.from({length: n}, (_, i): Cue => { const a = Math.round(f0 + 8 + i * st); return {kind: 'light', f0: a, f1: Math.round(a + Math.min(st, 8)), at: add(mid(a + 1), [0, 0, 0.75]), color, i: 0.5 + 0.6 * i / n, range: 2, attack: 1, release: 6}; }),
     {kind: 'aura', f0: f0 + 20, f1: go, at: p, color, power: 0.7, w: 1.7 * S, h: 1.9 * S, attack: 40, release: 2},
-    {kind: 'aura', f0: go + 2, f1: go + 40, at: p, color, power: 1.6, w: 1.9 * S, h: 2.4 * S, attack: 3, release: 14},
+    {kind: 'aura', f0: go + 2, f1: Math.max(go + 40, o.keep ?? 0), at: o.keep ? onWho(who) : p, color, power: 1.6, w: 1.9 * S, h: 2.4 * S, attack: 3, release: 14, clear: o.clear},
     {kind: 'sheet', f0: go + 1, f1: go + 33, at: add(p, [0, 0.75 * S, -0.6]), color, size: 2.8 * S},
     {kind: 'crack', f0: go + 1, f1: go + 40, at: add(p, [0, 0, 0.1]), radius: 1.5 * S, grow: 8, fade: 14, hot: 60, color},
     {kind: 'shock', f0: go + 1, f1: go + 27, at: add(p, [0, 0.55 * S, 0]), color, radius: 3.6 * S, amp: 34}])};
 }
-export function flashMove(o: Omit<MoveO, 'p' | 'f0' | 'aim'> & {from: V3; to: V3}): Move<Body & {p: V3}> {
+export function flashMove(o: Omit<MoveO, 'p' | 'f0' | 'aim'> & {from: V3; to: V3; gone?: number; ante?: number; lead?: Clip}): Move<Body & {p: V3}> {
   const {who, from, to, go, color = '#a45cff'} = o, S = size(who), v = o.view ?? 'side', dir = o.dir ?? ((to[0] >= from[0] ? 1 : -1) as Dir), mid = 0.65 * S;
   return {body: (f) => flashStep(f, from, to, go, o), cues: lit([
     {kind: 'dim', f0: go - 22, f1: go + 34, at: from, k: o.dim ?? 0.6, attack: 20, release: 14},
