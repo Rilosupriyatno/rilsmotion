@@ -138,5 +138,5 @@ export const buildSkyline = (b: Build, o: SkylineP) => {
     b.at([Math.sin(a) * R, y, -Math.cos(a) * R], -a, () => buildTower(b, {w, d: 6 + r() * 3, h: H, wall: pick(r, W), night, tank: r() < 0.35, seed: seed * 17 + i, sides: 3, sign: signs.length && !far && i % 6 === 2 ? signs[Math.floor(i / 6) % signs.length] : undefined, signBg: pick(r, ['#c8352c', '#2f6f73', '#c88a2a'])})); }
 };
 export const House = asset<HouseP>('house', buildHouse), Shop = asset<ShopP>('shop', buildShop), TownHouse = asset<TownHouseP>('townhouse', buildTownHouse), Tower = asset<TowerP>('tower', buildTower);
-export const Warehouse = asset('warehouse', buildWarehouse), Hall = asset('hall', buildHall), Monument = asset('monument', buildMonument), Row = asset<RowP>('row', buildRow), Skyline = asset<SkylineP>('skyline', buildSkyline);
+export const Warehouse = asset('warehouse', buildWarehouse), Hall = asset('hall', buildHall), Monument = asset('monument', buildMonument), Row = asset<RowP>('row', buildRow), Skyline = asset<SkylineP>('skyline', buildSkyline, false);
 export type {V3}; export {INK};

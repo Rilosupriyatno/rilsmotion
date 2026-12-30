@@ -1,8 +1,9 @@
 // Tropical beach & coastal coconut grove kit (flat toon materials, procedural textures, dark ink aesthetic).
 // Reusable for any coastal story.
-import React, {useMemo} from 'react';
+import React from 'react';
 import * as THREE from 'three';
-import {LOOK_RAMP as ramp, LOOK_SKY, lookToon, X, type Tod} from '../../look/look';
+import {LOOK_RAMP as ramp, lookToon, type Tod} from '../../look/look';
+import {type Build, buildBush, buildPalm, Clouds, FarGround, G, Hills, Merged, mixCol, rng, SkyDome} from '../assets';
 import type {V3} from '../../core/clock';
 
 export type TreeState = {
@@ -125,35 +126,6 @@ function drawCartSign() {
   g.fillStyle = '#2f6f73'; g.font = `900 78px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
   g.fillText('ES KELAPA', 256, 84);
   return tex(c);
-}
-
-function paintSky(SK: (typeof LOOK_SKY)['day'], storm = 0) {
-  const c = cv(2048, 512), g = c.getContext('2d')!;
-  const gr = g.createLinearGradient(0, 0, 0, 512);
-  if (storm > 0.5) {
-    gr.addColorStop(0, '#1e2545');
-    gr.addColorStop(0.45, '#333d66');
-    gr.addColorStop(0.8, '#4f5d85');
-    gr.addColorStop(1, '#7886a8');
-  } else {
-    SK.stops.forEach(([k, col]) => gr.addColorStop(k, col));
-  }
-  g.fillStyle = gr; g.fillRect(0, 0, 2048, 512);
-  let s = 17; const rnd = () => ((s = (s * 16807 + 11) % 2147483647) / 2147483647);
-  for (let i = 0; i < 20; i++) {
-    const x = rnd() * 2048, y = 40 + rnd() * 190, sc = 0.7 + rnd() * 1.2;
-    g.fillStyle = storm > 0.5 ? 'rgba(42,48,78,0.85)' : SK.cloud;
-    for (let k = 0; k < 6; k++) {
-      g.beginPath(); g.ellipse(x + k * 34 * sc, y - Math.sin(k / 5 * Math.PI) * 18 * sc, 46 * sc, 26 * sc, 0, 0, 7); g.fill();
-    }
-  }
-  // distant tropical volcanic islands on horizon
-  g.fillStyle = storm > 0.5 ? 'rgba(35,45,75,0.85)' : 'rgba(95,148,176,0.75)';
-  for (let x = 60; x < 2048; x += 280) {
-    const w = 140 + rnd() * 120, h = 42 + rnd() * 52;
-    g.beginPath(); g.moveTo(x, 440); g.quadraticCurveTo(x + w * 0.45, 440 - h, x + w, 440); g.closePath(); g.fill();
-  }
-  return tex(c, true);
 }
 
 // ---------- shared geometries ----------
@@ -332,31 +304,25 @@ const CoconutTree: React.FC<{t: TreeState; f: number; idx: number}> = ({t, f, id
   );
 };
 
-export const BeachSet: React.FC<{b: BeachProps; f: number; tod: Tod; mood: number}> = ({b, f, tod, mood}) => {
-  const sky = useMemo(() => {
-    const dayT = paintSky(LOOK_SKY.day, 0); dayT.repeat.set(2, 1);
-    const stormT = paintSky(LOOK_SKY.day, 1); stormT.repeat.set(2, 1);
-    const geo = new THREE.CylinderGeometry(190, 190, 150, 48, 1, true);
-    const mat = new THREE.MeshBasicMaterial({map: dayT, side: THREE.BackSide, fog: false});
-    const capMat = new THREE.MeshBasicMaterial({color: LOOK_SKY.day.cap, side: THREE.DoubleSide, fog: false});
-    return {dayT, stormT, geo, mat, capMat};
-  }, []);
+/** inland: sand, grass and palms behind the camera, low dunes at the ends of the beach */
+const coast = (b: Build) => { const r = rng(6); b.box('#ebd4a2', [0, -0.12, 20], [420, 0.2, 34], undefined, 'pat:plaster'); b.box('#8ab060', [0, -0.08, 130], [420, 0.24, 190], undefined, 'pat:grass');
+  for (let i = 0; i < 46; i++) { const x = (i / 45 - 0.5) * 190 + r() * 3; b.at([x, 0, 36 + r() * 10], r() * 6, () => buildPalm(b, {h: 5 + r() * 3, lean: (r() - 0.5) * 2, seed: i})); if (i % 2) b.at([x + 1.5, 0, 35 + r() * 3], 0, () => buildBush(b, {w: 3, h: 1.4, seed: i})); }
+  for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x = s * (24 + i * 6 + r() * 3); b.at([x, 0, 4.9 + r() * 5], r() * 6, () => buildPalm(b, {h: 4.6 + r() * 2.4, lean: (r() - 0.5) * 2, seed: 50 + i})); b.geo('col', G.dome, mixCol('#ebd4a2', '#a8b070', r() * 0.6), [x + 2, -0.1, 8 + r() * 6], [6 + r() * 4, 1.4 + r(), 4]); } };
 
-  if (!X('skydbg')) {
-    const storm = mood > 0.35;
-    const want = storm ? sky.stormT : sky.dayT;
-    if (sky.mat.map !== want) { sky.mat.map = want; sky.mat.needsUpdate = true; }
-    sky.capMat.color.set(storm ? '#1e2545' : tod === 'golden' ? LOOK_SKY.golden.cap : LOOK_SKY.day.cap);
-  }
+export const BeachSet: React.FC<{b: BeachProps; f: number; tod: Tod; mood: number}> = ({b, f, tod, mood}) => {
+  const storm = mood > 0.35;
 
   const waveZ = 3.8 + Math.sin(f * 0.08) * 0.22;
   const stormAmt = b.clouds ?? mood;
 
   return (
     <group>
-      {/* sky dome */}
-      <mesh geometry={sky.geo} material={sky.mat} position={[0, 55, 0]} />
-      <mesh geometry={circ} material={sky.capMat} rotation={[Math.PI / 2, 0, 0]} position={[0, 130, 0]} scale={190} />
+      {/* sky, clouds, the sea to the horizon with islands in it, the grove behind the beach */}
+      <SkyDome kind={storm ? 'storm' : tod === 'indoor' ? 'day' : tod} mood={mood > 0.8 ? mood : 0} p={[0, 0, 0]} />
+      <Clouds n={18} seed={4} {...(storm ? {col: '#4a5274', belly: '#2e3552'} : tod === 'golden' ? {col: '#ffdcc4', belly: '#c89aa8'} : {})} />
+      <FarGround col={storm ? '#2a6a80' : '#2d8fa0'} y={-0.3} />
+      <Hills r0={105} n={11} h={6.5} a0={-1.45} a1={1.45} y={-1} seed={3} near={storm ? '#33506a' : '#5f9a90'} far={storm ? '#3a4a6e' : '#6f9ab8'} />
+      <Merged id="coastBehind" build={coast} cast={false} />
 
       {/* sandy beach (y = 0 walkable) + coastal boardwalk strip + ocean */}
       <mesh geometry={box} material={MAT.sand} position={[0, -0.1, 13]} scale={[140, 0.2, 20]} receiveShadow />

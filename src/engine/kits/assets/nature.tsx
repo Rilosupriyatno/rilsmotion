@@ -36,12 +36,12 @@ export type CloudsP = {n?: number; r?: number; y?: [number, number]; w?: [number
 /** clouds all round, far away */
 export const buildClouds = (b: Build, o: CloudsP) => { const {n = 16, r: R = 120, y = [26, 60], w = [16, 34], seed = 1, col, belly} = o, r = rng(seed + 8); for (let i = 0; i < n; i++) { const a = (i + r() * 0.7) / n * Math.PI * 2, d = R * (0.85 + r() * 0.3); b.at([Math.sin(a) * d, y[0] + r() * (y[1] - y[0]), -Math.cos(a) * d], -a, () => buildCloud(b, {w: w[0] + r() * (w[1] - w[0]), seed: i + seed, col, belly})); } };
 
-export const Tree = asset('tree', buildTree), Cypress = asset('cypress', buildCypress), Bush = asset('bush', buildBush), PotPlant = asset('potplant', buildPotPlant), Grove = asset('grove', buildGrove), Hills = asset('hills', buildHills), Cloud = asset('cloud', buildCloud), Clouds = asset<CloudsP>('clouds', buildClouds);
+export const Tree = asset('tree', buildTree), Cypress = asset('cypress', buildCypress), Bush = asset('bush', buildBush), PotPlant = asset('potplant', buildPotPlant), Grove = asset('grove', buildGrove, false), Hills = asset('hills', buildHills, false), Cloud = asset('cloud', buildCloud, false), Clouds = asset<CloudsP>('clouds', buildClouds, false);
 const PalmStill = asset('palm', buildPalm);
 /** f = the frame, for the sway (leave it out: no wind) */
 export const Palm: React.FC<Place & {h?: number; lean?: number; leaf?: string; seed?: number; f?: number}> = ({p = [0, 0, 0], ry = 0, s = 1, f, ...o}) => { const k = f === undefined ? 0 : Math.sin(f * 0.03 + p[0]) * 0.02; return <group position={p} rotation={[k * 0.5, 0, k]} scale={s}><PalmStill ry={ry} {...o} /></group>; };
 /** the ground out to the horizon, under the set's own floor. col = the colour the floor ends in */
-export const FarGround: React.FC<{col?: string; y?: number; pattern?: 'grass' | 'paving' | 'plaster'; size?: number; z?: number}> = ({col = '#8ab060', y = -0.14, pattern, size = 420, z = 0}) => <Merged id={`ground${col}${y}${pattern}${size}${z}`} cast={false} build={(b) => b.box(col, [0, y - 0.05, z], [size, 0.1, size], undefined, pattern ? 'pat:' + pattern : 'col')} />;
+export const FarGround: React.FC<{col?: string; y?: number; pattern?: 'grass' | 'paving' | 'plaster'; size?: number; z?: number; haze?: boolean}> = ({haze, col = '#8ab060', y = -0.14, pattern, size = 420, z = 0}) => <Merged id={`ground${col}${y}${pattern}${size}${z}`} cast={false} haze={haze} build={(b) => b.box(col, [0, y - 0.05, z], [size, 0.1, size], undefined, pattern ? 'pat:' + pattern : 'col')} />;
 
 // ---------- the sky ----------
 export type SkyKind = Tod | 'dusk' | 'night' | 'high' | 'storm';

@@ -265,7 +265,7 @@ const stationHouse = (b: Build) => {   // the building at the far platform, with
   b.box('#e8ddc4', [0, 2.2, -10.4], [34, 4.4, 5], undefined, 'pat:plaster'); b.box('#c8b898', [0, 0.45, -7.88], [34.1, 0.9, 0.1]); b.box('#f4ead6', [0, 4.45, -10.4], [34.6, 0.24, 5.6]);
   b.at([0, 4.5, -10.4], Math.PI / 2, () => { b.geo('pat:plaster', G.gable, '#e8ddc4', [0, 0, 0], [5, 1.5, 34]); for (const s of [-1, 1]) b.box('#c8603a', [s * 1.45, 0.72, 0], [3.4, 0.12, 35], [0, 0, -s * 0.54], 'pat:tiles'); });
   for (let x = -15.6; x < 16; x += 2.6) { if (Math.abs(x) < 1.5) continue; b.geo('col', G.cyl, '#f4ead6', [x, 2.75, -7.87], [1.36, 0.06, 1.36], [Math.PI / 2, 0, 0]); windowOn(b, x, 1.95, -7.9, 1.1, 1.6); b.geo('col', G.cyl, '#8ab4cc', [x, 2.75, -7.85], [1.1, 0.07, 1.1], [Math.PI / 2, 0, 0]); }
-  b.box('#5a3a2a', [0, 1.35, -7.86], [2.2, 2.7, 0.08]); b.sign('STASIUN KOTA', [0, 3.72, -7.8], 5.4, 0.7, {bg: '#2f4a6a'}); b.sign('JALUR 1', [9.1, 3.72, -7.8], 2.2, 0.5, {bg: '#f4ead6', fg: '#241726'}); b.sign('JALUR 2', [-9.1, 3.72, -7.8], 2.2, 0.5, {bg: '#f4ead6', fg: '#241726'});
+  b.box('#5a3a2a', [0, 1.35, -7.86], [2.2, 2.7, 0.08]); b.sign('STASIUN KOTA', [0, 3.72, -7.8], 5.4, 0.7, {bg: '#2f4a6a'}); b.sign('JALUR 1', [7.5, 2.85, -5.1], 1.7, 0.4, {bg: '#f4ead6', fg: '#241726'}); b.sign('JALUR 2', [-7.5, 2.85, -5.1], 1.7, 0.4, {bg: '#f4ead6', fg: '#241726'});
   for (let x = -15; x <= 15; x += 5) b.cyl('#8a8e98', [x, 1.65, -5.6], 0.16, 3.3); b.box('#c8352c', [0, 3.32, -6.4], [33, 0.12, 2.6], [0.1, 0, 0]);
   for (const z of [-1.35, 0.15, -3.9, -2.9]) b.box('#8a8e98', [0, -0.74, z], [90, 0.1, 0.08], undefined, 'gloss'); for (let x = -44; x < 44; x += 0.7) for (const z of [-0.6]) b.box('#6a5040', [x, -0.82, z], [0.24, 0.08, 2.2]);
   b.box('#4a4650', [0, -0.5, 1.42], [70, 0.9, 0.1]);
@@ -321,7 +321,7 @@ export const TownSet: React.FC<{k: TownProps; f: number; tod?: Tod; mood?: numbe
       {ground(MAT.floor, 18, 6.2, 3.7)}{air('#8aba5a', 'grass', -1.4)}
       <Merged id="ricefields" build={ricefields} cast={false} /><Grove r0={26} r1={44} n={34} a0={-1.5} a1={1.5} night={night} seed={7} palms={0.5} /><Hills r0={62} night={night} />
       <Room w={18} h={2.72} z0={0.7} z1={6.7} wall="#e8e0cc" pattern="plaster" wainscot={{h: 0.98, col: '#2f6f73', panels: false}} trim="#b8b2a6" ceiling="#f2ecdc"
-        back={{windows: [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => ({x, y: 1.66, w: 1.7, h: 0.98, frame: '#c8ccd4'}))}} front={{windows: [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => ({x, y: 1.66, w: 1.7, h: 0.98, frame: '#c8ccd4'}))}} />
+        back={{windows: [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => ({x, y: 1.66, w: 1.7, h: 0.98, frame: '#c8ccd4', bars: false}))}} front={{windows: [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => ({x, y: 1.66, w: 1.7, h: 0.98, frame: '#c8ccd4', bars: false}))}} />
       <Merged id="carriageInside" build={carriageInside} cast={false} />
       {[-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => <SeatRow key={x} p={[x, 0, 1.2]} />)}
     </group>}

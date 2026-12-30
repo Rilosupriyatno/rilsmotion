@@ -178,7 +178,7 @@ export const AlunSet: React.FC<{scene: AlunScene; a: AlunProps; f: number; mood?
     <mesh geometry={box} material={MAT.deck} position={[0, -0.06, 3]} scale={[7, 0.12, 6]} receiveShadow />
     <FarGround col="#2a2c48" y={-24} /><Merged id="lampsBelow" build={lampsBelow} cast={false} />
     <mesh geometry={box} material={MAT.tower} position={[0, -12.2, 3]} scale={[6.6, 24, 5.6]} />
-    <Skyline r0={24} r1={74} n={60} h={[12, 27]} y={-24} night signs={SIGNS} monument={0.35} seed={7} />
+    <Skyline r0={24} r1={74} n={64} h={[15, 33]} y={-24} night signs={SIGNS} monument={0.35} seed={7} />
     {[[-3.5, 3], [3.5, 3]].map(([x, z], i) => <mesh key={i} geometry={box} material={MAT.rail} position={[x, 0.5, z]} scale={[0.1, 1.0, 6]} />)}
     {/* no rail on the camera side: the deck is open towards the lens (a cut-away), so nothing stands between the lens and the cast */}
     {/* low parapet at the back (the night city and sky stay in view), the clock face on its own pillar, the bell hung in a wooden yoke */}

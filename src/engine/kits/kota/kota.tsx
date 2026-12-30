@@ -347,7 +347,7 @@ const Mall: React.FC<Env> = ({k, f}) => (
 );
 const GREEN = {pattern: 'damask' as const, wainscot: {h: 0.95, col: '#5c3820', panels: true}, trim: '#c89a3a'}, RED = '#9a1c26';
 /** the city outside a window, high up */
-const Outside: React.FC<{kind: SkyKind; mood: number; night: boolean}> = ({kind, mood, night}) => <><SkyDome kind={kind} mood={mood} /><FarGround y={-12} col={night ? '#2a3050' : '#8a9a86'} /><Skyline y={-12} r0={34} r1={70} n={22} a0={-1.6} a1={1.6} h={[12, 26]} night={night} seed={2} /></>;
+const Outside: React.FC<{kind: SkyKind; mood: number; night: boolean}> = ({kind, mood, night}) => <><SkyDome kind={kind} mood={mood} /><FarGround y={-12} haze={!night} col={night ? '#1c2244' : '#8a9a86'} /><Skyline haze={!night} y={-12} r0={34} r1={70} n={22} a0={-1.6} a1={1.6} h={[12, 26]} night={night} seed={2} /></>;
 const Office: React.FC<{f: number}> = ({f}) => (
   <group>
     {ground(MAT.homeFloor, 26, 22)}
@@ -438,6 +438,8 @@ const Harbor: React.FC<Env> = ({k, f, tod, mood}) => { const [sky] = skyOf(k, to
 ); };
 /** the city from above, 90 m across: blocks, roads, parks, the river */
 const cityBelow = (b: Build) => { const r = rng(7), N = 16, c = 90 / N; b.box('#6a6864', [0, -0.1, 0], [90, 0.2, 90]);
+  for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) { if (Math.max(Math.abs(i), Math.abs(j)) < 3) continue; const x = i * 18, z = j * 18; b.box(pick(r, ['#8ab060', '#a8c070', '#c8b870', '#7aa050', '#98b868']), [x, -0.12 - r() * 0.05, z], [17.2, 0.2, 17.2]); for (let q = 0; q < 3; q++) if (r() < 0.75) { const h = 0.8 + r() * 1.6; b.box(pick(r, ['#c8603a', '#d8cfc0', '#e8e2d6', '#b05a40']), [x + (r() - 0.5) * 13, h / 2, z + (r() - 0.5) * 13], [2 + r() * 2, h, 2 + r() * 2]); } }   // villages and fields round it
+ 
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = (i - N / 2 + 0.5) * c, z = (j - N / 2 + 0.5) * c; if (Math.abs(z - Math.sin(x * 0.07) * 9 + 6) < c * 0.62) { b.box('#5a9ab8', [x, 0.04, z], [c * 1.02, 0.1, c * 0.9]); continue; } const park = r() < 0.12; b.box(park ? '#7aa85a' : '#a8b098', [x, 0.05, z], [c * 0.82, 0.1, c * 0.82]);
     for (let q = 0; q < 4; q++) { const X = x + (q % 2 ? 1 : -1) * c * 0.2, Z = z + (q > 1 ? 1 : -1) * c * 0.2; if (park) b.geo('col', G.leaf, '#4f9a48', [X, 0.7, Z], 1.6); else { const h = 0.8 + r() * r() * 6; b.box(pick(r, ['#c8603a', '#d8cfc0', '#e8e2d6', '#b05a40', '#9aa0a8', '#8ab0c0']), [X, h / 2, Z], [c * (0.26 + r() * 0.1), h, c * (0.26 + r() * 0.1)]); } } } };
 const Sky: React.FC<Env> = ({k, f, tod, mood}) => {
@@ -446,6 +448,7 @@ const Sky: React.FC<Env> = ({k, f, tod, mood}) => {
   return (
     <group>
       <SkyDome kind={high ? 'high' : tod === 'indoor' ? 'day' : tod} mood={mood} p={[0, -20, 6]} />
+      <Clouds n={24} r={150} y={[-22, 0]} w={[34, 64]} seed={3} {...(high ? {col: '#e8ecf8', belly: '#9aa6d0'} : {})} />
       <Clouds n={11} r={27} y={[-13, 16]} w={[8, 14]} seed={6} {...(high ? {col: '#e8ecf8', belly: '#9aa6d0'} : {col: '#fff6e4', belly: '#a8bcd8'})} />
       {/* the city below: farther and smaller as the balloon climbs; hidden once inside the cloud */}
       {alt < 4.6 && <><group position={[0, cityY, 4]} scale={cityS}><Merged id="cityBelow" build={cityBelow} cast={false} receive={false} /></group><group position={[0, cityY - 0.3, 0]}><FarGround col="#8aa078" size={700} y={0} /></group></>}
@@ -474,7 +477,7 @@ const Field: React.FC<Env> = ({k, f, tod, mood}) => { const [sky, night] = skyOf
   <group>
     {ground(MAT.grass, 50, 30)}
     <Air kind={sky} mood={mood} ground="#6a9a4a" pattern="grass" />
-    <Skyline r0={50} r1={95} n={44} night={night} signs={SIGNS} monument={0.4} seed={5} />
+    <Skyline r0={55} r1={95} n={36} h={[8, 25]} night={night} signs={SIGNS} monument={0.4} seed={5} />
     <Grove r0={24} r1={40} n={46} night={night} seed={3} palms={0.15} />
     {[-9, -4.5, 4.8, 10].map((x, i) => <Bush key={x} p={[x, 0, -3 - (i % 2) * 2]} w={1.8} h={0.9} seed={i} />)}
     {NEAR3D.field?.(f)}

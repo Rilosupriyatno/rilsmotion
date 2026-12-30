@@ -1,8 +1,9 @@
-// Street kit for the parking-meter short: 1930s cars, Park-O-Meters, horse (2D card), card table, newspaper, ticket, placards.
+// Street kit for the parking-meter short: 1930s cars, Park-O-Meters, horse, card table, newspaper, ticket, placards.
 // Reusable for any 1930s street story.
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {LOOK_RAMP as ramp, lookToon} from '../../look/look';   // LOOK
+import {Horse} from '../assets';
 
 export type V3 = [number, number, number];
 export type CarP = {p: V3; ry?: number; col?: string; spin?: number; door?: number; driver?: string};
@@ -44,21 +45,6 @@ const cardTex = () => { const c = cv(64, 96), g = c.getContext('2d')!; g.fillSty
 const coinTex = () => { const c = cv(128, 128), g = c.getContext('2d')!; g.beginPath(); g.arc(64, 64, 56, 0, 7); g.fillStyle = '#d8d8d0'; g.fill(); g.lineWidth = 8; g.strokeStyle = INK; g.stroke();
   g.fillStyle = '#8a8a82'; g.font = `900 64px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('5', 64, 68); return tex(c); };
 /** flat 2D side-view horse (matches the cut-out characters), 512x420, hooves at the bottom */
-const horseTex = () => { const c = cv(512, 420), g = c.getContext('2d')!; g.lineJoin = g.lineCap = 'round';
-  const f = (col: string, lw = 9) => { g.fillStyle = col; g.fill(); g.lineWidth = lw; g.strokeStyle = INK; g.stroke(); };
-  const body = '#8a5530', dark = '#5a3420';
-  for (const [x, back] of [[150, 1], [190, 0], [345, 1], [385, 0]] as [number, number][]) { g.beginPath(); g.roundRect(x - 13, 230, 26, 170, 12); f(back ? dark : body); g.beginPath(); g.roundRect(x - 16, 388, 32, 24, 6); f('#2a1d18', 6); }
-  g.beginPath(); g.moveTo(108, 200); g.bezierCurveTo(120, 280, 120, 330, 80, 360); g.lineWidth = 26; g.strokeStyle = INK; g.stroke(); g.lineWidth = 16; g.strokeStyle = dark; g.stroke();   // tail
-  g.beginPath(); g.ellipse(265, 205, 160, 72, 0, 0, 7); f(body);
-  g.beginPath(); g.moveTo(360, 175); g.lineTo(420, 60); g.lineTo(470, 70); g.lineTo(420, 210); g.closePath(); f(body);   // neck
-  g.beginPath(); g.ellipse(455, 85, 50, 30, 0.5, 0, 7); f(body);   // head
-  g.beginPath(); g.moveTo(425, 45); g.lineTo(432, 18); g.lineTo(445, 46); g.closePath(); f(body, 6);   // ear
-  g.beginPath(); g.moveTo(405, 55); g.bezierCurveTo(380, 110, 370, 150, 360, 185); g.lineWidth = 22; g.strokeStyle = dark; g.stroke();   // mane
-  g.beginPath(); g.arc(452, 72, 7, 0, 7); g.fillStyle = INK; g.fill(); g.beginPath(); g.arc(495, 100, 4, 0, 7); g.fill();
-  g.beginPath(); g.ellipse(250, 170, 60, 22, 0, 0, 7); g.fillStyle = 'rgba(255,255,255,0.12)'; g.fill();
-  g.beginPath(); g.moveTo(255, 140); g.lineTo(255, 270); g.lineWidth = 8; g.strokeStyle = '#3a2a22'; g.stroke(); g.beginPath(); g.roundRect(215, 125, 90, 40, 10); f('#a8743a', 6);   // saddle
-  return tex(c); };
-
 const bulbTex = () => { const c = cv(256, 256), g = c.getContext('2d')!; g.lineJoin = 'round';
   g.fillStyle = 'rgba(255,236,150,.35)'; g.beginPath(); g.arc(128, 104, 112, 0, 7); g.fill();
   g.strokeStyle = '#ffe28a'; g.lineWidth = 10; for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.beginPath(); g.moveTo(128 + Math.cos(a) * 82, 104 + Math.sin(a) * 82); g.lineTo(128 + Math.cos(a) * 112, 104 + Math.sin(a) * 112); g.stroke(); }
@@ -71,7 +57,7 @@ const MAT = (() => { if (typeof document === 'undefined') return null as any; re
   iron: toon({color: '#2c3a30'}), meterHead: toon({color: '#3a6a48'}, 0.7), face: new THREE.MeshToonMaterial({gradientMap: ramp, map: meterFace()}), flag: toon({color: '#d8342a'}, 0.6),
   wood: toon({color: '#9a6a3a'}), cloth: toon({color: '#2f6f53'}), card: new THREE.MeshBasicMaterial({map: cardTex(), side: THREE.DoubleSide}),
   paper: new THREE.MeshToonMaterial({gradientMap: ramp, map: paperTex(), side: THREE.DoubleSide}), ticket: new THREE.MeshBasicMaterial({map: ticketTex(), side: THREE.DoubleSide}),
-  horse: new THREE.MeshBasicMaterial({map: horseTex(), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide}), coin: new THREE.MeshBasicMaterial({map: coinTex(), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide}),
+  coin: new THREE.MeshBasicMaterial({map: coinTex(), transparent: true, alphaTest: 0.5, side: THREE.DoubleSide}),
   blob: new THREE.MeshBasicMaterial({color: '#000', transparent: true, opacity: 0.3, depthWrite: false}), stick: toon({color: '#b08a5a'}), skin: toon({color: '#f3d9c0'}), rope: toon({color: '#c9a068'}),
   bulb: new THREE.MeshBasicMaterial({map: bulbTex(), transparent: true, alphaTest: 0.3, side: THREE.DoubleSide}),
   placard: new Map<string, THREE.Material>(),
@@ -160,9 +146,9 @@ export const ThingsView: React.FC<{t: Things; f: number; cam: THREE.Vector3}> = 
     </group>}
     {t.horse && <group position={t.horse.p}>
       <mesh geometry={circ} material={MAT.blob} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} scale={[1.2, 0.45, 1]} />
-      <mesh geometry={plane} material={MAT.horse} position={[0, 0.98 + (t.horse.bob ?? 0), 0]} rotation={[0, face(t.horse.p), 0]} scale={[2.4 * (t.horse.dir ?? 1), 1.97, 1]} />
+      <Horse p={[0, t.horse.bob ?? 0, 0]} ry={(t.horse.dir ?? 1) > 0 ? 0 : Math.PI} />
     </group>}
-    {t.horse?.rope && (() => { const h = t.horse!, th = face(h.p), d = h.dir ?? 1; const end: V3 = [h.p[0] + Math.cos(th) * 0.86 * d, 1.42 + (h.bob ?? 0), h.p[2] - Math.sin(th) * 0.86 * d];
+    {t.horse?.rope && (() => { const h = t.horse!, d = h.dir ?? 1; const end: V3 = [h.p[0] + 1.3 * d, 1.72 + (h.bob ?? 0), h.p[2]];
       return <ThingsView t={{rope: [h.rope!, end]}} f={f} cam={cam} />; })()}
     {t.paper && (() => { const u = Math.min(1, t.paper.t), s = 0.15 + 0.85 * (1 - Math.pow(1 - u, 3));
       return <mesh geometry={plane} material={MAT.paper} position={t.paper.p} rotation={[0, (t.paper.ry ?? 0) + (1 - u) * 9.4, (1 - u) * 1.2]} scale={[0.8 * s, 1.0 * s, 1]} />; })()}

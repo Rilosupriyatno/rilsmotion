@@ -38,7 +38,7 @@ const PATTERN: Record<string, {m: number; draw: (g: CanvasRenderingContext2D) =>
   brick: {m: 1.3, draw: (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 8; y++) for (let x = -1; x < 5; x++) { const k = (x * 5 + y * 3 + 20) % 4; g.fillStyle = `rgba(60,20,20,${0.12 + k * 0.05})`; g.fillRect(x * 64 + (y % 2) * 32 + 2, y * 32 + 2, 60, 28); } } },
   plaster: {m: 3, draw: (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); const r = rng(4); for (let i = 0; i < 46; i++) { g.fillStyle = `rgba(60,40,50,${0.02 + r() * 0.035})`; g.beginPath(); g.ellipse(r() * 256, r() * 256, 10 + r() * 26, 5 + r() * 12, r() * 3, 0, 7); g.fill(); } } },
   planks: {m: 1.2, draw: (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); for (let x = 0; x < 8; x++) { g.fillStyle = `rgba(36,23,38,${0.04 + (x * 3) % 4 * 0.04})`; g.fillRect(x * 32, 0, 30, 256); g.fillStyle = 'rgba(36,23,38,.4)'; g.fillRect(x * 32 + 30, 0, 2, 256); } } },
-  damask: {m: 1.5, draw: (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(255,255,255,1)'; for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) { const cx = x * 64 + (y % 2) * 32, cy = 32 + y * 64; g.fillStyle = 'rgba(20,16,30,.2)'; g.beginPath(); g.ellipse(cx, cy, 11, 20, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx, cy, 20, 8, 0, 0, 7); g.fill(); } } },
+  damask: {m: 1.5, draw: (g) => { g.fillStyle = '#d2d2d6'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#fff'; for (let y = 0; y < 4; y++) for (let x = 0; x < 5; x++) { const cx = x * 64 + (y % 2) * 32, cy = 32 + y * 64; g.beginPath(); g.ellipse(cx, cy, 11, 20, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(cx, cy, 20, 8, 0, 0, 7); g.fill(); } } },
   wallTile: {m: 1.0, draw: (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); g.fillStyle = 'rgba(36,23,38,.24)'; for (let y = 0; y < 8; y++) { g.fillRect(0, y * 32, 256, 2); for (let x = 0; x < 4; x++) g.fillRect(x * 64 + (y % 2) * 32, y * 32, 2, 32); } } },
   grass: {m: 5, draw: (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); const r = rng(8); for (let i = 0; i < 420; i++) { g.fillStyle = `rgba(20,60,20,${0.05 + r() * 0.12})`; g.fillRect(r() * 256, r() * 256, 3, 8); } } },
   paving: {m: 2.4, draw: (g) => { g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256); const r = rng(3); for (let y = 0; y < 4; y++) for (let x = -1; x < 4; x++) { g.fillStyle = `rgba(60,44,40,${r() * 0.12})`; g.fillRect(x * 64 + (y % 2) * 32, y * 64, 62, 62); } g.fillStyle = 'rgba(50,34,30,.34)'; for (let y = 0; y < 4; y++) { g.fillRect(0, y * 64 + 61, 256, 3); for (let x = 0; x < 4; x++) g.fillRect(x * 64 + (y % 2) * 32 + 61, y * 64, 3, 64); } } },
@@ -55,9 +55,10 @@ const ART: ((g: CanvasRenderingContext2D) => void)[] = [
   (g) => { g.fillStyle = '#8cc4e8'; g.fillRect(0, 0, 200, 240); g.fillStyle = '#2f7a9a'; g.fillRect(0, 150, 200, 90); g.fillStyle = '#c8352c'; g.beginPath(); g.moveTo(50, 160); g.lineTo(150, 160); g.lineTo(130, 188); g.lineTo(68, 188); g.fill(); g.fillStyle = '#f4ead6'; g.beginPath(); g.moveTo(100, 50); g.lineTo(100, 152); g.lineTo(152, 152); g.fill(); },
 ];
 const MATS = new Map<string, THREE.Material>();
-/** 'col' matte, 'gloss' enamel and metal, 'glow' lit by itself (lamps, night windows), 'glass', 'cloud' (no fog), 'pat:<pattern>', 'sign:...', 'art:<n>' */
-export function materialOf(k: string): THREE.Material {
-  let m = MATS.get(k); if (m) return m;
+/** 'col' matte, 'gloss' enamel and metal, 'glow' lit by itself (lamps, night windows), 'glass', 'cloud' (no fog), 'pat:<pattern>', 'sign:...', 'art:<n>'.
+ *  haze = false: the fog leaves it alone (what stands outside the window of a lamp-lit room while the scene has day fog) */
+export function materialOf(k: string, haze = true): THREE.Material {
+  const key = haze ? k : k + '|clear'; let m = MATS.get(key); if (m) return m;
   const [kind, ...rest] = k.split(':');
   if (kind === 'pat') m = lookToon({map: canvas(256, 256, PATTERN[rest[0]].draw, true), vertexColors: true});
   else if (kind === 'sign') { const [w, h, bg, fg, ...t] = rest; m = lookToon({map: signTex(t.join(':'), bg, fg, +w, +h)}); }
@@ -66,7 +67,7 @@ export function materialOf(k: string): THREE.Material {
   else if (kind === 'glass') m = new THREE.MeshBasicMaterial({vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide});
   else if (kind === 'cloud') m = lookToon({vertexColors: true, fog: false} as THREE.MeshToonMaterialParameters);
   else m = lookToon({vertexColors: true}, kind === 'gloss' ? 1.1 : 0);
-  MATS.set(k, m); return m;
+  if (!haze) (m as THREE.MeshToonMaterial).fog = false; MATS.set(key, m); return m;
 }
 
 // ---------- the builder ----------
@@ -105,13 +106,14 @@ const CACHE = new Map<string, Part[]>();
 const finish = (b: Build): Part[] => Object.entries(b.B).map(([k, x]) => { const g = new THREE.BufferGeometry(); const f = (n: string, a: number[], s: number) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), s));
   f('position', x.pos, 3); f('normal', x.nor, 3); f('uv', x.uv, 2); f('color', x.col, 3); g.setIndex(x.idx); g.computeBoundingSphere(); return {k, g}; });
 const FLAT = /^(sign|art|glow|glass|cloud)/;
-/** draws what `build` makes. id = one name per different result: it is built once and kept. cast = false: throws no shadow (far things, walls the sun has to pass) */
-export const Merged: React.FC<{id: string; build: (b: Build) => void; cast?: boolean; receive?: boolean}> = ({id, build, cast = true, receive = true}) => {
+/** draws what `build` makes. id = one name per different result: it is built once and kept. cast = false: throws no shadow (far things, walls the sun has to pass); haze: see materialOf */
+export const Merged: React.FC<{id: string; build: (b: Build) => void; cast?: boolean; receive?: boolean; haze?: boolean}> = ({id, build, cast = true, receive = true, haze}) => {
   if (typeof document === 'undefined') return null;
   let parts = CACHE.get(id); if (!parts) { const b = new Build(); build(b); parts = finish(b); CACHE.set(id, parts); }
-  return <>{parts.map(({k, g}) => <mesh key={k} geometry={g} material={materialOf(k)} castShadow={cast && !FLAT.test(k)} receiveShadow={receive && !/^(glow|glass|cloud)/.test(k)} dispose={null} />)}</>;
+  return <>{parts.map(({k, g}) => <mesh key={k} geometry={g} material={materialOf(k, haze)} castShadow={cast && !FLAT.test(k)} receiveShadow={receive && !/^(glow|glass|cloud)/.test(k)} dispose={null} />)}</>;
 };
 export type Place = {p?: V3; ry?: number; s?: number};
-/** a component from a build function. Options must be plain data (they name the cached mesh); keep anything that changes per frame out of them */
-export const asset = <O extends object>(name: string, build: (b: Build, o: O) => void): React.FC<Place & O & {cast?: boolean}> => ({p = [0, 0, 0], ry = 0, s = 1, cast, ...o}) =>
-  <group position={p} rotation={[0, ry, 0]} scale={s}><Merged id={name + JSON.stringify(o)} build={(b) => build(b, o as unknown as O)} cast={cast} /></group>;
+/** a component from a build function. Options must be plain data (they name the cached mesh); keep anything that changes per frame out of them.
+ *  casts = false: a far piece, no shadow unless it is asked for (a low sun would lay a whole grove over the action) */
+export const asset = <O extends object>(name: string, build: (b: Build, o: O) => void, casts = true): React.FC<Place & O & {cast?: boolean; haze?: boolean}> => ({p = [0, 0, 0], ry = 0, s = 1, cast = casts, haze, ...o}) =>
+  <group position={p} rotation={[0, ry, 0]} scale={s}><Merged id={name + JSON.stringify(o)} build={(b) => build(b, o as unknown as O)} cast={cast} haze={haze} /></group>;

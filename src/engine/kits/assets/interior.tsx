@@ -5,7 +5,7 @@ import {asset, G, Merged, pick, type Place, rng, shade, type Build} from './buil
 
 const CREAM = '#f4ead6', WOOD = '#8a5a32', DARK = '#4a2e1c', GOLD = '#d8a840';
 // ---------- the room ----------
-export type WindowSpec = {/** along the wall from its middle, seen from inside: + = right */ x: number; y?: number; w?: number; h?: number; curtain?: string; frame?: string};
+export type WindowSpec = {/** along the wall from its middle, seen from inside: + = right */ x: number; y?: number; w?: number; h?: number; curtain?: string; frame?: string; /** glazing bars */ bars?: boolean};
 export type WallSpec = {windows?: WindowSpec[]; /** leave the wall out */ none?: boolean};
 export type RoomP = {
   w: number; h: number; /** inner faces of the back and the front wall */ z0: number; z1: number; x?: number;
@@ -23,7 +23,7 @@ export const buildWall = (b: Build, o: {w: number; h: number; wall?: string; pat
   else b.box(shade(wall, 0.7), [0, 0.08, 0.02], [w, 0.16, 0.05]);
   b.box(trim, [0, h - 0.09, 0.06], [w, 0.18, 0.14]);
   for (const q of W) { const ww = q.w ?? 1.3, hh = q.h ?? 1.4, y = q.y ?? 1.75, f = q.frame ?? CREAM; for (const s of [-1, 1]) { b.box(f, [q.x + s * (ww / 2 + 0.03), y, 0], [0.1, hh + 0.2, T + 0.14]); b.box(f, [q.x, y + s * (hh / 2 + 0.03), 0], [ww + 0.16, 0.1, T + 0.14]); }
-    b.box(f, [q.x, y, -0.05], [0.055, hh, 0.06]); b.box(f, [q.x, y + hh * 0.12, -0.05], [ww, 0.055, 0.06]); b.box('#dff0fa', [q.x, y, -0.07], [ww, hh, 0.01], undefined, 'glass'); b.box(shade(f, 0.88), [q.x, y - hh / 2 - 0.05, 0.12], [ww + 0.34, 0.06, 0.26]);
+    if (q.bars !== false) { b.box(f, [q.x, y, -0.05], [0.055, hh, 0.06]); b.box(f, [q.x, y + hh * 0.12, -0.05], [ww, 0.055, 0.06]); } b.box('#5a86a8', [q.x, y, -0.07], [ww, hh, 0.01], undefined, 'glass'); b.box(shade(f, 0.88), [q.x, y - hh / 2 - 0.05, 0.12], [ww + 0.34, 0.06, 0.26]);
     if (q.curtain) { const top = y + hh / 2 + 0.2, L = hh + 0.55; b.bar(GOLD, [q.x - ww / 2 - 0.42, top, 0.16], [q.x + ww / 2 + 0.42, top, 0.16], 0.045); for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.cyl(i % 2 ? shade(q.curtain, 0.8) : q.curtain, [q.x + s * (ww / 2 + 0.3 - i * 0.105), top - L / 2, 0.16 + (i % 2) * 0.03], 0.13, L); } } };
 /** four walls and a ceiling. A wall between the camera and the room is left out, so the lens never looks at the back of one; none of them stops the sun
  *  (the set stays lit like an open stage). The floor is the kit's own; what shows through the windows is what the kit puts outside */
