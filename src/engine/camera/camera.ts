@@ -343,6 +343,6 @@ export function applyCam(camera: THREE.PerspectiveCamera, c: Cam) {
   camera.fov = c.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
 }
 export {TOTAL};
-crowdCamera({camAt, applyCam, charPts, oldF, setupAt, propBox, ASPECT});   // background people are placed through this camera (core/crowd.ts)
+crowdCamera({camAt, applyCam, charPts, storyF, setupAt, propBox, ASPECT});   // background people are placed through this camera (core/crowd.ts)
 /** legacy view (tools): take name -> keys */
 export const SETUPS: Record<string, Setup[]> = Object.fromEntries(TAKES.map((t) => [t.name, t.keys]));
