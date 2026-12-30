@@ -26,12 +26,26 @@ export const KICKS: Kick[] = [...labKicks(HERO)];
 | `gait(who, 'sneak', from, to, f0, f1)` | crouched tiptoe, each step moves then holds; one stop to listen and look back | `step`, `listen: [step numbers]` (`[]` = none), `expr2` |
 | `gait(who, 'walk', …)` | planted-foot walk | `step` |
 | `gait(who, 'run', …)` | wind-up 9 f, burst, lean, long stride, skid 11 f, overshoot 16 f | `start: false` (at full speed from the first frame), `stop: false`, `step` |
+| `gait(who, 'walk', …, {powered})`, `flash(who, from, to, f0, f1)` | a run or flash steps instead of a walk: "Powered up" below | `powered`, `hop`, `gone` |
 | `leap(who, from, to, apex, f0)` | crouch, spring, hang, fast fall, squash, small rebound | `antic`, `hang`, `hard` 0..1, `hold`, `exprAir`, `exprHit` |
 | `fall(who, at, y0, y1, f0)` | a beat of nothing, then gravity | `style: 'leaf'` + `frames`, `sway`, `swings`; `hard` |
 | `rise(who, at, y0, y1, f0, f1)` | dip, pop off the ground, slows into a bobbing hover | `bob`, `exprAir` |
 
 `leap` / `fall` last as long as gravity says: read `clip.impact` (hit frame) and `clip.f1`. Any `PersonP` field (`talk`, `gaze`, `view`,
 `dir`, `expr` …) can be passed in the options. When `chain`ing, the end point of a clip must be the start point of the next.
+
+## Powered up: he does not stroll
+Somebody whose aura is on runs, or takes a **flash step** (a dip, gone for 3 frames, there again low and sliding), and the flame goes with him. In an act whose `format.ts` has `export const POWERED_MOVE = 'fast'` (the template has it) this is what `gait(who, 'walk', ...)` does by itself:
+```ts
+const UP = powerMove({who: HERO, p: A, f0: S.up + 6, go: GO, end: S.door - 16, keep: S.after + 60});   // first the power-up (`keep` = alight until then) ...
+const WAY = gait(HERO, 'walk', A, B, S.door + 8, S.door + 46);                                         // ... then the gaits: this one is a flash step (short) or a run (room for one)
+export const EFFECTS: Cue[] = [...UP.cues, ...stepCues(WAY)];                                          // afterimages and streaks of the flash steps, in the colour of the aura; nothing when he runs
+```
+- **Which one:** a run from 1.8 m on when the frames allow 0.32 m/frame or less, else a flash step; more than 2.4 m of flash step is a row of them (`hop`). Early, he stands and waits: give a gait only the frames it needs (a run: metres x 5 + 34; one flash step: 24, each further one 13).
+- **Say it yourself:** `powered: 'run' | 'flash'` on the gait (works without an aura and without the switch), `flash(who, from, to, f0, f1, {hop, gone})`. He walks on purpose: `powered: false` on one gait, `travel: 'walk'` on `powerMove` / `sealMove`.
+- Your own aura cue: `alight('nara', f0, f1, {color})` (`alight.ts`) before the gaits, and `at: onWho('nara')` on the cue.
+- An act without the switch keeps its walk. Gate warning `effect` "walks with the power on" names it, a plain `act: 'walk'` too; "leaves nothing behind" = a flash step without `stepCues`.
+- Dust and streaks come with `<LabFx events={WAY.events} .../>` like those of every gait. Camera: a `prop:` box over the whole way for flash steps, or follow him in a run.
 
 ## Numbers that work
 - Sneak: at least 16 frames per 0.34 m step. Faster is not a sneak and passes the act's MOTION_BLUR speed.

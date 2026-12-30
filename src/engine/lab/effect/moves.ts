@@ -8,7 +8,8 @@
 import {LOOKS} from '../../chars/charparts';
 import type {PersonP} from '../../chars/rig';
 import type {V3} from '../../core/clock';
-import {type Clip, type LabPerson, type LabPose, mixPose, P, STAND} from '../motion/clips';
+import {type Clip, type LabPerson, type Step, type LabPose, mixPose, P, STAND} from '../motion/clips';
+import {alight, litAt} from '../motion/alight';
 import {labOn} from '../motion/flag';
 import {type Seal, SEALS} from '../motion/hands';
 import {handTo, labPts, pokeTo} from '../motion/joints';
@@ -162,15 +163,17 @@ export function slashMove(o: MoveO): Move {
 }
 /** `keep`: the story frame until which he stays alight. The flame (and the dark that lets it read) then goes with him, whatever he does after the move and however often
  *  the picture cuts: one cue, so strength and phase run on. Without it it ends with the pose, where he stood. `clear`: Aura.clear
+ *  `travel`: while he is alight a gait that would walk runs or flash-steps, in an act with POWERED_MOVE (lab/motion/README.md, "Powered up"); 'walk' = he walks on purpose.
  *  Its cues also play with the motion lab off: a standing person may be on fire */
-export function powerMove(o: MoveO & {end: number; keep?: number; clear?: number}): Move {
+export function powerMove(o: MoveO & {end: number; keep?: number; clear?: number; travel?: 'fast' | 'walk'}): Move {
+  if (o.keep && effectOn()) alight(o.who, o.go, o.keep, {color: o.color ?? '#ff7a1f', walk: o.travel === 'walk'});
   const {who, p, f0, go, end, color = '#ff7a1f'} = o, S = size(who), a = (S + 1) / 2;   // the aura of a small person is not that much smaller
   return {body: (f) => powerUp(f, f0, go, end, o), cues: [
     {kind: 'dim', f0, f1: Math.max(end + 20, o.keep ?? 0), at: p, k: o.dim ?? 0.8, attack: 40},
     {kind: 'debris', f0: f0 + 18, f1: end + 14, at: p, color, n: 18, radius: 1.15 * a, rise: 1.5 * a},
     {kind: 'crack', f0: f0 + 22, f1: end + 20, at: add(p, [0, 0, 0.1]), radius: 1.6 * a, grow: 34, fade: 1, hot: 200, color},
     {kind: 'aura', f0: f0 + 10, f1: go, at: p, color, power: 0.8, w: 1.8 * a, h: 2.1 * a, attack: 24, release: 2},
-    {kind: 'aura', f0: go, f1: Math.max(end + 20, o.keep ?? 0), at: o.keep ? onWho(who) : p, color, power: 2, w: 1.9 * a, h: 2.5 * a, attack: 3, release: 10, clear: o.clear},
+    {kind: 'aura', f0: go, f1: Math.max(end + 20, o.keep ?? 0), at: o.keep ? onWho(who) : p, color, power: 2, w: 1.9 * a, h: 2.5 * a, attack: 3, release: 10, clear: o.clear, ...(o.travel === 'walk' ? {walk: 'ok' as const} : {})},
     {kind: 'shock', f0: go, f1: go + 26, at: add(p, [0, 0.5 * S, 0]), color, radius: 4 * a, amp: 36, impact: true}]};
 }
 export function spellMove(o: MoveO & {shot?: string}): Move {
@@ -191,15 +194,16 @@ export function punchMove(o: MoveO & {len?: number; hold?: number}): Move {
     {kind: 'sheet', f0: go + 6, f1: go + 30, at: F ? add(p, [0.15 * d * S, 0.75 * S, -0.7]) : add(fist, [0.36 * d * S, 0, -0.3]), color, size: (F ? 2.3 : 1.4) * S},
     {kind: 'shock', f0: go + 4, f1: go + 22, at: fist, color, radius: 2 * S, amp: 26, ground: false, force: 1}])};
 }
-/** `keep`, `clear`: as in powerMove */
-export function sealMove(o: MoveO & SealO & {keep?: number; clear?: number}): Move {
+/** `keep`, `clear`, `travel`: as in powerMove */
+export function sealMove(o: MoveO & SealO & {keep?: number; clear?: number; travel?: 'fast' | 'walk'}): Move {
+  if (o.keep && effectOn()) alight(o.who, o.go, o.keep, {color: o.color ?? '#ff7a1f', walk: o.travel === 'walk'});
   const {who, p, f0, go, color = '#ff7a1f'} = o, S = size(who), b = (f: number) => handSeals(f, f0, go, o), n = (o.seals ?? SEALS).length, mid = (f: number): V3 => { const R = handOf(b(f), p, 'R', who), L = handOf(b(f), p, 'L', who); return [(R[0] + L[0]) / 2, (R[1] + L[1]) / 2, p[2] - 0.12]; }, st = sealAt(f0, f0, go, o).step;
   return {body: b, cues: lit([
     {kind: 'dim', f0, f1: Math.max(go + 40, o.keep ?? 0), at: p, k: o.dim ?? 0.75, attack: 24},
     // a beat of light behind every sign: it sets the dark outline off and gives the change a rhythm
     ...Array.from({length: n}, (_, i): Cue => { const a = Math.round(f0 + 8 + i * st); return {kind: 'light', f0: a, f1: Math.round(a + Math.min(st, 8)), at: add(mid(a + 1), [0, 0, 0.75]), color, i: 0.5 + 0.6 * i / n, range: 2, attack: 1, release: 6, sound: 'seal'}; }),
     {kind: 'aura', f0: f0 + 20, f1: go, at: p, color, power: 0.7, w: 1.7 * S, h: 1.9 * S, attack: 40, release: 2},
-    {kind: 'aura', f0: go + 2, f1: Math.max(go + 40, o.keep ?? 0), at: o.keep ? onWho(who) : p, color, power: 1.6, w: 1.9 * S, h: 2.4 * S, attack: 3, release: 14, clear: o.clear},
+    {kind: 'aura', f0: go + 2, f1: Math.max(go + 40, o.keep ?? 0), at: o.keep ? onWho(who) : p, color, power: 1.6, w: 1.9 * S, h: 2.4 * S, attack: 3, release: 14, clear: o.clear, ...(o.travel === 'walk' ? {walk: 'ok' as const} : {})},
     {kind: 'sheet', f0: go + 1, f1: go + 33, at: add(p, [0, 0.75 * S, -0.6]), color, size: 2.8 * S},
     {kind: 'crack', f0: go + 1, f1: go + 40, at: add(p, [0, 0, 0.1]), radius: 1.5 * S, grow: 8, fade: 14, hot: 60, color},
     {kind: 'shock', f0: go + 1, f1: go + 27, at: add(p, [0, 0.55 * S, 0]), color, radius: 3.6 * S, amp: 34}])};
@@ -210,4 +214,11 @@ export function flashMove(o: Omit<MoveO, 'p' | 'f0' | 'aim'> & {from: V3; to: V3
     {kind: 'dim', f0: go - 22, f1: go + 34, at: from, k: o.dim ?? 0.6, attack: 20, release: 14},
     {kind: 'ghost', f0: go, f1: go + 20, at: from, to, who, pose: {...DASH[v], turn: o.turn ?? DASH[v].turn}, view: v, dir, color, n: 3},
     {kind: 'rush', f0: go, f1: go + 7, at: add(from, [0, mid, 0]), to: add(to, [0, mid, 0]), color, n: 18, radius: 0.5 * S}])};
+}
+const shade = (c: string, k = 0.45) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+/** the light of the flash steps in a clip (gait, flash, a chain of them): afterimages and speed lines for each, in the colour of his aura unless `color` says otherwise. A clip without a flash step
+ *  gives nothing, so it can stand in EFFECTS for every clip of somebody who is powered up: ...stepCues(WAY) */
+export function stepCues(clip: Clip | Clip[], o: {color?: string; n?: number} = {}): Cue[] {
+  return lit((Array.isArray(clip) ? clip : [clip]).flatMap((c) => c.steps ?? []).flatMap((s: Step, i): Cue[] => { const S = size(s.who), v = s.view === 'side' ? 'side' as const : 'front' as const, mid = 0.65 * S, lit_ = litAt(s.who, s.go), color = o.color ?? lit_?.color ?? '#a45cff', dark = lit_ ? shade(color) : color;   // in front of his own flame an afterimage has to be darker than it
+    return [{kind: 'ghost', f0: s.go, f1: s.go + 16, at: s.from, to: s.to, who: s.who, pose: DASH[v], view: v, dir: s.dir, color: dark, n: o.n ?? 3, seed: i}, {kind: 'rush', f0: s.go, f1: s.go + 7, at: add(s.from, [0, mid, 0]), to: add(s.to, [0, mid, 0]), color, n: 18, radius: 0.5 * S, seed: i}]; }));
 }

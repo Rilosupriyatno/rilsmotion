@@ -6,6 +6,8 @@
 //                  behind at the old place while he is somewhere else after the cut. `cut: 'ok'` on the cue = meant; an extra behind a thick aura for >= 12 frames
 //                  an aura or a power move in a shot without any sound (sound.json has no `power`; lab/sound/README.md)
 //                  a blow (punchCombo, hitReact, punchMove, a ring at a fist) in a shot without any sound: sound.json has no `hits`
+//                  somebody with his power on (aura, power > 1) who walks for >= 12 frames: he should run or flash-step (lab/motion/README.md, "Powered up"); a flash step
+//                  of a gait without its afterimages (stepCues)
 //   MOVE   (hard)  a beam or charge of a power move that starts away from every hand (> 0.35 m at body scale 1)
 //   move   (soft)  a framed person in a power move whose head, hand or stretched fist is outside the picture for >= 6 frames. The other gates and the
 //                  a hand of a posed person inside a box of SOLIDS for >= 3 frames, with or without EFFECTS. The other gates and the
@@ -16,7 +18,7 @@ import * as SOL from '@story/solids';
 import * as STAGE from '@story/stage';
 import {applyCam, ASPECT, camAt, charPts, findPerson, framedWho, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
-import {stage} from '../core/staging';
+import {stage, velocities} from '../core/staging';
 import {effectOn} from '../lab/effect/flag';
 import {type Cue, env, lightsAt, live, MAX, pos} from '../lab/effect/cues';
 import {LOOKS} from '../chars/charparts';
@@ -26,6 +28,8 @@ import type {LabPerson} from '../lab/motion/clips';
 import {labOn} from '../lab/motion/flag';
 import {labPts} from '../lab/motion/joints';
 
+import {meantToWalk} from '../lab/motion/alight';
+import {madeSteps} from '../lab/motion/clips';
 import {blowsIn} from '../lab/motion/blows';
 import {audible, hitSounds} from '../lab/sound/cues';
 import {actId} from './check_livelook';
@@ -47,6 +51,21 @@ function brokenByCuts(E: Cue[]): Issue[] {
     for (const [who, k] of gone) out.push({kind: 'effect', key: B.shot, f: fr, msg: `${where} puts out the ${k.join(' + ')} of ${who}, who is still in the picture. ${fix}; or let it run on: powerMove / sealMove {keep: <frame>}, own cues at: onWho('${who}')`});
     for (const [who, k] of left) if (!gone.has(who)) out.push({kind: 'effect', key: B.shot, f: fr, msg: `after ${where} the ${k.join(' + ')} of ${who} stay${k.length > 1 ? '' : 's'} behind at the old place. ${fix}; or let it go with him (keep, onWho), or end it before the cut`});
   }
+  return out;
+}
+const STROLL = [0.012, 0.095];   // metres per frame: slower is a shift of the feet, faster is a run
+/** somebody burns like a torch and strolls; or is gone and there again without a trace */
+function poweredWalk(E: Cue[]): Issue[] {
+  const out: Issue[] = [], runs = new Map<string, {n: number; m: number; i: Issue}>(), told = new Set<string>(), F = (fr: number) => Math.round(storyF(fr / 30));
+  const done = (k: string) => { const r = runs.get(k)!; runs.delete(k); if (r.n >= 12 && r.m >= 0.4) out.push({...r.i, msg: `${r.i.msg} (${r.m.toFixed(1)} m in ${r.n} frames): he should run or flash-step. A gait does it by itself with POWERED_MOVE = 'fast' in format.ts (make the power move before the gait), or powered: 'run' | 'flash' on it; a walk on purpose: powered: false, or travel: 'walk' on the power move (lab/motion/README.md)`}); };
+  for (let fr = 0; fr < TOTAL; fr++) { const f = F(fr), now = new Set<string>(), on = E.filter((c) => c.kind === 'aura' && (c.power ?? 1) > 1 && !c.walk && live(c, f)); if (on.length) { const st = stage(f), vel = velocities(f, st);
+    for (const c of on) { const q = pos(c.at, f); let i = -1, d = 0.6; st.people.forEach((p, k) => { const x = Math.hypot(p.p[0] - q[0], p.p[2] - q[2]); if (!p.extra && !p.inCar && x < d) { d = x; i = k; } }); if (i < 0) continue;
+      const p = st.people[i], v = vel[i]?.length() ?? 0; if (v < STROLL[0] || v > STROLL[1] || (p as {lift?: unknown}).lift || meantToWalk(p.who, f) || now.has(p.who)) continue;
+      now.add(p.who); const r = runs.get(p.who); if (r) { r.n++; r.m += v; } else runs.set(p.who, {n: 1, m: v, i: {kind: 'effect', key: setupAt(fr / 30).shot, f: fr, msg: `${p.who} walks with the power on`}}); } }
+    for (const k of [...runs.keys()]) if (!now.has(k)) done(k); }
+  for (const k of [...runs.keys()]) done(k);
+  for (const s of madeSteps()) { if (s.go < 0 || s.go >= TOTAL || E.some((c) => c.kind === 'ghost' && Math.abs(c.f0 - s.go) <= 3) || told.has(s.who)) continue; const p = stage(s.go).people.find((q) => same(q.who, s.who)) as LabPerson | undefined; if (!p?.lab?.hide) continue;
+    told.add(s.who); let fr = 0; while (fr < TOTAL - 1 && F(fr) < s.go) fr++; out.push({kind: 'effect', key: setupAt(fr / 30).shot, f: fr, msg: `${s.who} is gone in a flash step and leaves nothing behind: ...stepCues(<the clip>) in EFFECTS (lab/effect/README.md) gives the afterimages and the streaks`}); }
   return out;
 }
 /** a power nobody hears: the act has a sound.json, it says nothing about `power`, and nothing sounds in the shot of the release */
@@ -92,7 +111,7 @@ export function effectIssues(): Issue[] {
   for (const c of E) if (!(c.f1 > c.f0)) hard(c.f0, `${c.kind} ends (${c.f1}) before it starts (${c.f0})`);
   const hits = E.filter((c) => c.kind === 'shock' && c.impact).map((c) => c.f0).sort((a, b) => a - b);
   hits.forEach((f, i) => { if (i && f - hits[i - 1] < 10) hard(f, `impact frames ${Math.round(f - hits[i - 1])} frames apart (min 10): that strobes`); });
-  out.push(...brokenByCuts(E), ...silentPower(E));
+  out.push(...brokenByCuts(E), ...silentPower(E), ...poweredWalk(E));
   const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), runs = new Map<string, Issue[]>(), full = new Set<string>(), eye = new THREE.Vector3();
   const soft = (key: string, f: number, id: string, msg: string, kind = 'effect') => { const k = key + id; if (!runs.has(k)) runs.set(k, []); runs.get(k)!.push({kind, key, f, msg}); };
   for (let fr = 0; fr < TOTAL; fr++) {

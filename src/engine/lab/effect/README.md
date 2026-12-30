@@ -1,7 +1,7 @@
 # Effect lab (experimental)
 
 Anime aura and magic, opt-in. An act exports a list of cues from `stage.ts`; the renderer draws them. An act without `EFFECTS` mounts nothing.
-Showcase: `VIDEO=_effectlab`, in every project, played by its own cast (one beat per effect, all in one move, then one beat per power move, then a run into a flash step and an aura that lasts through a walk and a cut). Same act without: `--props='{"effectlab":false}'`; gates: `EFFECTLAB=0`.
+Showcase: `VIDEO=_effectlab`, in every project, played by its own cast (one beat per effect, all in one move, then one beat per power move, then a run into a flash step and an aura that lasts through flash steps, cuts and a run). Same act without: `--props='{"effectlab":false}'`; gates: `EFFECTLAB=0`.
 
 ```ts
 // stage.ts: frames are absolute story frames, like everything else here; `at` is a point or (f) => point
@@ -100,9 +100,10 @@ An act that exports `MOTION_LAB = false` from its set must not use moves: the cu
 Somebody who powers up stays alight until the story puts it out. An aura that goes dark because the picture changes looks like a mistake, and it is one: the move ends with its pose, `go + 40` or `end + 20`, and stays where he stood.
 1. **Better no cut.** The power-up and what he does with it are one take: leave the next beat out of `TAKES` and move the camera with a key at its start. Follow (`move: 'dolly'` to him and his goal), orbit (`'arc'`), `truck`, `pushIn`, a whip with a `ramp`.
 2. **`keep: <story frame>`** on `powerMove` and `sealMove`: the flame and the dark last until then and go with him, through walks, beats and hard cuts. It is one cue, so strength and phase run on. End it where the story does: when he lets go, gets hit, or it has done its work.
-3. Your own cues: `at: onWho('nara')` (`follow.ts`; second argument = metres off his feet) instead of a point, `f1` = the real end.
+3. **He does not walk while he burns**: he runs or flash-steps, by itself in an act with `POWERED_MOVE = 'fast'` (format.ts); the flash steps get their light from `...stepCues(<clip>)`. How, and how to let him walk: `../motion/README.md`, "Powered up".
+4. Your own cues: `at: onWho('nara')` (`follow.ts`; second argument = metres off his feet) instead of a point, `f1` = the real end.
 ```ts
-const UP = powerMove({who: HERO, p: P0, f0: S.up + 6, go: GO, end: S.door - 16, keep: S.after + 60});          // stage.ts: he walks to the door in the beat `door`, alight
+const UP = powerMove({who: HERO, p: P0, f0: S.up + 6, go: GO, end: S.door - 16, keep: S.after + 60});          // stage.ts: he is at the door in the beat `door`, alight
 {name: 'up', keys: [K(R.up, HERO, 'WS', 0, 7, 40), K(R.door, 'prop:path', 'FS', -6, 5, 40, {move: 'dolly', lead: 0.1, dur: 1.2})]},      // takes.ts: `door` has no take of its own
 ```
 Gate `effect` (a warning) names every hard cut that puts out a flame while he is still in the picture, or leaves it behind at the old place. `cut: 'ok'` on the cue = meant.
@@ -149,4 +150,4 @@ Simulations (`bake.ts`) are computed once with fixed seeds: no files, no depende
 ## Gate EFFECT
 Fails: a cue that ends before it starts, more decals / hazes / rings than can be drawn, impact frames closer than 10 frames (strobing).
 `MOVE` / `move`: see Power moves.
-Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more; an extra behind a thick aura; a hard cut that breaks an effect ("Through a cut"); a power in a shot without any sound (`../sound/README.md`).
+Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more; an extra behind a thick aura; a hard cut that breaks an effect ("Through a cut"); a power in a shot without any sound (`../sound/README.md`); somebody who walks with the power on, a flash step without afterimages.

@@ -5,7 +5,7 @@ import {LEAD, LEAD_K, PARTNER, PARTNER_K} from '../../engine/core/showcase';
 import {GO} from './stage';
 /** the ground a move covers: the camera holds this, not her, so arm, crescent and second place are in the picture from the start */
 const long = (k: number) => 1.6 * Math.max(0, k - 1);   // a tall person reaches further
-export const PROPS: Props = {lane: [[0, 0.7, 5], [1.0 + long(LEAD_K), 0.7, 0.2]], close: [[-0.02, 0.7, 5], [0.66 + long(PARTNER_K), 0.7, 0.2]], path: [[0.1, 0.7, 5], [1.15, 0.7, 0.2]], deep: [[-0.05, 0.75, 5.2], [0.75 + long(PARTNER_K), 0.75, 0.2]]};
+export const PROPS: Props = {lane: [[0, 0.7, 5], [1.0 + long(LEAD_K), 0.7, 0.2]], close: [[-0.02, 0.7, 5], [0.66 + long(PARTNER_K), 0.7, 0.2]], path: [[0.1, 0.7, 5], [1.15, 0.7, 0.2]], wide: [[-0.15, 0.7, 5], [1.85, 0.7, 0.2]], deep: [[-0.05, 0.75, 5.2], [0.75 + long(PARTNER_K), 0.75, 0.2]]};
 const hit = (go: number, amp: number) => ({t: go / 30, amp});
 export const TAKES: Take[] = [
   {name: 'antic', why: 'crouch, gather, hold the breath, release', keys: [K(R.antic, LEAD, 'FS', 0, 7, 36, {push: 1.08, shake: hit(GO.antic, 26)})]},
@@ -38,6 +38,8 @@ export const TAKES: Take[] = [
   // one take over two beats (`door` has no take of its own): the camera moves instead of cutting, so the flame is never interrupted
   {name: 'keep', why: 'she lights up, then the camera goes with her to the wall', keys: [K(R.keep, LEAD, 'WS', 0, 7, 40, {push: 1.04, sx: 0.1, shake: hit(GO.keep, 36)}), K(R.door, 'prop:path', 'FS', -6, 5, 40, {move: 'dolly', lead: 0.1, dur: 1.2, push: 1.04})]},
   {name: 'after', why: 'a hard cut: the same flame', keys: [K(R.after, [LEAD, 'prop:path'], 'FS', 14, 4, 36, {push: 1.04})]},
+  {name: 'hunt', why: 'alight, she runs: the camera goes along', keys: [K(R.hunt, LEAD, 'WS', 0, 5, 40, {push: 1.02, track: 1})]},
+  {name: 'blink', why: 'a row of flash steps, each one a beat', keys: [K(R.blink, 'prop:wide', 'FS', 0, 7, 40, {push: 1.02})]},
 ];
 export const KICKS: Kick[] = [];
 export const WHIPS: Whip[] = [];
