@@ -1,8 +1,8 @@
 // MOVE LAB showcase: no voice; the captions name the move on screen (a lookbook of the poses, the talking gestures, then one beat per move).
 export const FPS = 30;
-export const SHOT_REAL: Record<string, number> = {poses: 0, front: 18, talk: 29, beam: 42, power: 47, combo: 52, seals: 56, slash: 60, stretch: 64, duel: 67, cast: 71};
-export const END_REAL = 76;
-const NAMES: Record<string, string> = {poses: 'poses', front: 'front', talk: 'gestures', beam: 'beam', power: 'power-up', combo: 'combo', seals: 'seals', slash: 'slash', stretch: 'stretch', duel: 'hit', cast: 'casting'};
+export const SHOT_REAL: Record<string, number> = {poses: 0, front: 18, talk: 29, beam: 42, power: 47, combo: 52, seals: 56, slash: 60, stretch: 64, duel: 67, cast: 71, stop: 76, aim: 80};
+export const END_REAL = 86;
+const NAMES: Record<string, string> = {poses: 'poses', front: 'front', talk: 'gestures', beam: 'beam', power: 'power-up', combo: 'combo', seals: 'seals', slash: 'slash', stretch: 'stretch', duel: 'hit', cast: 'casting', stop: 'fist on a target', aim: 'point at'};
 const KEYS = Object.keys(SHOT_REAL), NEXT = (i: number) => (i + 1 < KEYS.length ? SHOT_REAL[KEYS[i + 1]] : END_REAL);
 export const WORDS: [string, number, number][] = KEYS.map((k, i) => [NAMES[k], SHOT_REAL[k] + 0.3, NEXT(i) - 0.8]);
 export const CAPS: [number, number][] = KEYS.map((_, i) => [i, i]);

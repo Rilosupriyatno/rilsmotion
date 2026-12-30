@@ -4,9 +4,9 @@
 //   ready moves           beamMove, powerUp, punchCombo, sealsCast, slashDash, stretchPunch, hitReact, casting  -> MoveClip (marks + hit frame)
 //   talking gestures      gesture(who, at, f0, 'point' | 'shrug' | 'hips' | 'facepalm' | 'cross' | 'beckon' | 'rub', opts)
 // Every result is a Clip: chain() it with gaits and leaps, put clip.at(f) in stage().people, clip.events in LabFx, labKicks(clip) in KICKS.
-import {SK} from '../../chars/charparts';
+import {LOOKS, SK} from '../../chars/charparts';
 import type {HandK} from '../../chars/charparts';
-import type {PersonP} from '../../chars/rig';
+import type {ActName, PersonP} from '../../chars/rig';
 import type {V3} from '../../core/clock';
 import {labPts} from './joints';
 import {STAND, type Clip, type FxEvent, type KickE, type LabPerson, type LabPose, type MotionOpts} from './clips';
@@ -151,6 +151,8 @@ export type MoveOpts = MotionOpts & {
   from?: PoseName | Shape;
   /** off the ground on purpose (a spell float): airborne frames carry `float` so the HANG gate accepts a FLIGHT entry in solids.ts */
   levitate?: boolean;
+  /** what this move is for the story gates, which read `act` and not the pose (gate ACTION): 'push' for blows on a door, 'point' for a pointing arm. Changes nothing in the picture */
+  act?: ActName;
 };
 export type MoveClip = Clip & {
   /** absolute frames of the named beats (release, hit, ...) to line up effect cues, camera shake and sound */
@@ -176,7 +178,7 @@ const stepSign = (f: number, n = 2) => (Math.floor((f + 0.5) / n) % 2 ? 1 : -1);
 /** strong poses with anime timing: each beat arrives (snap / ease / cut), overshoots and settles, then holds dead still.
  *  Beats play one after another from f0. Facing comes from opts {view, dir} (default side, dir 1). */
 export function pose(who: PersonP['who'], at: V3, f0: number, beats: Beat[], o: MoveOpts = {}): MoveClip {
-  const {on = 1, from = 'rest', levitate = false, ...rest} = o, meta: MotionOpts = {view: 'side', dir: 1, ...rest}, view = (meta.view === 'auto' ? 'front' : meta.view) as 'side' | 'front' | 'back';
+  const {on = 1, from = 'rest', levitate = false, act = 'idle', ...rest} = o, meta: MotionOpts = {view: 'side', dir: 1, ...rest}, view = (meta.view === 'auto' ? 'front' : meta.view) as 'side' | 'front' | 'back';
   const dir = meta.dir ?? 1, fwd: V3 = view === 'side' ? [dir, 0, 0] : [0, 0, view === 'front' ? 1 : -1];
   const start = shapeOf(from, view);
   let t = f0; const B: B2[] = [];
@@ -236,7 +238,7 @@ export function pose(who: PersonP['who'], at: V3, f0: number, beats: Beat[], o: 
   const metaAt = (f: number): Partial<PersonP> => {
     const i = idx(f); let expr: PersonP['expr'] | undefined, talk: boolean | undefined, look: number | undefined;
     for (let j = 0; j <= i; j++) { const d = typeof B[j].to === 'string' ? POSES[B[j].to as PoseName] as PoseDef : undefined; if (B[j].expr ?? d?.expr) expr = B[j].expr ?? d?.expr; if (B[j].talk !== undefined) talk = B[j].talk; if (B[j].look !== undefined) look = B[j].look; }
-    return {act: 'idle', ...meta, ...(expr ? {expr} : {}), ...(talk !== undefined ? {talk} : {}), ...(look !== undefined ? {look} : {})};
+    return {act, ...meta, ...(expr ? {expr} : {}), ...(talk !== undefined ? {talk} : {}), ...(look !== undefined ? {look} : {})};
   };
   // dust, speed lines, kicks
   const events: FxEvent[] = [], kicks: KickE[] = [];
@@ -293,8 +295,25 @@ export const powerUp = (who: PersonP['who'], at: V3, f0: number, o: MO = {}) => 
   {to: 'scream', ease: 'snap', in: 3, over: 0.2, hold: o.freeze ?? T(o, 50), tremble: 0.01, expr: 'rage', mark: 'burst', dust: 1.4, kick: 16},
 ]), opts(o));
 
-/** jab, cross, a crouch and a rising uppercut with a late hold. marks: hit1, hit2, hit (the uppercut) */
-export const punchCombo = (who: PersonP['who'], at: V3, f0: number, o: MO = {}) => pose(who, at, f0, end(o, [
+/** the point of a fist, metres from `at` in the direction of the blow and above the ground */
+const fistOf = (who: PersonP['who'], s: Shape, arm: 'handR' | 'handL'): [number, number] => { const q = labPts(who, {...NEUTRAL, ...s}, [0, 0, 0], 'side', 1)[arm]; return [q[0] + 0.045 * (LOOKS[who].scale ?? 1), q[1]]; };
+/** a straight blow (side view) that stops dead with the fist on a surface `dist` ahead, at the height `y` when given. No overshoot: the fist never goes in */
+function blowOn(who: PersonP['who'], name: 'punch' | 'punch2', dist: number, y: number | undefined, b: Partial<Beat>): Beat {
+  const arm = name === 'punch' ? 'aR' : 'aL', side: Shape = {...POSES[name].side}; let a = (side[arm] as number[])[0];
+  if (y !== undefined) { let lo = 0.6, hi = 2.6; for (let i = 0; i < 24; i++) { a = (lo + hi) / 2; if (fistOf(who, {...side, [arm]: [a, 0, 0]}, arm === 'aR' ? 'handR' : 'handL')[1] < y) lo = a; else hi = a; } }
+  side[arm] = [a, 0, 0]; return {...b, to: {side, expr: POSES[name].expr}, over: 0, smear: 0, go: Math.min(0.5, dist - fistOf(who, side, arm === 'aR' ? 'handR' : 'handL')[0])};
+}
+/** jab, cross, a crouch and a rising uppercut with a late hold. marks: hit1, hit2, hit (the uppercut).
+ *  `target` (side view): something solid is hit, a door, a wall, a person: its surface as a point in the world, or as metres ahead of `at`. Every fist stops on it, and the last blow is a heavy straight one instead of the uppercut */
+export const punchCombo = (who: PersonP['who'], at: V3, f0: number, o: MO & {target?: V3 | number} = {}) => {
+  const {target: t, ...oo} = o; if (t !== undefined && (o.view ?? 'side') === 'side') {
+    const d = typeof t === 'number' ? t : (t[0] - at[0]) * (o.dir ?? 1), y = typeof t === 'number' ? undefined : t[1] - at[1], j = blowOn(who, 'punch', d, y, {in: 2, hold: T(o, 3), mark: 'hit1', dust: 0.5}), c = blowOn(who, 'punch2', d, y, {in: 2, hold: T(o, 3), mark: 'hit2', dust: 0.5});
+    return pose(who, at, f0, end(o, [
+      {to: 'stance', ease: 'ease', in: T(o, 6), hold: T(o, 6), expr: 'angry'},
+      j, {to: 'stance', ease: 'snap', in: 3, over: 0, smear: 0, hold: T(o, 1)}, c, {to: 'chamber', ease: 'snap', in: 3, over: 0.05, smear: 0, hold: T(o, 8), go: j.go},
+      blowOn(who, 'punch', d, y, {in: 2, hold: o.freeze ?? T(o, 14), expr: 'rage', mark: 'hit', kick: 18, dust: 0.9}),
+    ]), opts(oo)); }
+  return pose(who, at, f0, end(o, [
   {to: 'stance', ease: 'ease', in: T(o, 6), hold: T(o, 6), expr: 'angry'},
   {to: 'punch', in: 2, hold: T(o, 3), go: 0.14, mark: 'hit1', dust: 0.5},
   {to: 'stance', ease: 'snap', in: 3, over: 0, hold: T(o, 1), go: 0.14},
@@ -302,7 +321,8 @@ export const punchCombo = (who: PersonP['who'], at: V3, f0: number, o: MO = {}) 
   {to: 'chamber', ease: 'snap', in: 3, over: 0.05, hold: T(o, 4), go: 0.26},
   {to: 'uppercut', in: 3, over: 0.18, hold: 5, up: 0.16, go: 0.36, expr: 'rage', mark: 'hit', kick: 18},
   {to: {side: {...POSES.uppercut.side, hip: 0.36, fR: [-0.14, 0.02, -0.3], sq: 0.97}}, ease: 'snap', in: 3, over: 0.05, hold: o.freeze ?? T(o, 14), up: 0, go: 0.38, dust: 0.7},
-]), opts(o));
+  ]), opts(oo));
+};
 
 /** hand seals, 7 frames each (faster turns into flicker), then the palm forward. marks: seals, release */
 export const sealsCast = (who: PersonP['who'], at: V3, f0: number, o: MO = {}) => {
@@ -359,9 +379,20 @@ export const casting = (who: PersonP['who'], at: V3, f0: number, o: MO & {chant?
 
 // ---------- talking gestures ----------
 export type Gesture = 'point' | 'shrug' | 'hips' | 'facepalm' | 'cross' | 'beckon' | 'rub';
-/** a short gesture while talking (front view by default): snaps in, holds, lets go. `freeze` = frames held (default 30) */
-export function gesture(who: PersonP['who'], at: V3, f0: number, g: Gesture, o: MO & {expr?: PersonP['expr']} = {}): MoveClip {
+/** the pointing arm (a straight right arm) turned so that it points at `to`, a point in the world. Front view: an arm that points into the picture or out of it is drawn shorter. Camera near azimuth 0 */
+function pointAt(who: PersonP['who'], at: V3, to: V3, view: string, dir: number, s: Shape): Shape {
+  const S = LOOKS[who].scale ?? 1, front = view === 'front', L = {...(front ? NEUTRAL_FRONT : NEUTRAL), ...s}, r = front ? dir * L.roll : L.lean;
+  const u = (to[0] - at[0]) * dir / S - (front ? SK.SX : 0.02 + SK.SY * Math.sin(L.lean)), v = (to[1] - at[1]) / S - L.hip - SK.SY * (front ? 1 : Math.cos(L.lean)), w = front ? (to[2] - at[2]) / S : 0, flat = Math.hypot(u, v);
+  return {...s, aR: [Math.atan2(u, -v) + (front ? -r : r), 0, 0], stR: Math.max(0.4, flat / Math.max(1e-3, Math.hypot(flat, w)))};
+}
+/** a short gesture while talking (front view by default): snaps in, holds, lets go. `freeze` = frames held (default 30).
+ *  `target` (only 'point'): the point in the world he points at; he turns to its side by himself unless `dir` is given */
+export function gesture(who: PersonP['who'], at: V3, f0: number, g: Gesture, oo: MO & {expr?: PersonP['expr']; target?: V3} = {}): MoveClip {
+  const {target, ...o0} = oo, aim = g === 'point' ? target : undefined, o: MO & {expr?: PersonP['expr']} = aim ? {dir: aim[0] < at[0] ? -1 : 1, ...o0} : o0;
   const h = o.freeze ?? 30, x = o.expr, base: MoveOpts = {view: 'front', ...opts(o)};
+  if (aim) {
+    const v = base.view === 'side' ? 'side' : 'front', s = pointAt(who, at, aim, v, base.dir ?? 1, (POSES.point as PoseDef)[v] ?? {}), a = s.aR as [number, number, number], low: Shape = {...s, aR: [a[0] - 0.05, 0.04, 0]};
+    return pose(who, at, f0, [{to: {side: low, front: low}, ease: 'snap', in: 3, over: 0.18, hold: 5, expr: x ?? 'angry', mark: 'hit'}, {to: {side: s, front: s}, ease: 'snap', in: 2, over: 0, hold: h}, {to: 'rest', ease: 'ease', in: T(o, 9)}], base); }
   const back: Beat = {to: 'rest', ease: 'ease', in: T(o, 9)};
   const B: Record<Gesture, Beat[]> = {
     point: [{to: 'point', ease: 'snap', in: 3, over: 0.18, hold: 5, expr: x ?? 'angry', mark: 'hit'}, {to: {...POSES.point, side: {...POSES.point.side, aR: [1.6, 0.0, 0]}, front: {...POSES.point.front, aR: [1.53, 0.0, 0]}}, ease: 'snap', in: 2, hold: h}, back],

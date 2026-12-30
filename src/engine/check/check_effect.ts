@@ -7,9 +7,11 @@
 //                  an aura or a power move in a shot without any sound (sound.json has no `power`; lab/sound/README.md)
 //   MOVE   (hard)  a beam or charge of a power move that starts away from every hand (> 0.35 m at body scale 1)
 //   move   (soft)  a framed person in a power move whose head, hand or stretched fist is outside the picture for >= 6 frames. The other gates and the
+//                  a hand of a posed person inside a box of SOLIDS for >= 3 frames, with or without EFFECTS. The other gates and the
 //                  camera see the act's own pose, not the lab pose; this one asks the skeleton the picture is drawn with (lab/motion/joints.ts)
 import {existsSync, readFileSync} from 'fs';
 import * as THREE from 'three';
+import * as SOL from '@story/solids';
 import * as STAGE from '@story/stage';
 import {applyCam, ASPECT, camAt, charPts, framedWho, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
@@ -53,6 +55,18 @@ function silentPower(E: Cue[]): Issue[] {
     for (const c of quiet) if (f >= c.f0 && f < c.f0 + 1) { const m = mute.get(shot) ?? {f: fr, kinds: new Set<string>()}; m.kinds.add(c.kind); mute.set(shot, m); } }
   if (!mute.size) return []; const [first] = mute.values(), list = [...mute].map(([shot, m]) => `'${shot}' (${[...m.kinds].join(', ')})`);
   return [{kind: 'effect', key: [...mute.keys()][0], f: first.f, msg: `powers without a sound in ${list.slice(0, 4).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more shots` : ''}: "power": true in sound.json lets them sound on their own frames ("power": false = meant)`}];
+}
+/** a hand of a posed person inside something solid: the other gates see him upright, with his arms down */
+export function handIssues(): Issue[] {
+  const S = (SOL as {SOLIDS?: [number, number, number, number, number, number, string][]}).SOLIDS ?? [], out: Issue[] = [], runs = new Map<string, {n: number; deep: number; i: Issue}>(); if (!S.length || !labOn()) return out;
+  const done = (k: string) => { const r = runs.get(k)!; if (r.n >= 3) out.push({...r.i, msg: `${r.i.msg} (${r.deep.toFixed(2)} m, ${r.n} frames): stop it there (target: on punchCombo), or let him stand further back`}); runs.delete(k); };
+  for (let fr = 0; fr < TOTAL; fr++) { const f = Math.round(storyF(fr / 30)), now = new Set<string>();
+    for (const p of stage(f).people) { const l = (p as LabPerson).lab; if (p.extra || !l || l.k < 0.5 || l.hide) continue; const c = camAt(fr / 30), v = viewOf(p, c.p), q = labPts(p.who, l, p.p, v.view, v.dir, v.yaw);
+      for (const [name, h] of [['right', q.handR], ['left', q.handL]] as const) for (const b of S) { const d = Math.min(h[0] - b[0], b[1] - h[0], h[1] - b[2], b[3] - h[1], h[2] - b[4], b[5] - h[2]); if (d < 0.02) continue;
+        const k = `${p.who}|${name}|${b[6]}`, r = runs.get(k); now.add(k); if (r) { r.n++; r.deep = Math.max(r.deep, d); } else runs.set(k, {n: 1, deep: d, i: {kind: 'move', key: c.key, f: fr, msg: `the ${name} hand of ${p.who} goes into '${b[6]}'`}}); } }
+    for (const k of [...runs.keys()]) if (!now.has(k)) done(k); }
+  for (const k of [...runs.keys()]) done(k);
+  return out;
 }
 const WASH = 2.6;   // summed light strength on a face above which its drawing turns to flat colour
 export function effectIssues(): Issue[] {
