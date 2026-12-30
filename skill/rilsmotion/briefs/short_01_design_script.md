@@ -16,7 +16,7 @@ HARD RULES: narrator: {{narrator}}; no greeting, no "subscribe", no one-word sen
 
 DELIVER
 1. {{video_folder}}/ (a working name; you may rename it to your title, report the final path):
-   - DESIGN.md: logline; why people would watch; hook; plot engine; beat by beat with seconds; cast ids + costume; set; PULSE plan; key shots; gags + SFX; music mood; new assets with their size; story rules that must be visible; facts + sources; the open question; the script test (craft.md, Pace) with every sentence tagged NEW / TURN / COST / QUESTION.
+   - DESIGN.md: logline; why people would watch; hook; plot engine; beat by beat with seconds; extras only where the story needs other people: which beat, why, how many, what they do (references/extras.md; none is the default); cast ids + costume; set; PULSE plan; key shots; gags + SFX; music mood; new assets with their size; story rules that must be visible; facts + sources; the open question; the script test (craft.md, Pace) with every sentence tagged NEW / TURN / COST / QUESTION.
    - script/{{short_code}}.txt and script/{{short_code}}_marked.txt with [beat] markers.
    - METADATA.md: three titles ending in #Shorts (odd situation first), description (+ {{hashtags}}), versions for {{subtitle_languages}}, tags.
 2. A report of ~20 lines: title, logline, first and last sentence, word count, planned seconds and words/s, sentences cut by the script test, beats, cast, set, new assets, paths.

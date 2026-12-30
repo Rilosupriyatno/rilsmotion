@@ -31,7 +31,7 @@ import {stage} from '../core/staging';
 import {storyF, storySpeed, camAt, applyCam, ASPECT} from '../camera/camera';
 import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
-import {NAMES, VERBS, NOUNS, phraseAt} from './lexicon';
+import {NAMES, VERBS, NOUNS, phraseAt, PEOPLE, DOES} from './lexicon';
 import {kotaSupports, kotaCrowdCards} from '../kits/kota/kota';
 import {SIT_HIP} from '../core/seat';
 import {LOOKS} from '../chars/charparts';
@@ -61,11 +61,12 @@ export function storyIssues(): Issue[] {
   const onScreen = (fr: number, p: number[]) => sees(fr, p, 0.8);   // a person (chest); a jump nobody sees is no flicker
 
   // ---- ACTION: the subject of each narrated verb = the last named character in the same sentence (else the previous one)
+  const names: [string, string][] = [...NAMES, ...new Map<string, string>(S.flatMap((s) => (s.people ?? []).filter((p: any) => p.extra?.role).map((p: any): [string, string] => [String(p.extra.role).toLowerCase(), p.who]))).entries()];   // an extra with a part answers to its name
   let subject: string | undefined, skipTo = 0;
   for (let i = 0; i < W.length; i++) {
     if (i > 0 && /[.!?]["']?$/.test(W[i - 1].raw)) subject = undefined;   // a new sentence: the doer must be named in it
     if (i >= skipTo) {   // the longest name wins ("Tomo's sister" = the sister, not Tomo), and its inner words are not names again
-      let best = 0; for (const [name, who] of NAMES) { const n = phraseAt(words, i, name); if (n > best) { best = n; subject = who; } }
+      let best = 0; for (const [name, who] of names) { const n = phraseAt(words, i, name); if (n > best) { best = n; subject = who; } }
       if (best) skipTo = i + best;
     }
     for (const v of VERBS) {
@@ -92,6 +93,16 @@ export function storyIssues(): Issue[] {
     if (!ok) out.push({kind: 'SCRIPT', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}" is said but ${nn.what} is not on screen`});
   }
   }
+
+  // ---- EXTRAS in the script: people the narrator speaks of are there, and do what he says. A part ('vendor') is a name like any other, see ACTION
+  const newWork = S.some((s) => s.kota?.crowd === 'rig' || s.people?.some((p: any) => p.extra));   // an older act is only warned
+  for (let i = 0; i < W.length; i++) { if (inQuote[i] || names.some(([n]) => phraseAt(words, i, n))) continue;
+    const g = PEOPLE.find((x) => phraseAt(words, i, x.say)); if (!g) continue; const n = phraseAt(words, i, g.say), kind = newWork && !g.loose ? 'SCRIPT' : 'extra', F0 = frames(W[i].s - 0.3, W[i + n - 1].e + 2.0);
+    const there = (fr: number) => (S[fr].people ?? []).filter((p: any) => p.extra && onScreen(fr, p.p)), painted = F0.some((fr) => S[fr].kota && !newWork && kotaCrowdCards(S[fr].kota).length), group = F0.some((fr) => (S[fr].people ?? []).filter((p: any) => onScreen(fr, p.p)).length >= 3);
+    if (!F0.some((fr) => there(fr).length)) { if (!painted && !group) out.push({kind, key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${g.say}" is said but nobody is there: give the beat extras (kotaExtras with a \`why\`) or say it differently`}); continue; }
+    let e = i + n; while (e < W.length && !/[.!?]["']?$/.test(W[e - 1].raw)) e++;   // the rest of the sentence
+    for (let j = i + n; j < e; j++) for (const d of DOES) { const m = Math.max(0, ...d.say.map((x) => phraseAt(words, j, x))); if (!m || ['tidak', 'bukan', 'belum', 'jangan', 'tak', 'not', 'never', 'nobody'].includes(words[j - 1])) continue;
+      if (!frames(W[j].s - 0.3, W[j + m - 1].e + 1.5).some((fr) => there(fr).some((p: any) => d.moods.includes(p.extra.mood) || d.acts?.includes(p.act)))) out.push({kind: newWork ? 'ACTION' : 'extra', key: shotOf(W[j].s), f: Math.round(W[j].s * 30), msg: `"${g.say} ... ${W.slice(j, j + m).map((x) => x.raw).join(' ')}": the extras should be ${d.moods.join(' / ')} (mood in kotaExtras)`}); } }
 
   // ---- SAFE / MOTION / FLICKER over the frames
   const ents = (st: any): Ent[] => {

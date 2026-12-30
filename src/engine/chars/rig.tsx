@@ -34,6 +34,8 @@ export type PersonP = {
    *  hold: legs hang and swing, k = weight, roll = body roll (rad) */
   reach?: {R?: [number, number, number]; L?: [number, number, number]; tunjuk?: boolean};   // tunjuk: the right hand points, elbow out
    lookY?: number; float?: {k: number; roll?: number};
+  /** one of the story's extras (core/crowd.ts): why the story needs him, his part, how he feels right now. A character like any other for every gate */
+  extra?: {why: string; role?: string; mood: string; times: number; auto?: boolean};
 };
 /** pick the action for a local frame from a list of [startFrame, act, expr]; cross-fades over `fade` frames */
 export function seq(lf: number, list: [number, ActName, Expr?][], fade = 6): Pick<PersonP, 'act' | 'expr' | 'from' | 'k' | 'lf'> {
