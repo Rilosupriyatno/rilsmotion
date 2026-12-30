@@ -1,7 +1,7 @@
 # Effect lab (experimental)
 
 Anime aura and magic, opt-in. An act exports a list of cues from `stage.ts`; the renderer draws them. An act without `EFFECTS` mounts nothing.
-Showcase: `VIDEO=_effectlab` (one beat per effect, all in one move, then one beat per power move). Same act without: `--props='{"effectlab":false}'`; gates: `EFFECTLAB=0`.
+Showcase: `VIDEO=_effectlab`, in every project, played by its own cast (one beat per effect, all in one move, then one beat per power move). Same act without: `--props='{"effectlab":false}'`; gates: `EFFECTLAB=0`.
 
 ```ts
 // stage.ts: frames are absolute story frames, like everything else here; `at` is a point or (f) => point
