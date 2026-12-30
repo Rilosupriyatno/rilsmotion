@@ -3,7 +3,8 @@
 // chars*/rig.tsx is not edited and people without `lab` go straight to the original component.
 import React from 'react';
 import {Character, computePose} from '../../chars/rig';
-import {LOOKS, SK} from '../../chars/charparts';
+import * as THREE from 'three';
+import {LOOKS, SK, FACE, handTex, type HandK} from '../../chars/charparts';
 import {viewOf} from '../../camera/camera';
 import type {Foot, LabPerson} from './clips';
 import type {Over} from './flight';
@@ -46,14 +47,23 @@ export const LabCharacter: React.FC<CP> = (props) => {
   const [blob, body] = kids(root) as El[], hips = kids(body)[0] as El, [legL, legR, tor] = kids(hips) as El[], [bodyPart, armL, armR, neck] = kids(tor) as El[];
   const leg = (e: El, l: Leg, s: number) => { const [th, kn] = kids(e) as El[], [sh, ft] = kids(kn) as El[];
     return set(e, {rotation: [0, 0, s * l[0]]}, [set(th, {sy: 1 - l[3]}), set(kn, {position: [0, -SK.T * (1 - l[3]), 0], rotation: [0, 0, s * l[1]]}, [sh, set(ft, {rotation: [0, 0, -s * (l[0] + l[1]) + s * l[2]]})])]); };
-  const arm = (e: El, a: number[], s: number) => { const [up, el] = kids(e) as El[], [fo, ha] = kids(el) as El[];
-    return set(e, {rotation: [0, 0, s * a[0]]}, [up, set(el, {rotation: [0, 0, s * a[1]]}, [fo, set(ha, {rotation: [0, 0, s * a[2]]})])]); };
+  // moves.ts extras (hand shape, arm length, near arm over the head, a blade): only touched when the pose asks, so other clips stay as they were
+  const big = !!LOOKS[c.who].bigArms, on = k > 0.5;
+  const arm = (e: El, a: number[], s: number, hand?: HandK, st?: number, blade?: number) => { const [up, el] = kids(e) as El[], [fo, ha] = kids(el) as El[];
+    let hk2 = kids(ha) as El[];
+    if (on && hand) hk2 = [set(hk2[0], {t: handTex(hand, big, FACE)}), ...hk2.slice(1)];
+    if (on && blade && blade > 0.01) hk2 = [...hk2, <Blade key="blade" k={blade} />];
+    const ha2 = set(ha, {rotation: [0, 0, s * a[2]], ...(st !== undefined ? {position: [0, -SK.FA * st, 0]} : {})}, hk2);
+    const L = st === undefined ? {} : {sy: st};
+    return set(e, {rotation: [0, 0, s * a[0]]}, [set(up, L), set(el, {rotation: [0, 0, s * a[1]], ...(st !== undefined ? {position: [0, -SK.UA * st, 0]} : {})}, [set(fo, L), ha2])]); };
+  const stOf = (v?: number) => (v === undefined ? undefined : lerp(1, v, k));
+  const zR = (e: El) => (on && lab.front ? set(e, {position: [(e.props.position as number[])[0], (e.props.position as number[])[1], 0.04]}) : e);
   const head = kids(neck)[0] as El, parts = kids(head), t0 = side ? 1.15 : b.turn, turn = lerp(t0, lab.turn, side || lab.turn !== 0 ? k : 0);
   const parts2 = view === 'back' ? parts : parts.map((e: El, i: number) => (i === 1 && e.type === 'group'   // the face group slides round the ball head
     ? set(e, {position: [(side ? 0.12 : 0.16) * turn * hk, e.props.position[1], 0.002], scale: [hk * (1 - 0.22 * Math.min(1, Math.abs(turn))), hk, 1]}) : e));
   const np = neck.props.position as number[];
   const neck2 = set(neck, {position: [0, np[1] + (lab.hy - b.hy) * k, np[2]], rotation: [0, 0, lerp(b.hd, lab.hd, k)]}, [set(head, {}, parts2)]);
-  const tor2 = set(tor, {position: [lerp(b.x, 0, k), 0, 0], rotation: [0, 0, torso]}, [bodyPart, arm(armL, aL, sg), arm(armR, aR, 1), neck2]);
+  const tor2 = set(tor, {position: [lerp(b.x, 0, k), 0, 0], rotation: [0, 0, torso]}, [bodyPart, arm(armL, aL, sg, lab.hL, stOf(lab.stL)), zR(arm(armR, aR, 1, lab.hR, stOf(lab.stR), lab.blade)), neck2]);
   const bs = body.props.scale as number[], q = Math.sqrt(sq), mid = 0.55 * S;
   const body2 = set(body, {scale: [bs[0] / q, bs[1] * sq, bs[2]]}, [set(hips, {position: [0, hip, 0]}, [leg(legL, lL, sg), leg(legR, lR, 1), tor2])]);
   // the rig's own floor blob stays on the ground and shrinks while the person is in the air
@@ -61,6 +71,12 @@ export const LabCharacter: React.FC<CP> = (props) => {
   const blob2 = set(blob, {position: [0, 0.006 - h, 0], scale: [be[0] * z, be[1] * z, 1]});
   return set(root, {}, [blob2, roll ? <group key="roll" position={[0, mid, 0]} rotation={[0, 0, roll]}><group position={[0, -mid, 0]}>{body2}</group></group> : body2]);
 };
+/** a straight blade held in the fist (moves.ts slash), `k` = how much of it is out */
+const BLADE = {geo: new THREE.BoxGeometry(1, 1, 1), steel: new THREE.MeshBasicMaterial({color: '#eef3f8'}), grip: new THREE.MeshBasicMaterial({color: '#2b2230'})};
+const Blade: React.FC<{k: number}> = ({k}) => (<group position={[0, 0.005, 0.0008]} rotation={[0, 0, Math.PI / 2]}>
+  <mesh geometry={BLADE.geo} material={BLADE.grip} position={[0, -0.02, 0]} scale={[0.026, 0.1, 0.004]} />
+  <mesh geometry={BLADE.geo} material={BLADE.grip} position={[0, 0.035, 0]} scale={[0.07, 0.014, 0.004]} />
+  <mesh geometry={BLADE.geo} material={BLADE.steel} position={[0, 0.04 + 0.27 * k, 0]} scale={[0.024, 0.54 * k, 0.003]} /></group>);
 /** falls and lift-offs count as fast for the act's MOTION_BLUR (the engine only measures ground speed) */
 const vyOf = (p: unknown) => Math.abs((p as Partial<LabPerson>).lab?.vy ?? (p as {over?: Over}).over?.vy ?? 0);
 const fastest = (people: unknown[]) => people.reduce<number>((m, p) => Math.max(m, vyOf(p)), 0);

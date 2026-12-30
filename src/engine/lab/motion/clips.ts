@@ -7,6 +7,7 @@
 //   sequence             chain(a, b, c).at(f) -> PersonP for stage().people
 // Feet are given relative to the hip in metres and solved with IK in LabCharacter, so a planted foot does not skate.
 import type {PersonP} from '../../chars/rig';
+import type {HandK} from '../../chars/charparts';
 import {realOf, type V3} from '../../core/clock';
 import {labOn} from './flag';
 
@@ -20,6 +21,11 @@ export type LabPose = {
   sq: number;             // whole-body squash (< 1) / stretch (> 1), volume kept
   roll: number;           // whole-body roll around the belly
   turn: number; look: number;   // face: 1.15 = side profile, 0 = to the camera, < 0 = back over the shoulder
+  // optional (moves.ts): left out = the act decides, as before
+  hL?: HandK; hR?: HandK;       // hand shapes
+  stL?: number; stR?: number;   // arm length (1 = rig; > 1 = a stretched / smeared arm)
+  front?: boolean;              // draw the right (near) arm in front of the head
+  blade?: number;               // a blade in the right hand, 0..1 of its length (0 = none)
 };
 export type LabPerson = PersonP & {lab: LabPose & {ground: number; vy: number}};
 export type FxEvent =
@@ -46,10 +52,13 @@ const mix3 = <T extends number[]>(a: T, b: T, k: number) => a.map((v, i) => mix(
 export const STAND = 0.385;   // hip height of a standing rig (leg length 0.395 minus a soft knee)
 const REST: LabPose = {k: 1, hip: STAND, fL: [0.05, 0, 0], fR: [-0.05, 0, 0], aL: [-0.08, 0.15, 0], aR: [0.06, 0.18, 0], lean: 0, hd: 0, hy: 0, sq: 1, roll: 0, turn: 1.15, look: 0};
 const P = (o: Partial<LabPose>): LabPose => ({...REST, ...o});
+const OPT: Partial<Record<keyof LabPose, number>> = {stL: 1, stR: 1, blade: 0};
 export function mixPose(a: LabPose, b: LabPose, k: number): LabPose {
   if (k <= 0) return a; if (k >= 1) return b;
   const o = {...a} as any;
-  for (const n of Object.keys(a) as (keyof LabPose)[]) o[n] = Array.isArray(a[n]) ? mix3(a[n] as number[], b[n] as number[], k) : mix(a[n] as number, b[n] as number, k);
+  for (const n of Object.keys(a) as (keyof LabPose)[]) { const bn = n in b ? b[n] : typeof a[n] === 'number' ? OPT[n] ?? 0 : undefined;
+    o[n] = Array.isArray(a[n]) ? mix3(a[n] as number[], bn as number[], k) : typeof a[n] === 'number' ? mix(a[n] as number, bn as number, k) : k < 0.5 ? a[n] : bn; }
+  for (const n of Object.keys(b) as (keyof LabPose)[]) if (!(n in a)) o[n] = typeof b[n] === 'number' ? mix(OPT[n as 'stL'] ?? 0, b[n] as number, k) : k < 0.5 ? undefined : b[n];   // optional fields fade in from the rig's own
   return o;
 }
 
