@@ -1,5 +1,5 @@
-{"key": "D", "bpm": 100, "music_db": -30, "sfx_db": -6, "power": true,
+{"key": "D", "bpm": 100, "music_db": -30, "sfx_db": -6, "power": true, "hits": true,
  "mood": {"antic": "silent", "shock": "silent", "flip": "silent", "light": "silent", "burn": "silent", "bolt": "silent", "curl": "silent", "haze": "silent", "frost": "silent", "all": "silent", "beam": "silent", "slash": "silent",
   "power": "silent", "spell": "silent", "punch": "silent", "flash": "silent", "beam2": "silent", "slash2": "silent", "power2": "silent", "spell2": "silent", "punch2": "silent", "flash2": "silent", "seals": "silent", "seals2": "silent",
-  "dash": "silent", "keep": "silent", "door": "silent", "after": "silent"},
+  "dash": "silent", "keep": "silent", "door": "silent", "after": "silent", "hunt": "silent", "blink": "silent", "marks": "silent"},
  "breaks": [], "sfx": []}

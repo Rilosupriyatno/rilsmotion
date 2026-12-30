@@ -46,7 +46,7 @@ import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
 import {castIdIssues, liveLookIssues} from './check_livelook';
 import {camLabIssues} from './check_camlab';
-import {effectIssues, handIssues} from './check_effect';
+import {effectIssues, handIssues, silentHits} from './check_effect';
 import {flat2dIssues} from './check_flat2d';
 import {extraIssues} from './check_extras';
 import {kitsOn} from '../kits';
@@ -147,7 +147,7 @@ for (const kp of KEY_PROPS) if ((propSeen.get(kp.name) ?? 0) < 15)
 for (const i of storyIssues()) out.push(i);
 for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, background blur, motion blur (check_livelook.ts)
 for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera options (check_camlab.ts)
-for (const i of [...effectIssues(), ...handIssues()]) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
+for (const i of [...effectIssues(), ...handIssues(), ...silentHits()]) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
 for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
 for (const i of flat2dIssues()) out.push(i);   // warning: painted 2D cards in the set (check_flat2d.ts)
 for (const i of castIdIssues()) out.push(i);   // warning: ids the face light cannot read (check_livelook.ts)

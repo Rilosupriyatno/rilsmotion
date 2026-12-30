@@ -9,7 +9,7 @@ import type {HandK} from '../../chars/charparts';
 import type {ActName, PersonP} from '../../chars/rig';
 import type {V3} from '../../core/clock';
 import {labPts} from './joints';
-import {STAND, type Clip, type FxEvent, type KickE, type LabPerson, type LabPose, type MotionOpts} from './clips';
+import {type Blow, STAND, type Clip, type FxEvent, type KickE, type LabPerson, type LabPose, type MotionOpts} from './clips';
 
 // ---------- math ----------
 const cl = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -143,6 +143,10 @@ export type Beat = {
   mark?: string;      // name the arrival frame: clip.marks[mark]
   dust?: number;      // a dust puff at the feet on arrival (size 0.5-1.5)
   kick?: number;      // camera kick on arrival (amplitude, 10-25)
+  blow?: number | false;   // a blow lands on arrival, this hard (0.5 jab, 1 heavy). Default: by the pose (STRIKE below); false = the pose only, nothing is hit
+  arm?: 'R' | 'L';    // the hand of the blow (default: right)
+  stops?: boolean;    // the blow stops on something (a target)
+  taken?: boolean;    // the blow is taken, not given: it lands on this person's chest
 };
 export type MoveOpts = MotionOpts & {
   /** step the drawing like anime on twos / threes (1 = every frame) */
@@ -153,12 +157,23 @@ export type MoveOpts = MotionOpts & {
   levitate?: boolean;
   /** what this move is for the story gates, which read `act` and not the pose (gate ACTION): 'push' for blows on a door, 'point' for a pointing arm. Changes nothing in the picture */
   act?: ActName;
+  /** what the blows of this move land on, for their sound and their marks. Left out = found out: a box of SOLIDS, somebody who stands there, else the air */
+  against?: Blow['against'];
+  /** false: the blows of this move are not heard (lab/sound, "hits") */
+  sound?: false;
 };
+/** poses that are a blow when they snap in, and how hard it is */
+const STRIKE: Partial<Record<PoseName, number>> = {punch: 0.7, punch2: 0.7, uppercut: 1, kick: 1, slamDown: 1.1};
+const MADE = new Map<string, Blow>();
+/** every blow of every move the act has made so far, exported or not. A clip that is made and never played is in here too: lab/motion/blows.ts sorts those out */
+export const madeBlows = (): Blow[] => [...MADE.values()];
 export type MoveClip = Clip & {
   /** absolute frames of the named beats (release, hit, ...) to line up effect cues, camera shake and sound */
   marks: Record<string, number>;
   /** the main release / impact frame of the move */
   hit: number;
+  /** the fists and feet that land */
+  blows: Blow[];
 };
 type B2 = Required<Pick<Beat, 'in' | 'hold' | 'over' | 'smear' | 'tremble' | 'breath' | 'go' | 'up'>> & Beat & {s: number; a: number; e: number; P: LabPose};
 const IN: Record<Ease, number> = {snap: 3, ease: 8, slow: 18, cut: 0, linear: 6};
@@ -178,7 +193,7 @@ const stepSign = (f: number, n = 2) => (Math.floor((f + 0.5) / n) % 2 ? 1 : -1);
 /** strong poses with anime timing: each beat arrives (snap / ease / cut), overshoots and settles, then holds dead still.
  *  Beats play one after another from f0. Facing comes from opts {view, dir} (default side, dir 1). */
 export function pose(who: PersonP['who'], at: V3, f0: number, beats: Beat[], o: MoveOpts = {}): MoveClip {
-  const {on = 1, from = 'rest', levitate = false, act = 'idle', ...rest} = o, meta: MotionOpts = {view: 'side', dir: 1, ...rest}, view = (meta.view === 'auto' ? 'front' : meta.view) as 'side' | 'front' | 'back';
+  const {on = 1, from = 'rest', levitate = false, act = 'idle', against, sound, ...rest} = o, meta: MotionOpts = {view: 'side', dir: 1, ...rest}, view = (meta.view === 'auto' ? 'front' : meta.view) as 'side' | 'front' | 'back';
   const dir = meta.dir ?? 1, fwd: V3 = view === 'side' ? [dir, 0, 0] : [0, 0, view === 'front' ? 1 : -1];
   const start = shapeOf(from, view);
   let t = f0; const B: B2[] = [];
@@ -255,7 +270,11 @@ export function pose(who: PersonP['who'], at: V3, f0: number, beats: Beat[], o: 
   const air = (f: number) => root(f)[1] > at[1] + 0.005;
   const c: Omit<Clip, 'at'> = {who, f0, f1, pos: posAt, pose: poseAt, air, ground: at[1], meta: levitate ? (f) => ({...metaAt(f), ...(air(f) ? {float: {k: 0}} : {})}) : metaAt, events, kicks};
   const hit = marks.hit ?? marks.release ?? Object.values(marks)[0] ?? f1;
-  return {...c, impact: hit, marks, hit, at: (f) => person(c, f)};
+  const blows = B.flatMap((b): Blow[] => { const force = b.blow ?? (b.ease === 'snap' && typeof b.to === 'string' ? STRIKE[b.to as PoseName] : undefined); if (!force) return [];
+    const p = posAt(b.a), q = labPts(who, poseAt(b.a), p, view === 'side' ? 'side' : 'front', dir), arm = b.to === 'punch2' || b.arm === 'L' ? q.handL : q.handR;
+    const w: Blow = {who, f: b.a, force, dir, at: b.taken ? [p[0], p[1] + 0.62 * (LOOKS[who].scale ?? 1), p[2]] : arm, pos: p, ...(against ? {against} : {}), ...(b.stops ? {stops: true} : {}), ...(b.taken ? {taken: true} : {}), ...(sound === false ? {sound} : {})};
+    MADE.set(`${who}|${b.a}|${p.map((x) => x.toFixed(2))}`, w); return [w]; });
+  return {...c, impact: hit, marks, hit, blows, at: (f) => person(c, f)};
 }
 const person = (c: Omit<Clip, 'at'>, f: number): LabPerson => {
   const p = c.pos(f), vy = c.air(f) ? c.pos(f + 0.5)[1] - c.pos(f - 0.5)[1] : 0;
@@ -301,23 +320,23 @@ const fistOf = (who: PersonP['who'], s: Shape, arm: 'handR' | 'handL'): [number,
 function blowOn(who: PersonP['who'], name: 'punch' | 'punch2', dist: number, y: number | undefined, b: Partial<Beat>): Beat {
   const arm = name === 'punch' ? 'aR' : 'aL', side: Shape = {...POSES[name].side}; let a = (side[arm] as number[])[0];
   if (y !== undefined) { let lo = 0.6, hi = 2.6; for (let i = 0; i < 24; i++) { a = (lo + hi) / 2; if (fistOf(who, {...side, [arm]: [a, 0, 0]}, arm === 'aR' ? 'handR' : 'handL')[1] < y) lo = a; else hi = a; } }
-  side[arm] = [a, 0, 0]; return {...b, to: {side, expr: POSES[name].expr}, over: 0, smear: 0, go: Math.min(0.5, dist - fistOf(who, side, arm === 'aR' ? 'handR' : 'handL')[0])};
+  side[arm] = [a, 0, 0]; return {...b, stops: true, to: {side, expr: POSES[name].expr}, over: 0, smear: 0, go: Math.min(0.5, dist - fistOf(who, side, arm === 'aR' ? 'handR' : 'handL')[0])};
 }
 /** jab, cross, a crouch and a rising uppercut with a late hold. marks: hit1, hit2, hit (the uppercut).
  *  `target` (side view): something solid is hit, a door, a wall, a person: its surface as a point in the world, or as metres ahead of `at`. Every fist stops on it, and the last blow is a heavy straight one instead of the uppercut */
 export const punchCombo = (who: PersonP['who'], at: V3, f0: number, o: MO & {target?: V3 | number} = {}) => {
   const {target: t, ...oo} = o; if (t !== undefined && (o.view ?? 'side') === 'side') {
-    const d = typeof t === 'number' ? t : (t[0] - at[0]) * (o.dir ?? 1), y = typeof t === 'number' ? undefined : t[1] - at[1], j = blowOn(who, 'punch', d, y, {in: 2, hold: T(o, 3), mark: 'hit1', dust: 0.5}), c = blowOn(who, 'punch2', d, y, {in: 2, hold: T(o, 3), mark: 'hit2', dust: 0.5});
+    const d = typeof t === 'number' ? t : (t[0] - at[0]) * (o.dir ?? 1), y = typeof t === 'number' ? undefined : t[1] - at[1], j = blowOn(who, 'punch', d, y, {in: 2, hold: T(o, 3), mark: 'hit1', dust: 0.5, blow: 0.5}), c = blowOn(who, 'punch2', d, y, {in: 2, hold: T(o, 3), mark: 'hit2', dust: 0.5, blow: 0.6, arm: 'L'});
     return pose(who, at, f0, end(o, [
       {to: 'stance', ease: 'ease', in: T(o, 6), hold: T(o, 6), expr: 'angry'},
       j, {to: 'stance', ease: 'snap', in: 3, over: 0, smear: 0, hold: T(o, 1)}, c, {to: 'chamber', ease: 'snap', in: 3, over: 0.05, smear: 0, hold: T(o, 8), go: j.go},
-      blowOn(who, 'punch', d, y, {in: 2, hold: o.freeze ?? T(o, 14), expr: 'rage', mark: 'hit', kick: 18, dust: 0.9}),
+      blowOn(who, 'punch', d, y, {in: 2, hold: o.freeze ?? T(o, 14), expr: 'rage', mark: 'hit', kick: 18, dust: 0.9, blow: 1}),
     ]), opts(oo)); }
   return pose(who, at, f0, end(o, [
   {to: 'stance', ease: 'ease', in: T(o, 6), hold: T(o, 6), expr: 'angry'},
-  {to: 'punch', in: 2, hold: T(o, 3), go: 0.14, mark: 'hit1', dust: 0.5},
+  {to: 'punch', in: 2, hold: T(o, 3), go: 0.14, mark: 'hit1', dust: 0.5, blow: 0.5},
   {to: 'stance', ease: 'snap', in: 3, over: 0, hold: T(o, 1), go: 0.14},
-  {to: 'punch2', in: 2, hold: T(o, 3), go: 0.26, mark: 'hit2', dust: 0.5},
+  {to: 'punch2', in: 2, hold: T(o, 3), go: 0.26, mark: 'hit2', dust: 0.5, blow: 0.6},
   {to: 'chamber', ease: 'snap', in: 3, over: 0.05, hold: T(o, 4), go: 0.26},
   {to: 'uppercut', in: 3, over: 0.18, hold: 5, up: 0.16, go: 0.36, expr: 'rage', mark: 'hit', kick: 18},
   {to: {side: {...POSES.uppercut.side, hip: 0.36, fR: [-0.14, 0.02, -0.3], sq: 0.97}}, ease: 'snap', in: 3, over: 0.05, hold: o.freeze ?? T(o, 14), up: 0, go: 0.38, dust: 0.7},
@@ -351,7 +370,7 @@ export const stretchPunch = (who: PersonP['who'], at: V3, f0: number, o: MO & {r
   return pose(who, at, f0, end(o, [
     {to: 'stance', ease: 'ease', in: T(o, 6), hold: T(o, 4), expr: 'angry'},
     {to: {side: {...POSES.chamber.side, lean: -0.1, hd: 0.0, aR: [-1.3, 0.9, 0], stR: 1.15}}, ease: 'ease', in: T(o, 7), hold: T(o, 8), tremble: 0.006, expr: 'grin'},
-    {to: {side: {...POSES.punch.side, stR: st}}, ease: 'snap', in: 2, over: 0.08, hold: o.freeze ?? T(o, 8), go: 0.1, expr: 'rage', mark: 'hit', kick: 14, dust: 0.6},
+    {to: {side: {...POSES.punch.side, stR: st}}, ease: 'snap', in: 2, over: 0.08, hold: o.freeze ?? T(o, 8), go: 0.1, expr: 'rage', mark: 'hit', kick: 14, dust: 0.6, blow: 0.9},
     {to: {side: {...POSES.punch.side, stR: 1}}, ease: 'snap', in: 3, over: 0.25, hold: T(o, 4), go: 0.1},
   ]), opts(oo));
 };
@@ -360,7 +379,7 @@ export const stretchPunch = (who: PersonP['who'], at: V3, f0: number, o: MO & {r
 export const hitReact = (who: PersonP['who'], at: V3, f0: number, o: MO & {force?: number} = {}) => {
   const k = o.force ?? 1, {force: _f, ...oo} = o;
   return pose(who, at, f0, end(o, [
-    {to: 'recoil', ease: 'snap', in: 2, over: 0.2, hold: T(o, 4), go: -0.25 * k, expr: 'shock', mark: 'hit'},
+    {to: 'recoil', ease: 'snap', in: 2, over: 0.2, hold: T(o, 4), go: -0.25 * k, expr: 'shock', mark: 'hit', blow: 0.8 * k, taken: true},
     {to: {side: {...POSES.recoil.side, lean: -0.22, fL: [0.2, 0, 0.1], fR: [-0.24, 0.06, -0.3], hd: 0.1}, front: POSES.recoil.front}, ease: 'ease', in: T(o, 7), hold: T(o, 3), go: -0.55 * k, dust: 0.6},
     {to: 'guard', ease: 'snap', in: 4, hold: T(o, 8), go: -0.6 * k, expr: 'angry'},
   ]), {from: 'stance', ...opts(oo)});
@@ -411,5 +430,5 @@ export function gesture(who: PersonP['who'], at: V3, f0: number, g: Gesture, oo:
 
 /** every pose of the library in turn, each snapped in and held `hold` frames (a lookbook; marks = pose names) */
 export const lookbook = (who: PersonP['who'], at: V3, f0: number, names: PoseName[], o: MoveOpts & {freeze?: number} = {}) => {
-  const {freeze = 14, ...r} = o; return pose(who, at, f0, names.map((n): Beat => ({to: n, ease: 'snap', in: 4, hold: freeze, mark: n})), r);
+  const {freeze = 14, ...r} = o; return pose(who, at, f0, names.map((n): Beat => ({to: n, ease: 'snap', in: 4, hold: freeze, mark: n, blow: false})), r);
 };

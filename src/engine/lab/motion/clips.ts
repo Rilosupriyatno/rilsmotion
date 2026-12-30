@@ -9,6 +9,7 @@
 import type {PersonP} from '../../chars/rig';
 import type {HandK} from '../../chars/charparts';
 import {realOf, type V3} from '../../core/clock';
+import {fastWhenLit, litAt, walksOnPurpose} from './alight';
 import {labOn} from './flag';
 import type {Seal} from './hands';
 
@@ -35,6 +36,11 @@ export type FxEvent =
   | {kind: 'dust'; f: number; p: V3; s?: number; dir?: number; n?: number}                // dir: -1 / 1 = blown that way in x, 0 = ring
   | {kind: 'lines'; f0: number; f1: number; at: (f: number) => V3; dir: V3; s?: number};  // streaks trailing behind `dir`
 export type KickE = {f: number; a: number; z: number};
+/** a fist or foot that lands: what the hit sounds (lab/sound) and the impact effects (lab/effect) hang on. force: 0.5 a jab, 1 a finishing blow; at = the fist in the world on that frame.
+ *  against: what it lands on; left out = found out from who and what stands there. stops = it was aimed at a target; taken = the one who is hit says so (hitReact) */
+export type Blow = {who: PersonP['who']; f: number; force: number; dir: 1 | -1; at: V3; pos: V3; against?: 'air' | 'body' | 'solid'; stops?: boolean; taken?: boolean; sound?: false};
+/** one flash step of a clip: gone from `from` on frame `go`, there again at `to` `gone` frames later. The light of it: stepCues (lab/effect/moves.ts) */
+export type Step = {who: PersonP['who']; go: number; gone: number; from: V3; to: V3; view: 'side' | 'front' | 'back'; dir: 1 | -1};
 export type Clip = {
   who: PersonP['who']; f0: number; f1: number;
   pos: (f: number) => V3; pose: (f: number) => LabPose;
@@ -42,6 +48,8 @@ export type Clip = {
   meta: (f: number) => Partial<PersonP>; events: FxEvent[]; kicks: KickE[];
   /** absolute frame of the hit (leap / fall), for sound cues and reactions of other people */
   impact?: number;
+  blows?: Blow[];
+  steps?: Step[];
   at: (f: number) => LabPerson;
 };
 export type MotionOpts = Partial<Omit<PersonP, 'who' | 'p' | 'act' | 'from' | 'k'>>;
@@ -88,7 +96,7 @@ export function chain(...cs: Clip[]): Clip {
     return i > 0 && u < 1 ? mixPose(cs[i - 1].pose(c.f0), c.pose(f), sm(u)) : c.pose(f);
   };
   return {who: last.who, f0: cs[0].f0, f1: last.f1, pos: (f) => cs[idx(f)].pos(f), pose, air: (f) => cs[idx(f)].air(f), ground: last.ground,
-    meta: (f) => cs[idx(f)].meta(f), events: cs.flatMap((c) => c.events), kicks: cs.flatMap((c) => c.kicks), impact: last.impact,
+    meta: (f) => cs[idx(f)].meta(f), events: cs.flatMap((c) => c.events), kicks: cs.flatMap((c) => c.kicks), impact: last.impact, ...(cs.some((c) => c.blows) ? {blows: cs.flatMap((c) => c.blows ?? [])} : {}), ...(cs.some((c) => c.steps) ? {steps: cs.flatMap((c) => c.steps ?? [])} : {}),
     at: (f) => person(cs[idx(f)], f, pose(f))};
 }
 /** camera kicks of the hard landings (none with the motion lab off): `export const KICKS = [...labKicks(HERO)]` in takes.ts */
@@ -101,9 +109,40 @@ export type GaitOpts = MotionOpts & {
   start?: boolean;      // run: wind-up before the start (default true); false = already at full speed on f0
   stop?: boolean;       // run: skid + overshoot at the end (default true)
   expr2?: PersonP['expr'];  // expression while listening / skidding
+  powered?: 'auto' | 'run' | 'flash' | false;   // walk: how he covers the ground instead. Left out = 'auto' while he is powered up (alight.ts), else he walks. false = he walks, alight or not
+  hop?: number;         // powered: longest single flash step (m), as in flash()
 };
+/** how somebody with his power on gets from here to there: a run when there is room for one, else a flash step. Both start on f0 and are there by f1; with time to spare he is early and stands */
+const RUN_AT = 0.2, RUN_REST = 33.5;   // m per frame; frames of wind-up, skid and settling that a run needs on top
+function swift(who: PersonP['who'], from: V3, to: V3, f0: number, f1: number, o: GaitOpts, how: 'auto' | 'run' | 'flash'): Clip {
+  const D = Math.hypot(to[0] - from[0], to[2] - from[2]), len = f1 - f0, want = D / RUN_AT + RUN_REST, full = D / Math.max(1, len - RUN_REST), {step: _s, hop: _h, ...oo} = o;
+  if (how === 'flash' || how === 'auto' && (D < 1.8 || len < want && full > 0.32)) return flash(who, from, to, f0, f1, o);
+  const r = gait(who, 'run', from, to, f0, Math.min(f1, f0 + Math.round(want)), {...oo, powered: undefined}); return {...r, f1};
+}
+const LOW = {side: {hip: 0.28, fL: [0.13, 0, 0], fR: [-0.13, 0, 0], aR: [-0.6, 0.5, 0], aL: [-0.5, 0.5, 0], lean: 0.25, hd: -0.12}, front: {hip: 0.28, fL: [0.13, 0, 0], fR: [0.13, 0, 0], aR: [0.4, -0.5, 0], aL: [0.4, -0.5, 0], hy: -0.03, lean: 0.06, turn: 0.5, look: 0.4}} as Record<'side' | 'front', Partial<LabPose>>;
+const SLIDE = {side: {hip: 0.25, fL: [0.27, 0, 0], fR: [-0.25, 0, 0], aR: [-1.15, 0.2, 0], aL: [-0.95, 0.2, 0], lean: 0.32, hd: -0.2, sq: 0.96}, front: {hip: 0.24, fL: [0.27, 0, 0], fR: [0.27, 0, 0], aR: [1.05, 0.15, 0], aL: [1.05, 0.15, 0], hy: -0.045, sq: 0.94, turn: 0.5, look: 0.4}} as Record<'side' | 'front', Partial<LabPose>>;
+export type FlashOpts = MotionOpts & {hop?: number; gone?: number};   // hop = longest single step in metres (2.4), a longer way is a row of them; gone = frames out of sight (3)
+/** FLASH STEP: a dip, out of sight for 3 frames, there again low and sliding to a stop; a long way is several in a row, each a beat of its own. What belongs to him (an aura with onWho) shoots along the
+ *  line while he is gone. Afterimages and streaks: `...stepCues(clip)` in EFFECTS */
+export function flash(who: PersonP['who'], from: V3, to: V3, f0: number, f1: number, o: FlashOpts & Partial<GaitOpts> = {}): Clip {
+  const {hop = 2.4, gone = 3, step: _s, listen: _l, start: _a, stop: _b, expr2: _e, powered: _p, ...rest} = o, meta = facing(from, to, rest), view = (meta.view === 'auto' ? 'front' : meta.view) as Step['view'], key = view === 'side' ? 'side' as const : 'front' as const;
+  const D = Math.hypot(to[0] - from[0], to[2] - from[2]), n = Math.max(1, Math.ceil(D / hop)), need = 7 + gone + (n - 1) * (10 + gone) + 14, q = Math.min(1, (f1 - f0) / need), at = (k: number): V3 => from.map((v, i) => mix(v, to[i], k / n)) as V3;
+  const G = Array.from({length: n}, (_, i) => Math.round(f0 + q * (7 + i * (10 + gone)))), low = P(LOW[key]), land = P(SLIDE[key]), dirV: V3 = D ? [(to[0] - from[0]) / D, 0, (to[2] - from[2]) / D] : [1, 0, 0], side = Math.sign(dirV[0]) || 1;
+  const near = (f: number) => { const F = Math.floor(f + 0.5); let i = -1; while (i + 1 < n && G[i + 1] <= F) i++; return {F, i, t: i < 0 ? -1 : F - G[i]}; };
+  const pos = (f: number): V3 => { const {i, t, F} = near(f); if (i < 0) return from; if (t < gone) { const a = at(i), b = at(i + 1), u = gone > 1 ? t / (gone - 1) : 1; return   /* the way is made while nobody sees him: gate FLICKER */ a.map((v, j) => mix(v, b[j], u)) as V3; }
+    const s = 0.16 * Math.exp(-(F - G[i] - gone) / 2.5), e = at(i + 1); return [e[0] - dirV[0] * s, e[1], e[2] - dirV[2] * s]; };
+  const pose = (f: number): LabPose => { const {i, t} = near(f); if (i < 0) return mixPose(P({k: 0, turn: low.turn}), low, sm((f - f0) / Math.max(1, G[0] - f0))); if (t < gone) return {...low, hide: true};
+    const back = f - G[i] - gone, next = i + 1 < n; return next ? mixPose(land, low, sm((back - 3) / 5)) : back < 5 ? mixPose(land, {...land, hip: land.hip + 0.02, sq: 1}, sm(back / 5)) : mixPose({...land, hip: land.hip + 0.02, sq: 1}, P({k: 0, turn: land.turn}), sm((back - 5) / 11)); };
+  const events: FxEvent[] = G.flatMap((g, i): FxEvent[] => [{kind: 'dust', f: g, p: at(i), s: 0.8, dir: -side, n: 5}, {kind: 'dust', f: g + gone, p: at(i + 1), s: 0.7, dir: side, n: 4}, {kind: 'lines', f0: g, f1: g + gone, at: pos, dir: dirV, s: 1.4}]);
+  const steps = G.map((go, i): Step => ({who, go, gone, from: at(i), to: at(i + 1), view, dir: (meta.dir ?? side) as 1 | -1})); for (const s of steps) STEPS.set(`${who}|${s.go}|${s.from.map((x) => x.toFixed(2))}`, s);
+  return {...clip({who, f0, f1, ground: to[1], events, meta: () => ({expr: 'angry', ...meta}), pos, pose}), steps};
+}
+const STEPS = new Map<string, Step>();
+/** every flash step a clip has made so far, played or not (the gate looks which) */
+export const madeSteps = (): Step[] => [...STEPS.values()];
 export function gait(who: PersonP['who'], style: 'sneak' | 'walk' | 'run', from: V3, to: V3, f0: number, f1: number, o: GaitOpts = {}): Clip {
-  const {step, listen, start = true, stop = true, expr2, ...rest} = o, meta = facing(from, to, rest);
+  if (style === 'walk' && labOn()) { const lit = litAt(who, f0), how = o.powered ?? (lit && !lit.walk && fastWhenLit() ? 'auto' : undefined); if (how) return swift(who, from, to, f0, f1, o, how); if (o.powered === false) walksOnPurpose(who, f0, f1); }
+  const {step, powered: _p, hop: _h, listen, start = true, stop = true, expr2, ...rest} = o, meta = facing(from, to, rest);
   const D = Math.hypot(to[0] - from[0], to[2] - from[2]), at = (d: number): V3 => { const u = D ? d / D : 0; return [mix(from[0], to[0], u), mix(from[1], to[1], cl(u)), mix(from[2], to[2], u)]; };
   const base = {who, f0, f1, ground: to[1]};
   if (style === 'sneak') {

@@ -5,7 +5,7 @@ import {LEAD, PARTNER} from '../../engine/core/showcase';
 import {SHOT_REAL as R} from './timeline';
 import {GO, CLIPS} from './stage';
 /** the ground a move covers: the camera holds this, so a stretched arm and both ends of a dash are in the picture from the start */
-export const PROPS: Props = {lane: [[0.05, 0.7, 5], [1.2, 0.7, 0.2]], reach: [[0.05, 0.7, 5], [0.8, 0.7, 0.2]], aim: [[0, 0.85, 5], [1.1, 0.85, 0.2]]};
+export const PROPS: Props = {lane: [[0.05, 0.7, 5], [1.2, 0.7, 0.2]], reach: [[0.05, 0.7, 5], [0.8, 0.7, 0.2]], wide: [[-0.1, 0.7, 5], [1.5, 0.7, 0.2]], aim: [[0, 0.85, 5], [1.1, 0.85, 0.2]]};
 const hit = (go: number, amp: number) => ({t: go / 30, amp});
 export const TAKES: Take[] = [
   {name: 'poses', why: 'the side-view lookbook', keys: [K(R.poses, LEAD, 'WS', 0, 4, 36, {track: 60}), K(R.poses + 6, LEAD, 'WS', 12, 3, 36, {track: 60}), K(R.poses + 12, LEAD, 'WS', -10, 5, 36, {track: 60})]},
@@ -21,6 +21,7 @@ export const TAKES: Take[] = [
   {name: 'cast', why: 'a slow chant, a sudden release', keys: [K(R.cast, [LEAD, 'prop:reach'], 'FS', 0, 6, 40, {shake: hit(GO.cast, 20)})]},
   {name: 'stop', why: 'three blows that stop on something solid', keys: [K(R.stop, [LEAD, PARTNER], 'FS', 0, 5, 38)]},
   {name: 'aim', why: 'the arm finds the point', keys: [K(R.aim, [LEAD, 'prop:aim'], 'FS', 0, 3, 40)]},
+  {name: 'swift', why: 'a run, then two flash steps back', keys: [K(R.swift, 'prop:wide', 'FS', 0, 5, 40)]},
 ];
 export const KICKS: Kick[] = [...labKicks(...CLIPS)];
 export const WHIPS: Whip[] = [];
