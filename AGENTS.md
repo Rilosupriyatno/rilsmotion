@@ -8,3 +8,4 @@ This repo is the shared engine + recipe; channels live in their own projects (`n
 - Showcase acts (a `src/videos/_*` act that imports `core/showcase`) ship to every project: no cast ids in them, only `LEAD`, `PARTNER`, `CHILD` (`src/engine/core/showcase.ts`). Gate them after a change there. On main there are none yet; `_effectlab` and `_cameralab` arrive with branches `effectlab2` and `cameralab`.
 - With both labs off (`--props='{"looklab":false,"motionlab":false}'`) the picture must equal the plain engine.
 - No media in git. Ask before `--approve`, golden approvals or publishing.
+- Customer projects (made with new_project.sh) are separate repos that use only the published skill. Never edit them from here: a gap they hit is fixed here, in skill/ or src/engine/, and reaches them through update_engine. Talk to them only the way a user of the skill would.
