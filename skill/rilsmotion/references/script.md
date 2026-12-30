@@ -208,6 +208,9 @@ FAIL (exit 1): no question in the first 30 words, no table, half of the sentence
 (`Setelah reveal: ...` works too). Everything else warns: rewrite it, or say in the report why it stays.
 **Seconds.** The speed is measured on the voices this project has recorded in the same language (the test says on which acts), so it gets right with the first video. Before that it is a table value, and the test says how much longer the
 voice may turn out. A new narrator: `--wps`. One second of silence before the reveal is added; `episode.py pause` makes it real (`pipeline.md`, step 2), gate PULSE checks it.
+**SCENE** is recognised by `Mode: SCENE` in DESIGN.md, `--mode SCENE`, or by lines like `NARA (dry): "..."`. FAIL: more than two narrator sentences, dialogue under half of the lines, over 2 words/s in all, no wordless beat of 4 s, a speaker who is not in
+`NAMES` (`LEAD`, `PARTNER`, `CHILD` are known too), no question or challenge in 15 s, the reveal outside 60-88 %, no table or half of the lines without a tag, a score under its minimum, more than 18 s after the reveal without a reason. Everything else in section 7 warns,
+also a narrator who says what the `Picture` column shows, a hook with one of the `Reveal words`, and people who don't answer each other. The speed counts inside a line (`--wps`); between two lines it adds 0.5 s, or the silence you wrote.
 **Who is "he"?** A sentence that opens with he / she / ia / dia after a sentence that names two people, or that ends on somebody new, gets a warning: say the name. The names are `NAMES` in cast.ts; a title ("the thief") is not known to it, so read those sentences yourself.
 More words for your channel or language: `src/cast/script_words.json`, same shape as `src/engine/check/script_words.json`.
 **It counts, it does not judge.** Tags are your own claim, and a dull script can pass. The read-aloud and the share test are yours.
