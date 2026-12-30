@@ -74,7 +74,9 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
 ```
 
 ## Sets
-- Near the camera = 3D, far = 2D: a `Ring` backdrop plus dressing; a 2D card within 8 m of the lens fails DEPTH. People in the background are always rig extras (`kotaExtras` + `crowd: 'rig'` on the kota props), never painted crowds near the camera: next to the cast they look pasted on (gate CROWD). When a power move goes off, wrap them in `reactTo` (effect lab README, Bystanders).
+- Near the camera = 3D, far = 2D: a `Ring` backdrop plus dressing; a 2D card within 8 m of the lens fails DEPTH. People in the background are always rig extras (`kotaExtras` + `crowd: 'rig'` on the kota props), never painted crowds near the camera: next to the cast they look pasted on (gate CROWD).
+- Crowds: in `pasar`, `stasiun` and `gang` with `crowd: 'rig'`, `kotaExtras(k, f, taken, {count?, density?, at?})` fills the picture by itself: 14 people a beat in 9:16, 22 in 16:9, as far as they fit (a tight MS holds 5-9). It looks through the camera of the beat: whole faces, near / middle / far rows, nobody in front of the action. `density: 0.5` = a quiet street, 1.5 = packed. The project's `EXTRAS` come first, then 28 generated townsfolk (`chars/folk.ts`: children, old people, hats, glasses, clothes); a row `folk3` in cast.ts replaces one of them. They keep their places for one take; a cut may move them.
+- When a power move goes off, wrap them in `reactTo` (effect lab README, Bystanders).
 - Rich beats empty: textured floors, saturated walls, a landmark, dressing at several depths. Tables 0.55-0.7 m high (the cast is ~1.5 m).
 - Never two faces in one plane: keep 2 cm between them (z-fighting shimmers). Spin less than 0.15 rad per frame.
 - Interiors at night: TOD `'workshop'` with `MOOD` 0.12-0.25. More mood only darkens flat walls.

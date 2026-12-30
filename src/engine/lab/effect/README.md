@@ -92,15 +92,23 @@ An act that exports `MOTION_LAB = false` from its set must not use moves: the cu
 People in the background are rigs from `kotaExtras`, never painted crowds near the camera: a painted row cannot react and looks pasted on next to the cast.
 ```ts
 import {reactTo} from '../../engine/lab/effect/react';
-const kota: KotaProps = {scene: 'gang', crowd: 'rig'};                                 // no painted rows
+const kota: KotaProps = {scene: 'gang', crowd: 'rig'};                                 // no painted rows; steps behind the street, so the back rows are seen
 P.push(...reactTo(kotaExtras(kota, f, P.map((p) => p.who)), EFFECTS, f));              // after autoGaze(P, []), or the cast looks round at them
 ```
-They read the cues, nothing to time: they stare while a power gathers, and step back, lean away and cover up when a standing `beam`, `shock`, `sheet`, `bolt` or thick
-`aura` (`power` > 1) goes off within about 4 m. A beam and a thick aura keep blowing on them. Everybody has his own delay (up to `delay` 8 frames) and his own way to cover:
-arm over the eyes, hands up, ducking. Options: `strength` 1, `back` 0.35 m, `delay`, `seed`. Other spots: 4th argument of `kotaExtras`.
-- The colour on them comes from the same lights as on the cast; it reaches as far as the light's `range` (about 3-4 m).
-- `power` 2 fills a 9:16 frame: whoever stands behind the flame is hidden. Flying shots (`tail`) and slashes do not scare anybody.
-- Needs the motion lab. With `effectlab` or `motionlab` off they are plain extras.
+How many and where: `references/craft.md` in the skill (Crowds). The reaction is read from the cues, nothing to time. They stare while a power gathers (`charge`,
+`circle`, `crack`, thin `aura`), then step back, lean away and cover up:
+
+| cue | when it reaches him |
+|---|---|
+| `shock`, `sheet` (burst), `bolt`, thick `aura` (`power` > 1), standing `beam` | at once, a little later the further off he is; a beam and a thick aura keep blowing on him |
+| flying shot (`beam` with `tail`), flying `slash` | as it passes him; his eyes follow it |
+| `rush` (stretched punch, flash step), `ghost` (flash step) | with the wind; after a flash step they look from the old place to the new one |
+
+Full force up to about 4 m, gone at twice that; further off only the face reacts. Everybody has his own delay (up to `delay` 8 frames) and one of five poses: forearm over the
+eyes, hands up, ducking, face turned away, thrown off balance. Options: `strength` 1, `back` 0.35 m, `delay`, `seed`.
+- The colour on them comes from the same lights as on the cast, as far as the light's `range` (about 3-4 m): the front row takes it, the back rows hardly.
+- `power` 2 fills a 9:16 frame: whoever stands behind the flame is seen through it. A wider shot shows them better.
+- Needs the motion lab. With `effectlab` or `motionlab` off they stand and chat as usual.
 
 ## How it works
 One pass (`pass.ts`) between the lens blur and the tone curve. Effects live in their own transparent layer, hidden by the main depth buffer, so

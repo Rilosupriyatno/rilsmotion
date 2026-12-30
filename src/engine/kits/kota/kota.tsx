@@ -20,6 +20,9 @@ import {RumahSet, rumahSupports, type RumahProps} from './kotaRumah';
 import {AlunSet, Fireworks, type AlunScene, type AlunProps} from './kotaAlun';
 import type {PersonP} from '../../chars/rig';
 import {EXTRAS} from '@cast/cast';
+import {FORMAT} from '@story/format';
+import {FOLK} from '../../chars/folk';
+import {crowdLife, crowdSince, placeCrowd, type Zone} from '../../core/crowd';
 
 export type KotaScene = 'mall' | 'office' | 'home' | 'terrace' | 'roof' | 'harbor' | 'sky' | 'field' | TownScene | AlunScene;   // TownScene: kotaTown.tsx; AlunScene: kotaAlun.tsx
 export type KotaProps = {
@@ -222,16 +225,20 @@ const Crystal: React.FC<{p: V3; s?: number; rot?: number; melt?: number}> = ({p,
     </group>
   );
 };
-/** Background extras as real rig characters: per scene a
- *  few cast members at the edges of the set, each cycling idle -> look -> wave/talk on its own clock. Push them into the
- *  stage's people (P.push(...kotaExtras(k, f))) so every gate checks them too. With `crowd: 'rig'` the town scenes use spots a
- *  9:16 frame sees, in place of the painted rows; `at` = your own spots. They react to power moves through reactTo (lab/effect/react.ts). */
-export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], at?: V3[]): PersonP[] {   // taken: cast already on stage (no duplicates)
-  const near: Record<string, V3[]> = {
-    gang: [[-1.2, 0, 2.75], [1.2, 0, 2.8], [0.68, 0, 2.55]],
-    pasar: [[-1.3, 0, 2.7], [1.45, 0, 2.3], [0.8, 0, 2.0]],
-    stasiun: [[-1.35, 0, 2.9], [1.5, 0, 2.7], [0.9, 0, 2.5]],
-  };
+/** `crowd: 'rig'`: where people can stand in the town scenes (near to far; the far ones on the steps kotaTown draws) and what stands there already [x, z, radius] */
+const CROWD_AT: Partial<Record<KotaScene, {zones: Zone[]; avoid: [number, number, number][]}>> = {
+  gang: {zones: [{x: [-5, 5], z: [2.8, 4.3], share: 4}, {x: [-2.4, 2.6], z: [0.45, 2.0], y: 0.12, share: 5}, {x: [-2.3, 2.5], z: [-1.3, -0.5], y: 0.25, share: 4}, {x: [-7, 7], z: [-2.8, -2.0], y: 0.5, share: 4}, {x: [-7, 7], z: [-4.6, -3.5], y: 0.75, share: 4}, {x: [-3, 3], z: [4.4, 5.6], share: 1}], avoid: [[-2.2, 1.2, 0.3], [2.4, 1.3, 0.3]]},
+  pasar: {zones: [{x: [-5, 5], z: [2.4, 4.3], share: 4}, {x: [-6, 6], z: [0.4, 2.0], share: 5}, {x: [-6, 6], z: [-1.3, -0.5], y: 0.25, share: 4}, {x: [-7, 7], z: [-2.8, -2.0], y: 0.5, share: 4}, {x: [-7, 7], z: [-4.0, -3.5], y: 0.75, share: 3}, {x: [-3, 3], z: [4.4, 5.6], share: 1}], avoid: [[-3.6, 2.6, 1.1], [-7.4, 1.4, 1.1], [3.4, 2.8, 1.1], [7.6, 1.6, 1.1], [-5.6, 4.4, 0.5], [5.6, 4.6, 0.5], [-1.4, 0.6, 0.5]]},
+  stasiun: {zones: [{x: [-5, 5], z: [3.1, 4.3], share: 4}, {x: [-6, 6], z: [1.9, 2.9], share: 5}, {x: [-3, 3], z: [4.4, 5.6], share: 1}], avoid: [[-3.6, 3.4, 0.95], [4.2, 3.4, 0.95], [-5.6, 4.2, 0.3], [6, 4.4, 0.3], [-6, 2.6, 0.1], [-2, 2.6, 0.1], [2, 2.6, 0.1], [6, 2.6, 0.1]]},
+};
+export type ExtrasO = {count?: number; density?: number; at?: V3[]};   // count = people per beat (14 in 9:16, 22 in 16:9) as far as they fit; density multiplies it (0.5 quiet, 1.5 packed); at = your own spots
+/** Background people as real rig characters, for every gate to check: P.push(...kotaExtras(k, f, P.map((p) => p.who))).
+ *  Town scenes with `crowd: 'rig'`: a crowd placed through the camera of the beat (core/crowd.ts), the cast's EXTRAS first, then the generated
+ *  townsfolk (chars/folk.ts). Everywhere else: a few of EXTRAS at the edges of the set, as before. They react to power moves through reactTo. */
+export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o: ExtrasO = {}): PersonP[] {   // taken: cast already on stage (no duplicates)
+  const C = k.crowd === 'rig' ? CROWD_AT[k.scene] : undefined, ids = [...EXTRAS, ...FOLK] as string[];
+  if (k.crowd === 'rig' && o.at) return crowdLife({spots: ids.filter((w) => !taken.includes(w)).slice(0, o.at.length).map((who, i) => ({who, p: o.at![i]})), focus: [0, 1, 5], start: crowdSince(f)}, f);
+  if (C) return crowdLife(placeCrowd(f, k.scene, ids, Math.round((o.count ?? (FORMAT === '16x9' ? 22 : 14)) * (o.density ?? 1)), C.zones, C.avoid), f).filter((p) => !taken.includes(p.who));
   const spots: Record<string, V3[]> = {
     mall: [[-5.4, 0, 3.6], [-4.6, 0, 3.1], [-3.9, 0, 3.8], [5.2, 0, 3.4], [5.9, 0, 2.9], [4.5, 0, 3.0]],
     terrace: [[5.4, 0, 3.8], [6.0, 0, 3.3]],
@@ -242,9 +249,8 @@ export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], at?: V
     field: [[-4.8, 0, 3.6], [-5.4, 0, 3.2], [4.6, 0, 3.4], [5.3, 0, 3.0]],
   };
   const acts: [string, string][] = [['idle', 'neutral'], ['lookSide', 'happy'], ['wave', 'happy'], ['talk', 'smirk'], ['idle', 'happy'], ['shrug', 'neutral']];
-  const S = at ?? (k.crowd === 'rig' ? near[k.scene] : undefined) ?? spots[k.scene] ?? [];
-  return EXTRAS.filter((who) => !taken.includes(who)).slice(0, S.length).map((who, i) => {
-    const p = S[i];
+  return EXTRAS.filter((who) => !taken.includes(who)).slice(0, (spots[k.scene] ?? []).length).map((who, i) => {
+    const p = spots[k.scene][i];
     const per = 95 + i * 17, ph = Math.floor((f + i * 41) / per), a = acts[(ph + i) % acts.length];
     const lf = (f + i * 41) % per;
     return {who, p, act: a[0] as any, expr: a[1] as any, lf, k: Math.min(1, lf / 8), from: {act: acts[(ph + i + acts.length - 1) % acts.length][0] as any}, gaze: [0, 1.4, 5.5] as V3, talk: a[0] === 'talk'};

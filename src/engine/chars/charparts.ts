@@ -2,9 +2,11 @@
 // texture (cached by key) and mounted on an alpha-tested plane by rig.tsx. Units are metres; canvas drawings use a
 // y-DOWN frame whose origin is the part's pivot (anchor).
 import * as THREE from 'three';
-import {LOOKS, SHAPES, paintExtra, type Who} from '@cast/cast';
+import * as CAST from '@cast/cast';
+import {paintExtra, type Who} from '@cast/cast';
+import {FOLK_LOOKS, FOLK_SHAPES} from './folk';
 import {INK_COLOUR, LINE, FACE_COLOUR} from '@style/style';
-import type {Look, PaintKit, View} from './types';
+import type {Look, PaintKit, Shape, View} from './types';
 export const INK = INK_COLOUR.lite;
 
 // ---------- skeleton (metres, adult, before Look.scale) ----------
@@ -30,7 +32,8 @@ const LIMB_INK = LINE.limbOutline;                // limb/hand/foot outline (was
 
 // The cast is the project's: who exists, how they look and their head shapes live in src/cast/cast.ts
 export type {Who} from '@cast/cast';
-export {LOOKS, SHAPES} from '@cast/cast';
+/** the cast's rows, over the generated townsfolk (folk.ts) */
+export const LOOKS: Record<Who, Look> = {...FOLK_LOOKS, ...CAST.LOOKS}, SHAPES: Record<Who, Shape> = {...FOLK_SHAPES, ...CAST.SHAPES};
 export type {View, Look} from './types';
 type Pt = [number, number];
 /** filled brush stroke along a quadratic curve p0-c-p1 with width w0 -> wm (middle) -> w1 (pointed or blunt ends) */
