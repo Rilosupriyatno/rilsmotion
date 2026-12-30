@@ -1,6 +1,6 @@
 // Ships with the engine: update_engine.py keeps it current. Don't edit it in a project; copy it under another name.
 // EFFECT LAB showcase staging: one beat per effect (engine/lab/effect/README.md), then all nine in one power move, then seven power moves with their own bodies (moves.ts), first from the side,
-// then turned to the camera by somebody else. Last: a run into a flash step, and an aura that goes with her through a walk and a cut.
+// then turned to the camera by somebody else. Last: a run into a flash step, and an aura that goes with her through a flash step, cuts and a run.
 import {TOTAL, shotAt} from '../../engine/core/clock';
 import {autoGaze} from '../../engine/core/staging';
 import {CHILD, LEAD, LEAD_K, PARTNER, PARTNER_K} from '../../engine/core/showcase';
@@ -9,10 +9,10 @@ import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
 import {kotaExtras, type KotaProps} from '../../engine/kits/kota/kota';
 import {type Cue, windUp} from '../../engine/lab/effect/cues';
-import {beamMove, flashMove, powerMove, punchMove, sealMove, slashMove, spellMove} from '../../engine/lab/effect/moves';
+import {beamMove, flashMove, powerMove, punchMove, sealMove, slashMove, spellMove, stepCues} from '../../engine/lab/effect/moves';
 import type {Extras} from '../../engine/core/crowd';
 import {reactTo} from '../../engine/lab/effect/react';
-import {chain, gait} from '../../engine/lab/motion/clips';
+import {chain, type FxEvent, gait} from '../../engine/lab/motion/clips';
 import {handAt, pose} from '../../engine/lab/motion/moves';
 import {SHOT_START as S} from './timeline';
 import {SLAB, WALL} from './solids';
@@ -38,9 +38,12 @@ const M = {
 type MoveName = keyof typeof M;
 // a run that ends in a flash step: it stops where the step begins, at full speed (stop: false), `ante` frames before `go`, and hands its last pose over (lead)
 const FROM: V = [-0.2, 0, 5], RUN = gait(LEAD, 'run', [-2.6, 0, 5], FROM, S.dash + 2, GO.dash - 4, {start: false, stop: false, expr: 'angry'}), STEP = flashMove({who: LEAD, from: FROM, to: [0.75, 0, 5], go: GO.dash, ante: 4, lead: RUN, color: VIOLET});
-// she powers up, walks off and hits the wall, alight all the way: `keep` names the end, and one take holds both beats. The last beat is a hard cut: same flame, same phase
-const UP: V = [-0.85, 0, 5], GOAL: V = [WALL.x - 0.62 * LEAD_K, 0, 5], ALIGHT = powerMove({who: LEAD, p: UP, f0: S.keep + 6, go: GO.keep, end: S.door - 16, keep: S.after + 60, color: FIRE});
-const HIT = chain(gait(LEAD, 'walk', UP, GOAL, S.door, S.door + 46, {expr: 'angry'}), pose(LEAD, GOAL, S.door + 46, [{to: 'chamber', ease: 'ease', in: 8, hold: 5}, {to: 'punch', in: 2, hold: 60, mark: 'hit', dust: 0.6}], {dir: 1})), TOUCH = S.door + 61;
+// she powers up, is at the wall in a flash step and hits it, alight all the way: `keep` names the end, and one take holds both beats. Then a hard cut: same flame, same phase. The gaits say 'walk':
+// somebody who burns does not stroll, so it becomes a flash step (short way), a run (room for one) or a row of flash steps (asked for)
+const UP: V = [-0.85, 0, 5], GOAL: V = [WALL.x - 0.62 * LEAD_K, 0, 5], ALIGHT = powerMove({who: LEAD, p: UP, f0: S.keep + 6, go: GO.keep, end: S.door - 16, keep: S.blink + 64, color: FIRE});
+const HIT = chain(gait(LEAD, 'walk', UP, GOAL, S.door + 14, S.door + 46, {expr: 'angry'}), pose(LEAD, GOAL, S.door + 46, [{to: 'chamber', ease: 'ease', in: 8, hold: 5}, {to: 'punch', in: 2, hold: 60, mark: 'hit', dust: 0.6}], {dir: 1})), TOUCH = S.door + 61;
+const HUNT = gait(LEAD, 'walk', [-2.6, 0, 5], [2.0, 0, 5], S.hunt, S.hunt + 66, {expr: 'angry', start: false}), BLINK = gait(LEAD, 'walk', [-1.4, 0, 4.4], [1.05, 0, 5.1], S.blink + 8, S.blink + 60, {powered: 'flash', hop: 1.5});
+export const FX_EVENTS: FxEvent[] = [...HUNT.events, ...BLINK.events];   // dust and streaks of the gaits (LabFx in set.tsx)
 const PLACE: Partial<Record<MoveName, V>> = {beam: [-0.75, 0, 5], slash: [-0.5, 0, 5], spell: [-0.6, 0, 5], punch: [-0.6, 0, 5], beam2: [-0.3, 0, 5], slash2: [-0.2, 0, 5], spell2: [-0.2, 0, 5], punch2: [-0.15, 0, 5]};
 /** why anybody else is here: a move is as strong as the people who see it think it is */
 const SEEN: Extras = {why: 'witnesses: their fright shows how strong the move is', count: 3};
@@ -91,7 +94,7 @@ export const EFFECTS: Cue[] = [
   {kind: 'burn', f0: GO.all + 4, f1: S.all + 150, at: [0.85, 0, 4.6], radius: 0.5, color: BLUE, seed: 8},
   {kind: 'frost', f0: GO.all + 8, f1: S.all + 150, at: [0, 0, 5.2], radius: 1.9, grow: 50, fade: 24, color: ICE},
   // the power moves
-  ...Object.values(M).flatMap((m) => m.cues).map((c): Cue => ({...c, cut: 'ok'})), ...STEP.cues, ...ALIGHT.cues,   // cut: 'ok' = the beats are separate demonstrations, a story keeps its flame (see ALIGHT)
+  ...Object.values(M).flatMap((m) => m.cues).map((c): Cue => ({...c, cut: 'ok'})), ...STEP.cues, ...ALIGHT.cues, ...stepCues([HIT, HUNT, BLINK]),   // cut: 'ok' = the beats are separate demonstrations, a story keeps its flame (see ALIGHT)
   {kind: 'shock', f0: TOUCH, f1: TOUCH + 24, at: handAt(HIT, 'R'), n: [-1, 0, 0.35], color: FIRE, radius: 0.9, amp: 26},   // the ring stands at the fist, not on the ground
 ];
 export function stage(f: number): Stage {
@@ -103,6 +106,8 @@ export function stage(f: number): Stage {
     case 'dash': P.push(f < RUN.f1 ? (RUN.at(f) as PersonP) : ({who: LEAD, act: 'idle', view: 'side', dir: 1, ...STEP.body(f)} as PersonP)); break;
     case 'keep': P.push({who: LEAD, p: UP, act: 'idle', view: 'front', dir: 1, ...ALIGHT.body(f)} as PersonP); break;
     case 'door': case 'after': P.push(HIT.at(f) as PersonP); break;
+    case 'hunt': P.push(HUNT.at(f) as PersonP); break;
+    case 'blink': P.push(BLINK.at(f) as PersonP); break;
     case 'antic': P.push(power(LEAD, GO.antic, 12)); break;
     case 'shock': P.push(power(LEAD, GO.shock, 2)); break;
     case 'flip': P.push({who: LEAD, p: [-0.75, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [16, 'lookSide', 'worried']])}); break;

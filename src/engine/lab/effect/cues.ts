@@ -21,7 +21,7 @@ export type Light = Base & {kind: 'light'; i?: number; range?: number; back?: bo
 export type Decal = Base & {kind: 'burn' | 'frost' | 'crack'; radius?: number; n?: V3; grow?: number; fade?: number; hot?: number};   // n = surface normal; grow / fade / hot in frames
 export type Bolt = Base & {kind: 'bolt'; to: At; width?: number; jag?: number; branches?: number};
 /** power: 0-1 fades the coat; 1-2.5 thickens it (anime power-up), 1 and below draw exactly the plain coat */
-export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number; strands?: number; motes?: number; attack?: number; release?: number; clear?: number};   // clear 0..1: the inside of a thick coat (power > 1) lets people behind it through, the rim stays
+export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number; strands?: number; motes?: number; attack?: number; release?: number; clear?: number; walk?: 'ok'};   // walk: 'ok' = he may walk while it burns (the gate says nothing); clear 0..1: the inside of a thick coat (power > 1) lets people behind it through, the rim stays
 export type Flow = Base & {kind: 'flow'; n?: number; len?: number; radius?: number; rise?: number; width?: number};   // free curl-noise ribbons round a point
 export type Haze = Base & {kind: 'haze'; radius?: number; amp?: number; attack?: number; release?: number};   // amp = px
 export type Dim = Base & {kind: 'dim'; k?: number; attack?: number; release?: number};

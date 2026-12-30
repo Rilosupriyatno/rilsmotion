@@ -9,7 +9,8 @@ import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
 import type {KotaProps} from '../../engine/kits/kota/kota';
 import type {Cue} from '../../engine/lab/effect/cues';
-import type {Clip, FxEvent} from '../../engine/lab/motion/clips';
+import {stepCues} from '../../engine/lab/effect/moves';
+import {flash, gait, type Clip, type FxEvent} from '../../engine/lab/motion/clips';
 import {beamMove, powerUp, punchCombo, sealsCast, slashDash, stretchPunch, handAt, hitReact, casting, gesture, lookbook, type Gesture, type MoveClip, type PoseName} from '../../engine/lab/motion/moves';
 import {SHOT_START as S} from './timeline';
 export {TOTAL, shotAt};
@@ -38,13 +39,14 @@ export const M = {
   slash: slashDash(LEAD, [-0.95, 0, 5], S.slash + 6, {dist: 1.4}),
   stretch: stretchPunch(LEAD, [-0.75, 0, 5], S.stretch + 6),
   duelA: punchCombo(PARTNER, [-0.75, 0, 5], S.duel + 6, {recover: false}),
+  swift: [gait(LEAD, 'walk', [-2.4, 0, 5], [1.0, 0, 5], S.swift + 4, S.swift + 58, {powered: 'run', expr: 'angry'}), flash(LEAD, [1.0, 0, 5], [-1.0, 0, 5], S.swift + 64, S.swift + 100, {hop: 1.1})],   // what a powered-up person does instead of walking
   duelB: undefined as unknown as MoveClip,
   cast: casting(LEAD, [-0.2, 0, 5], S.cast + 6, {chant: 54}),
   stop: punchCombo(LEAD, [-0.5, 0, 5], S.stop + 6, {target: [0.23, 0.62, 5], tempo: 1.3}),          // the apron of the partner is the solid thing: no fist goes past it
   aim: AIM.map((q, i) => gesture(LEAD, C, S.aim + 8 + i * 56, 'point', {target: q, freeze: 34, expr: 'neutral'})),
 };
 M.duelB = hitReact(LEAD, [0.0, 0, 5], M.duelA.marks.hit1, {dir: -1, force: 0.8});
-export const CLIPS: Clip[] = [M.poses, M.front, ...M.talk, M.beam, M.power, M.combo, M.seals, M.slash, M.stretch, M.duelA, M.duelB, M.cast, M.stop, ...M.aim];
+export const CLIPS: Clip[] = [M.poses, M.front, ...M.talk, M.beam, M.power, M.combo, M.seals, M.slash, M.stretch, M.duelA, M.duelB, M.cast, M.stop, ...M.aim, ...M.swift];
 export const FX_EVENTS: FxEvent[] = CLIPS.flatMap((c) => c.events);
 /** release / impact frames, for the camera shakes in takes.ts */
 export const GO = {beam: M.beam.hit, power: M.power.hit, combo: M.combo.hit, seals: M.seals.hit, slash: M.slash.marks.slash, stretch: M.stretch.hit, duel: M.duelA.marks.hit1, cast: M.cast.hit};
@@ -64,6 +66,7 @@ export const EFFECTS: Cue[] = ([
   {kind: 'flow', f0: M.cast.marks.chant + 6, f1: GO.cast + 20, at: [at(M.cast)[0], 0.2, 5], color: VIOLET, n: 10, radius: 0.9 * K},
   {kind: 'light', f0: GO.cast, f1: GO.cast + 26, at: handAt(M.cast, 'R', [0.1 * K, 0, 0.1]), color: VIOLET, i: 1.9, orb: 0.08 * K, attack: 1, release: 14},
   ...AIM.map((q, i): Cue => ({kind: 'light', f0: S.aim + 4 + i * 56, f1: S.aim + 56 + i * 56, at: q, color: GOLD, i: 0.8, range: 1.2, orb: 0.07, attack: 4, release: 6})),
+  ...stepCues(M.swift, {color: VIOLET}),
 ] as Cue[]).map((c) => ({...c, body: true}));
 
 const live = (c: Clip, f: number, a: number, b: number) => (f >= a && f < b ? [c.at(f) as PersonP] : []);
@@ -82,6 +85,7 @@ export function stage(f: number): Stage {
     case 'duel': P.push(M.duelA.at(f), M.duelB.at(f)); break;
     case 'stop': P.push(M.stop.at(f), {who: PARTNER, p: [0.42, 0, 5], view: 'side', dir: -1, act: 'cross', expr: 'neutral'}); break;
     case 'aim': P.push((M.aim.find((g, i) => f < (M.aim[i + 1]?.f0 ?? 1e9)) ?? M.aim[0]).at(f) as PersonP); break;
+    case 'swift': P.push(M.swift[f < M.swift[1].f0 ? 0 : 1].at(f) as PersonP); break;
     default: P.push(M.cast.at(f));
   }
   autoGaze(P, []);

@@ -64,6 +64,7 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
 - One continuous take per beat, a new key every 2-4 s, each with a reason. Push in (MCU, `push` 1.08-1.1) on accusations and punchlines.
 - **Power-up and the action after it = one take.** While somebody is alight, prefer a camera move to a hard cut: follow him, orbit, `truck`, `pushIn`, a whip with a `ramp`. A take may run over several story beats: leave the next beat out of `TAKES` and give
   this one a key at its start. If it must cut, the aura goes on in the next shot (`keep`, `src/engine/lab/effect/README.md`, "Through a cut"). Gate `effect` names a cut that puts it out.
+  While alight he runs or flash-steps, he does not walk (`POWERED_MOVE = 'fast'` in format.ts; `src/engine/lab/motion/README.md`, "Powered up").
 - `whip` changes sides, `dolly` goes to one subject, `pullpush` reveals a pair, `arc` stays within one side. Short inserts: a hard cut
   `{smooth: 0, lead: 0, dur: 0}`.
 - Experimental, opt-in per key: `shake`, `handheld`, `truck` (parallax), `ramp` (speed ramp on a whip), `pushIn`, `dollyZoom`, `rack` (focus pull). One per beat at most, each with a reason. Numbers and limits: `src/engine/lab/camera/README.md`; showcase: `VIDEO=_cameralab`.
