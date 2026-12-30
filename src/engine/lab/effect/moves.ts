@@ -197,7 +197,7 @@ export function sealMove(o: MoveO & SealO & {keep?: number; clear?: number}): Mo
   return {body: b, cues: lit([
     {kind: 'dim', f0, f1: Math.max(go + 40, o.keep ?? 0), at: p, k: o.dim ?? 0.75, attack: 24},
     // a beat of light behind every sign: it sets the dark outline off and gives the change a rhythm
-    ...Array.from({length: n}, (_, i): Cue => { const a = Math.round(f0 + 8 + i * st); return {kind: 'light', f0: a, f1: Math.round(a + Math.min(st, 8)), at: add(mid(a + 1), [0, 0, 0.75]), color, i: 0.5 + 0.6 * i / n, range: 2, attack: 1, release: 6}; }),
+    ...Array.from({length: n}, (_, i): Cue => { const a = Math.round(f0 + 8 + i * st); return {kind: 'light', f0: a, f1: Math.round(a + Math.min(st, 8)), at: add(mid(a + 1), [0, 0, 0.75]), color, i: 0.5 + 0.6 * i / n, range: 2, attack: 1, release: 6, sound: 'seal'}; }),
     {kind: 'aura', f0: f0 + 20, f1: go, at: p, color, power: 0.7, w: 1.7 * S, h: 1.9 * S, attack: 40, release: 2},
     {kind: 'aura', f0: go + 2, f1: Math.max(go + 40, o.keep ?? 0), at: o.keep ? onWho(who) : p, color, power: 1.6, w: 1.9 * S, h: 2.4 * S, attack: 3, release: 14, clear: o.clear},
     {kind: 'sheet', f0: go + 1, f1: go + 33, at: add(p, [0, 0.75 * S, -0.6]), color, size: 2.8 * S},

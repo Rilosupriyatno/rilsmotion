@@ -4,9 +4,11 @@
 //   effect (soft)  an opaque effect in front of a framed face for >= 12 frames; lights that add up to a washed-out face for >= 12 frames
 //                  a camera cut that breaks an effect: a flame or a gathering power that ends at the cut although the person is still there, or anything that stays
 //                  behind at the old place while he is somewhere else after the cut. `cut: 'ok'` on the cue = meant; an extra behind a thick aura for >= 12 frames
+//                  an aura or a power move in a shot without any sound (sound.json has no `power`; lab/sound/README.md)
 //   MOVE   (hard)  a beam or charge of a power move that starts away from every hand (> 0.35 m at body scale 1)
 //   move   (soft)  a framed person in a power move whose head, hand or stretched fist is outside the picture for >= 6 frames. The other gates and the
 //                  camera see the act's own pose, not the lab pose; this one asks the skeleton the picture is drawn with (lab/motion/joints.ts)
+import {existsSync, readFileSync} from 'fs';
 import * as THREE from 'three';
 import * as STAGE from '@story/stage';
 import {applyCam, ASPECT, camAt, charPts, framedWho, setupAt, storyF} from '../camera/camera';
@@ -19,6 +21,9 @@ import {viewOf} from '../camera/camera';
 import type {LabPerson} from '../lab/motion/clips';
 import {labOn} from '../lab/motion/flag';
 import {labPts} from '../lab/motion/joints';
+
+import {audible} from '../lab/sound/cues';
+import {actId} from './check_livelook';
 
 type Issue = {kind: string; key: string; f: number; msg: string};
 /** what is drawn round somebody for as long as his power is on: it belongs to him, so a cut may not end it */
@@ -39,6 +44,16 @@ function brokenByCuts(E: Cue[]): Issue[] {
   }
   return out;
 }
+/** a power nobody hears: the act has a sound.json, it says nothing about `power`, and nothing sounds in the shot of the release */
+function silentPower(E: Cue[]): Issue[] {
+  const p = `src/videos/${actId()}/sound.json`; if (!existsSync(p)) return [];
+  const J = JSON.parse(readFileSync(p, 'utf8')) as {power?: unknown; sfx?: [string, ...unknown[]][]}; if (J.power !== undefined) return [];
+  const heard = new Set((J.sfx ?? []).map((s) => s[0])), mute = new Map<string, {f: number; kinds: Set<string>}>(), quiet = audible(E);
+  for (let fr = 0; fr < TOTAL; fr++) { const f = storyF(fr / 30), shot = setupAt(fr / 30).shot; if (heard.has(shot)) continue;
+    for (const c of quiet) if (f >= c.f0 && f < c.f0 + 1) { const m = mute.get(shot) ?? {f: fr, kinds: new Set<string>()}; m.kinds.add(c.kind); mute.set(shot, m); } }
+  if (!mute.size) return []; const [first] = mute.values(), list = [...mute].map(([shot, m]) => `'${shot}' (${[...m.kinds].join(', ')})`);
+  return [{kind: 'effect', key: [...mute.keys()][0], f: first.f, msg: `powers without a sound in ${list.slice(0, 4).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more shots` : ''}: "power": true in sound.json lets them sound on their own frames ("power": false = meant)`}];
+}
 const WASH = 2.6;   // summed light strength on a face above which its drawing turns to flat colour
 export function effectIssues(): Issue[] {
   const E = (STAGE as {EFFECTS?: Cue[]}).EFFECTS, out: Issue[] = []; if (!E?.length || !effectOn()) return out;
@@ -46,7 +61,7 @@ export function effectIssues(): Issue[] {
   for (const c of E) if (!(c.f1 > c.f0)) hard(c.f0, `${c.kind} ends (${c.f1}) before it starts (${c.f0})`);
   const hits = E.filter((c) => c.kind === 'shock' && c.impact).map((c) => c.f0).sort((a, b) => a - b);
   hits.forEach((f, i) => { if (i && f - hits[i - 1] < 10) hard(f, `impact frames ${Math.round(f - hits[i - 1])} frames apart (min 10): that strobes`); });
-  out.push(...brokenByCuts(E));
+  out.push(...brokenByCuts(E), ...silentPower(E));
   const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), runs = new Map<string, Issue[]>(), full = new Set<string>(), eye = new THREE.Vector3();
   const soft = (key: string, f: number, id: string, msg: string, kind = 'effect') => { const k = key + id; if (!runs.has(k)) runs.set(k, []); runs.get(k)!.push({kind, key, f, msg}); };
   for (let fr = 0; fr < TOTAL; fr++) {

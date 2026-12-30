@@ -87,6 +87,7 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
 
 ## Sound (`sound.json` -> `sound.py`)
 Mood per shot (`calm mystery tense chaos reveal win silent`), `breaks` before the reveal, an effect on every gag. Voice -14 LUFS / -1.5 dBTP; mix -14 to -15 LUFS.
+`"power": true` when the act has an aura or a power move: they sound on their own frames (src/engine/lab/sound/README.md); don't place those by hand. `sound.py --list <word>` finds a sound.
 Cue words must exist in their shot. An agent cannot hear: the user judges the sound.
 
 ## Packaging
