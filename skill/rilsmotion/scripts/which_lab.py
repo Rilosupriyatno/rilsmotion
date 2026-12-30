@@ -25,7 +25,7 @@ LABS = {
     'kitlab': ([E + 'kits/', D + 'catalogue.py'], SHOWCASES, ['stills of every act that uses the kit; flicker.py on a render (z-fighting)', 'a changed or new asset: python3 src/engine/tools/catalogue.py']),
     'looklab': ([E + 'look/', E + 'lab/look/'], SHOWCASES, [PLAIN, 'look_check.py and flicker.py on a render', GOLDEN]),
     'effectlab': ([E + 'lab/effect/', C + 'check_effect'], ['_effectlab', '_movelab'], []),
-    'soundlab': ([E + 'lab/sound/', D + 'tts.py', D + 'sound.py', D + 'sfx_lib.json', D + 'power_cues.ts', D + 'fw_transcribe.py'], ['_effectlab'],
+    'soundlab': ([E + 'lab/sound/', D + 'tts.py', D + 'scene.py', D + 'sound.py', D + 'sfx_lib.json', D + 'power_cues.ts', D + 'fw_transcribe.py'], ['_effectlab'],
                  ['python3 src/engine/tools/sound.py demo_short out/demo_sound, and _effectlab out/effectlab_sound (power sounds); the user judges by ear']),
     'scriptlab': ([C + 'check_script', C + 'script_words.json', S + 'references/script.md'], [],
                   ['npx tsx src/engine/check/check_script.ts src/videos/demo_short/script_marked.txt']),

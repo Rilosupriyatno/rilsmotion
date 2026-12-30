@@ -52,7 +52,7 @@ The *director* is a strong subagent (Opus) that writes and builds; the *producer
 | # | Who | Long episode (16:9, 8-10 min, 5 acts) | Short (9:16, usually 35-60 s, 1 act) | Done when |
 |---|---|---|---|---|
 | 1 | director | `briefs/long_01_design_script.md` | `briefs/short_01_design_script.md` | `SCRIPT TEST: PASS`, ⏸ user approves script + design |
-| 2 | producer | one TTS call, whisper, align, split per act, timeline | one TTS call, whisper, align, timeline `--tail 4` | timeline.ts written |
+| 2 | producer | one TTS call, whisper, align, split per act, timeline. SCENE: `scene.py` per act | one TTS call, whisper, align, timeline `--tail 4`. SCENE: `scene.py`, one call per line, each character's own voice | timeline.ts written |
 | 3 | director | `briefs/long_02_cast_sets_props.md` -> ASSETS.md | (inside step 4) | ⏸ lineup + set stills approved |
 | 4 | director | `briefs/long_03_act.md` x5, in parallel | `briefs/short_02_build.md` | `GATES: PASS hard=0`, stills looked at |
 | 5 | producer | engine update, golden, mix, HD render, mux, sheet, flicker, LOOK; join; srt + chapters; thumbnail | same, one act | all PASS, sheets opened |
@@ -63,7 +63,8 @@ Commands: `references/pipeline.md`. Writing the script: `references/script.md`; 
 **Filling a brief:** `python3 <skill>/scripts/fill_brief.py <brief> video-profile.md KEY=VALUE ... > briefs/<code>_<brief>.md`. Run it in the
 project root. It fails on a missing required profile key, a key left open, a profile outside the project root, an open `render_host` / `pc_root` or a `quality_bar` act that is not there, so a half-filled brief is never
 sent; a key the template does not know is only a warning (typo?). Start the subagent with "Read and carry out your full brief at <path>
-exactly as written, then return its report." Keys on top of the profile:
+exactly as written, then return its report." `mode=SCENE` (or `NARRATOR`) as an argument decides the mode for this video; with SCENE it stops until every character in `NAMES` has a TTS voice (`voices:` in the profile): ask the user, don't pick them yourself. `voices: none` = one narrator, no question.
+Keys on top of the profile:
 - `short_01`: `user_words` (verbatim), `video_folder`, `short_code`, `air_date`, `not_repeat`, `avoid_paths`
 - `short_02`: `act_id`, `video_folder`, `short_code`, `voice_secs`, `shot_count`
 - `long_01`: `user_words`, `video_folder`, `air_date`, `not_repeat`, `avoid_paths`

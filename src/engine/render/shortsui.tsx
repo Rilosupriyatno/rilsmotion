@@ -1,5 +1,6 @@
 // SHORTS UI (engine, opt-in per act): the caption overlay for 9:16 Shorts.
 // - PopCaption: 1-3 word chunks, big heavy white with a dark outline, one key word in yellow, a short pop on every swap.
+//   SCENE mode (timeline.ts has SPEAK): each speaker has a colour of their own; conf.speakers = {nara: '#7fd8ff', narrator: '#fff'} sets them.
 // - Pills: top-centre capsules - a state badge (e.g. WAKTU BERHENTI) and numbered steps with a toggle dot (1/3 KELUAR ...).
 // An act opts in by exporting `SHORTS_UI = {hilite: [...]}` from its set.tsx and returning `ui` from stage(); acts that do not
 // export it render exactly as before (the classic Caption in Video.tsx).
@@ -8,15 +9,17 @@ import React from 'react';
 export type ShortsPill = {text: string; on?: boolean; k?: number; hot?: boolean};
 export type ShortsBadge = {text: string; color?: string; k?: number};
 export type ShortsUIP = {badge?: ShortsBadge; pills?: ShortsPill[]};
-export type ShortsUIConf = {hilite?: string[]; top?: (f: number) => number};   // top: caption centre, share of the height (default 0.68), to keep it off a face
+export type ShortsUIConf = {hilite?: string[]; top?: (f: number) => number; speakers?: Record<string, string>};   // speakers: name as in the script (lower case) -> caption colour, SCENE mode; top: caption centre, share of the height (default 0.68), to keep it off a face
 
 const INK = '#1a1430';
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9']/g, '');
+/** colours for the speakers of a SCENE, in the order they first talk */
+const VOICES = ['#ffd23f', '#7fd8ff', '#ff9db0', '#a8f08a', '#d0a8ff', '#ffb45e'];
 const pop = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : 1 - Math.pow(1 - x, 3));
 
 /** chunked captions; `hilite` = words (any case/punctuation) that turn yellow; else the longest word >= 6 letters in the chunk */
-export const PopCaption: React.FC<{f: number; width: number; height: number; words: [string, number, number][]; caps: [number, number][]; conf: ShortsUIConf}> =
-  ({f, width, height, words, caps, conf}) => {
+export const PopCaption: React.FC<{f: number; width: number; height: number; words: [string, number, number][]; caps: [number, number][]; conf: ShortsUIConf; speak?: [string, number, number][]}> =
+  ({f, width, height, words, caps, conf, speak}) => {
     const t = f / 30; let ci = -1;
     for (let i = 0; i < caps.length; i++) if (words[caps[i][0]][1] <= t) ci = i;
     if (ci < 0) return null;
@@ -25,13 +28,15 @@ export const PopCaption: React.FC<{f: number; width: number; height: number; wor
     const ws = words.slice(a, b + 1).map((w) => w[0].replace(/["”“]/g, ''));
     const hs = new Set((conf.hilite ?? []).map(norm));
     let hi = ws.findIndex((w) => hs.has(norm(w)));
-    if (hi < 0) { let best = 5; ws.forEach((w, i) => { if (norm(w).length > best) { best = norm(w).length; hi = i; } }); }
+    const line = speak?.find(([, i, j]) => a >= i && a <= j), who = line?.[0] || 'narrator', cast = [...new Set((speak ?? []).map((x) => x[0]).filter(Boolean))];
+    const base = !line ? '#fff' : conf.speakers?.[who] ?? (who === 'narrator' ? '#fff' : VOICES[cast.indexOf(who) % VOICES.length]);
+    if (hi < 0 && !speak) { let best = 5; ws.forEach((w, i) => { if (norm(w).length > best) { best = norm(w).length; hi = i; } }); }
     const k = Math.min(width, height) / 1080, s = 0.86 + 0.14 * pop((t - words[a][1]) * 30 / 4);
     return (
       <div style={{position: 'absolute', left: 0, right: 0, top: height * (conf.top?.(f) ?? 0.68), transform: `translateY(-50%) scale(${s})`, textAlign: 'center',
-        fontFamily: '"Archivo Black", Impact, sans-serif', fontSize: 92 * k, lineHeight: 1.08, color: '#fff', letterSpacing: 0.5 * k,
+        fontFamily: '"Archivo Black", Impact, sans-serif', fontSize: 92 * k, lineHeight: 1.08, color: base, letterSpacing: 0.5 * k,
         WebkitTextStroke: `${14 * k}px ${INK}`, paintOrder: 'stroke fill', textShadow: `0 ${6 * k}px 0 rgba(0,0,0,.45)`, padding: `0 ${60 * k}px`}}>
-        {ws.map((w, i) => <span key={i} style={{color: i === hi ? '#ffd23f' : '#fff'}}>{w}{i < ws.length - 1 ? ' ' : ''}</span>)}
+        {ws.map((w, i) => <span key={i} style={{color: i === hi ? (line?.[0] ? '#fff' : '#ffd23f') : base}}>{w}{i < ws.length - 1 ? ' ' : ''}</span>)}
       </div>
     );
   };

@@ -6,6 +6,7 @@ usage: python3 timeline.py <script.txt> <words.json> <voice.wav> <out timeline.t
   script.txt : the narration with [shotname] markers before the first word of each beat, e.g.
                [hook] He put a little clock on a sidewalk, [war] and the whole city declared war on it.
   words.json : Whisper word timings [{"w": "He", "s": 0.0, "e": 0.24}, ...]  (or [[w, s, e], ...])
+               A SCENE script (lines `NAME (intent): "text"`) needs the words.json of scene.py align; the file then also says who talks (SPEAK) and where the written silences are (QUIET).
   voice.wav  : the loudnorm'ed voice (duration = END_REAL / VOICE_END)
 Prints the silence before the reveal when the DESIGN.md next to the script (or one folder up) names it: PULSE = {reveal: '<beat>', pause: 0.8}.
 Captions (CAPS): 1-3 words, break after punctuation or a pause > 0.25 s (reference: hard swaps)."""
@@ -13,12 +14,13 @@ import json, os, re, sys, subprocess, difflib
 scr, wj, wav, out = sys.argv[1:5]
 TAIL = float(sys.argv[sys.argv.index('--tail') + 1]) if '--tail' in sys.argv else 0.0
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from episode import probe
+from episode import parse_scene, probe
 norm = lambda s: re.sub(r"[^a-z0-9']", '', s.lower())
 W = json.load(open(wj)); W = [(x['w'], x['s'], x['e']) if isinstance(x, dict) else tuple(x) for x in W]
 W = [(w.strip(), round(s, 3), round(e, 3)) for w, s, e in W if w.strip()]
+SCENE = parse_scene(open(scr, encoding='utf-8').read())   # SCENE mode: words.json comes from scene.py align, word for word the script
 toks, marks = [], {}
-for t in open(scr).read().split():
+for t in [] if SCENE else open(scr).read().split():
     m = re.fullmatch(r'\[(\w+)\]', t)
     if m: marks[len(toks)] = m.group(1)
     else: toks.append(t)
@@ -34,11 +36,24 @@ dur = float(subprocess.check_output([probe(), '-v', 'error', '-show_entries', 'f
 shot_real = {}
 for i, name in sorted(marks.items()):
     shot_real[name] = 0.0 if not shot_real else W[wordOf(i)][1]
+speak, quiet, ends = [], [], set()   # who says which words; the written silences; the last word of each line
+if SCENE:
+    n = sum(len(x['text'].split()) for x in SCENE if 'text' in x)
+    if n != len(W): sys.exit(f'{wj} has {len(W)} words, the lines of {scr} have {n}: it has to come from scene.py align on this script')
+    k, t = 0, 0.0   # next word; where the picture is
+    for x in SCENE:
+        if 'quiet' in x:   # a wordless beat starts just after the last word before it, not on the next word
+            shot_real.setdefault(x['beat'], 0.0 if not shot_real else round(t + (0.15 if k and t == W[k - 1][2] else 0), 3)); quiet.append([round(t, 3), round(t + x['quiet'], 3)]); t += x['quiet']; continue
+        m = len(x['text'].split()); shot_real.setdefault(x['beat'], 0.0 if not shot_real else W[k][1])
+        if quiet and abs(quiet[-1][1] - t) < 0.01: quiet[-1][1] = W[k][1]   # it lasts until somebody talks
+        speak.append([x['who'] or '', k, k + m - 1]); ends.add(k + m - 1)
+        if x['who']: W[k] = ('"' + W[k][0], *W[k][1:]); W[k + m - 1] = (W[k + m - 1][0] + '"', *W[k + m - 1][1:])   # quotation marks: the gates take it as what a character says; captions leave them out
+        k += m; t = W[k - 1][2]
 first = min(shot_real.values()) if shot_real else 0
 caps, i = [], 0
 while i < len(W):
     j = i
-    while j + 1 < len(W) and j - i < 2 and not re.search(r'[,.?!;:]$', W[j][0]) and W[j + 1][1] - W[j][2] <= 0.25: j += 1
+    while j + 1 < len(W) and j - i < 2 and j not in ends and not re.search(r'[,.?!;:]$', W[j][0]) and W[j + 1][1] - W[j][2] <= 0.25: j += 1
     caps.append([i, j]); i = j + 1
 J = lambda o: json.dumps(o)
 words = [[w, s, e] for w, s, e in W]
@@ -55,7 +70,10 @@ export const VOICE_END = {dur:.3f};
 export const WARP: [number, number][] = [[0, 0], [{dur:.3f}, {dur:.3f}]];
 export const warp = (t: number) => t;
 export const TAIL = {TAIL:g};   // seconds of outro after the last word (0 = act ends with the voice)
-'''
+''' + (f'''/** SCENE mode: who says the words first..last ('' = the narrator), and the silences that are written in the script (seconds) */
+export const SPEAK: [string, number, number][] = {J(speak)};
+export const QUIET: [number, number][] = {J(quiet)};
+''' if SCENE else '')
 open(out, 'w').write(src); print('shots', len(shot_real), 'words', len(W), 'caps', len(caps), 'dur', round(dur, 2),
                               'words/s', round(len(W) / max(0.1, W[-1][2] - W[0][1]), 2), '(references/craft.md, Pace)')
 d = os.path.dirname(os.path.abspath(scr)); plan = next((open(f, encoding='utf-8').read() for f in (os.path.join(d, 'DESIGN.md'), os.path.join(d, '..', 'DESIGN.md')) if os.path.exists(f)), '')
@@ -63,4 +81,4 @@ m = re.search(r"PULSE[^}]*?reveal['\"]?\s*:\s*['\"](\w+)['\"][^}]*", plan); b = 
 if b in shot_real:
     i = next((k for k, w in enumerate(W) if w[1] >= shot_real[b] - 0.01), 0); gap = W[i][1] - W[i - 1][2] if i else 0
     p = re.search(r"pause['\"]?\s*:\s*([\d.]+)", m.group(0)); want = float(p.group(1)) if p else 0.6
-    print(f'silence before the reveal [{b}]: {gap:.2f} s' + ('' if gap >= want - 0.02 else f'  TOO SHORT (planned {want:g}): run `episode.py pause <voice.wav> <words.json> <marked.txt> {b}` on the voice, then this again'))
+    print(f'silence before the reveal [{b}]: {gap:.2f} s' + ('' if gap >= want - 0.02 else f'  TOO SHORT (planned {want:g}): ' + (f'write [silent {want:g}s] before it, then scene.py voice and align again' if SCENE else f'run `episode.py pause <voice.wav> <words.json> <marked.txt> {b}` on the voice, then this again')))
