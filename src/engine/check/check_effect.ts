@@ -56,16 +56,19 @@ function silentPower(E: Cue[]): Issue[] {
   if (!mute.size) return []; const [first] = mute.values(), list = [...mute].map(([shot, m]) => `'${shot}' (${[...m.kinds].join(', ')})`);
   return [{kind: 'effect', key: [...mute.keys()][0], f: first.f, msg: `powers without a sound in ${list.slice(0, 4).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more shots` : ''}: "power": true in sound.json lets them sound on their own frames ("power": false = meant)`}];
 }
-/** a hand of a posed person inside something solid: the other gates see him upright, with his arms down */
+/** the other gates see a posed person upright, with his arms down. Here with the body he is drawn with: a hand inside something solid; a framed head that ducks or leans out of the picture (while no effect runs; effectIssues has those) */
 export function handIssues(): Issue[] {
-  const S = (SOL as {SOLIDS?: [number, number, number, number, number, number, string][]}).SOLIDS ?? [], out: Issue[] = [], runs = new Map<string, {n: number; deep: number; i: Issue}>(); if (!S.length || !labOn()) return out;
+  const S = (SOL as {SOLIDS?: [number, number, number, number, number, number, string][]}).SOLIDS ?? [], out: Issue[] = [], runs = new Map<string, {n: number; deep: number; i: Issue}>(); const heads = new Map<string, Issue[]>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), fx = effectOn() ? (STAGE as {EFFECTS?: Cue[]}).EFFECTS ?? [] : []; if (!labOn()) return out;
   const done = (k: string) => { const r = runs.get(k)!; if (r.n >= 3) out.push({...r.i, msg: `${r.i.msg} (${r.deep.toFixed(2)} m, ${r.n} frames): stop it there (target: on punchCombo), or let him stand further back`}); runs.delete(k); };
   for (let fr = 0; fr < TOTAL; fr++) { const f = Math.round(storyF(fr / 30)), now = new Set<string>();
     for (const p of stage(f).people) { const l = (p as LabPerson).lab; if (p.extra || !l || l.k < 0.5 || l.hide) continue; const c = camAt(fr / 30), v = viewOf(p, c.p), q = labPts(p.who, l, p.p, v.view, v.dir, v.yaw);
+      if (!c.key.endsWith('~') && !c.setup.ecu && framedWho(c.setup.sub).includes(p.who) && !fx.some((e) => live(e, f))) { applyCam(cam, c); cam.updateMatrixWorld(); const far = (['top', 'chin', 'cheekL', 'cheekR'] as const).some((k) => { const n = new THREE.Vector3(...q[k]).project(cam); return Math.abs(n.x) > 1 || Math.abs(n.y) > 1; });
+        if (far) { const k = c.key + p.who; if (!heads.has(k)) heads.set(k, []); heads.get(k)!.push({kind: 'move', key: c.key, f: fr, msg: `the head of ${p.who} leaves the picture in a lab pose (the camera and gate CROP see an upright person): ${c.setup.posed ? 'frame wider, or raise the distance to the fast part of the move' : 'posed: true on the camera key (lab/camera/README.md), or frame wider'}`}); } }
       for (const [name, h] of [['right', q.handR], ['left', q.handL]] as const) for (const b of S) { const d = Math.min(h[0] - b[0], b[1] - h[0], h[1] - b[2], b[3] - h[1], h[2] - b[4], b[5] - h[2]); if (d < 0.02) continue;
         const k = `${p.who}|${name}|${b[6]}`, r = runs.get(k); now.add(k); if (r) { r.n++; r.deep = Math.max(r.deep, d); } else runs.set(k, {n: 1, deep: d, i: {kind: 'move', key: c.key, f: fr, msg: `the ${name} hand of ${p.who} goes into '${b[6]}'`}}); } }
     for (const k of [...runs.keys()]) if (!now.has(k)) done(k); }
   for (const k of [...runs.keys()]) done(k);
+  for (const l of heads.values()) if (l.length >= 6) out.push(...l);
   return out;
 }
 const WASH = 2.6;   // summed light strength on a face above which its drawing turns to flat colour
@@ -87,7 +90,7 @@ export function effectIssues(): Issue[] {
     const posed = labOn() ? st.people.filter((p) => { const l = (p as LabPerson).lab; return !!l && l.k > 0.5 && !l.hide; }).map((p) => { const v = viewOf(p, c.p); return {who: p.who, S: LOOKS[p.who].scale ?? 1, pts: labPts(p.who, (p as LabPerson).lab, p.p, v.view, v.dir, v.yaw)}; }) : [];
     const movers = posed.filter((m) => !st.people.some((p) => p.who === m.who && p.extra));   // an extra who throws his hands up is not the one who makes the move
     for (const m of movers) if (framedWho(c.setup.sub).includes(m.who) || st.people.filter((p) => !p.extra).length === 1) for (const [name, ks] of [['head', ['top', 'chin', 'cheekL', 'cheekR']], ['right hand', ['handR']], ['left hand', ['handL']]] as [string, (keyof typeof m.pts)[]][])
-      if (ks.some((k) => { const n = eye.set(...m.pts[k]).project(cam); return Math.abs(n.x) > 1 || Math.abs(n.y) > 1; })) soft(c.key, fr, 'move' + m.who + name, `${name} of ${m.who} outside the picture in a power move: frame the ground it covers`, 'move');
+      if (ks.some((k) => { const n = eye.set(...m.pts[k]).project(cam); return Math.abs(n.x) > 1 || Math.abs(n.y) > 1; })) soft(c.key, fr, 'move' + m.who + name, `${name} of ${m.who} outside the picture in a power move: ${c.setup.posed ? 'frame wider, or the ground it covers' : 'posed: true on the camera key frames the body as it is drawn (lab/camera/README.md); or frame the ground it covers'}`, 'move');
     if (movers.length) for (const e of on) if (e.body && (e.kind === 'charge' || (e.kind === 'beam' && f < e.f0 + 4))) {
       const a = new THREE.Vector3(...pos(e.at, f)), near = Math.min(...movers.flatMap((m) => [m.pts.handR, m.pts.handL].map((h) => a.distanceTo(new THREE.Vector3(...h)) / m.S)));
       if (near > 0.35 && !full.has('hand' + e.f0)) { full.add('hand' + e.f0); out.push({kind: 'MOVE', key: c.key, f, msg: `${e.kind} starts ${near.toFixed(2)} m from the nearest hand (max 0.35)`}); } }

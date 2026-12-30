@@ -10,7 +10,7 @@
 //   MISS   a subject that is not in the staging             EDGE  a standing non-subject face half cut by the frame edge
 //   FGBLOCK a non-subject in the foreground covering the subject; OCCL by passing people only counts if it lasts >= 5 frames
 import * as THREE from 'three';
-import {camAt, applyCam, storyF, setupAt, charPts, findPerson, inWhip, ASPECT, FRAME, HW_K, Setup, propBox, KICKS} from '../camera/camera';
+import {camAt, applyCam, storyF, setupAt, charPts, posedPts, findPerson, inWhip, ASPECT, FRAME, HW_K, Setup, propBox, KICKS} from '../camera/camera';
 import {TOTAL, type V3} from '../core/clock';
 import {stage, velocities} from '../core/staging';
 import {SOLIDS} from '@story/solids';
@@ -68,10 +68,10 @@ export function check(step = 2, from = 0, to = TOTAL) {
       if (k === 'char' || k === 'arms' || k === 'hand') {
         const i = findPerson(st, arg); if (i < 0) { add('MISS', `subject ${arg} not in staging`); continue; }
         subjChars.add(i);
-        const q = charPts(st.people[i], f, c.p, vel[i]);
+        const q = (s.posed ? posedPts : charPts)(st.people[i], f, c.p, vel[i]);   // judged by the body the camera frames; a snap is faster than the camera, so an edge may leave for a moment (warning `move` when it stays out)
         if (k === 'hand') { const pts = [q.handR, ...(q.basket ? [q.basket] : [])]; pts.map(P).forEach((n, j) => { grow(n); if (!isIn(n)) add('CROP', `${arg} ${j ? 'basket' : 'hand'} out (${n.x.toFixed(2)},${n.y.toFixed(2)})`); }); continue; }
         const face: [string, THREE.Vector3][] = [['top', q.top], ['chin', q.chin], ['cheekL', q.cheekL], ['cheekR', q.cheekR], ['eyes', q.eyes], ['mouth', q.mouth]];
-        for (const [n, v] of face) { const pn = P(v); grow(pn); if (!s.ecu && !isIn(pn, n === 'top' ? 0 : 0.01)) add('CROP', `${arg} ${n} out (${pn.x.toFixed(2)},${pn.y.toFixed(2)})`);
+        for (const [n, v] of face) { const pn = P(v); grow(pn); if (!s.ecu && !isIn(pn, s.posed ? -0.15 : n === 'top' ? 0 : 0.01)) add('CROP', `${arg} ${n} out (${pn.x.toFixed(2)},${pn.y.toFixed(2)})`);
           else if (!s.ecu && n === 'top' && pn.y > 0.95 && pn.z < 1) add('HEADROOM', `${arg} head top touches the frame top (y=${pn.y.toFixed(2)})`); }
         if (k === 'arms') for (const [n, v] of [['handL', q.handL], ['handR', q.handR]] as [string, THREE.Vector3][]) { const pn = P(v); if (v.y < q.hips.y + 0.15) continue; /* hanging hands may leave an MCU */ grow(pn); if (!(pn.z < 1 && Math.abs(pn.x) < 1.15 && Math.abs(pn.y) < 1.05)) /* a fingertip past the edge mid-swing is fine */ add('HANDS', `${arg} ${n} out (${pn.x.toFixed(2)},${pn.y.toFixed(2)})`); }
         if (s.size === 'FS' || s.size === 'WS' || s.size === 'EWS') { const pn = P(q.feet); grow(pn); if (!isIn(pn)) add('FEET', `${arg} feet out (${pn.x.toFixed(2)},${pn.y.toFixed(2)})`); }

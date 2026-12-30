@@ -24,6 +24,9 @@ import type {Size, Setup, Move, Take} from './takes_api';
 import {camLab} from '../lab/camera/flag';
 import {labSetup, operatorAt, rackFocus, rampSpeed, rampTime, type RampAt} from '../lab/camera/moves';
 import {list} from '../lab/camera/options';
+import {labPts} from '../lab/motion/joints';
+import {labOn} from '../lab/motion/flag';
+import type {LabPose} from '../lab/motion/clips';
 export type {Size, Setup, Move, Take};
 export {TAKES, PROPS, KICKS, WHIPS, FLASHES, oldF, realOf, span, shotEndReal, T};
 const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -78,6 +81,13 @@ export function charPts(c: PersonP, f: number, cam: THREE.Vector3, vel?: THREE.V
   };
 }
 
+/** charPts for a key with `posed`: the head and the hands where a lab pose really has them (a crouch, a lean, a stretched arm). Without a lab pose, or with the lab off: the same as charPts */
+export function posedPts(c: PersonP, f: number, cam: THREE.Vector3, vel?: THREE.Vector3 | null): CharPts {
+  const q = charPts(c, f, cam, vel), l = (c as {lab?: LabPose}).lab; if (!l || l.k < 0.5 || !labOn()) return q;
+  const v = viewOf(c, cam, vel), m = labPts(c.who, l, c.p, v.view, v.dir, v.yaw), T3 = (a: V3) => V(...a), eyes = T3(m.eyes), chin = T3(m.chin);
+  return {...q, head: T3(m.head), top: T3(m.top), chin, cheekL: T3(m.cheekL), cheekR: T3(m.cheekR), eyes, mouth: eyes.clone().lerp(chin, 0.4), handL: T3(m.handL), handR: T3(m.handR)};
+}
+
 // ---------------- subjects ----------------
 // a cast id = character (first of that look in the staging); 'cart:N' = N-th cart; 'hand:who' = right hand (+basket);
 // 'arms:who' = head + both hands; 'prop:name' = named set prop; 'pos:x,y,z,r' = literal point.
@@ -91,14 +101,14 @@ const cartBox = (c: {p: V3; ry?: number; sc?: number}) => { const r = c.ry ?? 0,
   return o; };
 export function findPerson(st: ReturnType<typeof stage>, who: string) { return st.people.findIndex((p) => p.who === who); }
 /** key points of the subject list at one instant (old frame f) seen from roughly `cam` */
-function sampleAt(sub: string[], size: Size, f: number, cam: THREE.Vector3): Sample {
+function sampleAt(sub: string[], size: Size, f: number, cam: THREE.Vector3, posed = false): Sample {
   const st = stage(f), vel = velocities(f, st), pts: THREE.Vector3[] = []; let anchor = V(0, 0, 0), na = 0, head: CharPts | undefined, nChar = 0;
   const big = size === 'FS' || size === 'WS' || size === 'EWS', mid = size === 'MS';
   for (const s of sub) {
     const [k, arg] = s.includes(':') ? s.split(':') : ['char', s];
     if (k === 'char' || k === 'hand' || k === 'arms') {
       const i = findPerson(st, arg); if (i < 0) continue;
-      const q = charPts(st.people[i], f, cam, vel[i]);
+      const q = (posed ? posedPts : charPts)(st.people[i], f, cam, vel[i]);
       { const rc = q.head.clone().sub(cam).cross(UPW); if (q.cheekR.clone().sub(q.cheekL).dot(rc) < 0) { const t = q.cheekL; q.cheekL = q.cheekR; q.cheekR = t; } }   // dir flips mirror the card: keep L/R in camera order so smoothing never collapses the head width
       if (k === 'hand') { pts.push(q.handR.clone().add(V(0, 0.08, 0)), q.handR.clone().add(V(0, -0.06, 0))); if (q.basket) pts.push(q.basket.clone().add(V(0.17, 0, 0)), q.basket.clone().add(V(-0.17, -0.02, 0)));
         const c = q.basket ? q.handR.clone().lerp(q.basket, 0.5) : q.handR; anchor.add(c); na++; continue; }
@@ -108,7 +118,7 @@ function sampleAt(sub: string[], size: Size, f: number, cam: THREE.Vector3): Sam
         pts.push(q.top.clone().addScaledVector(r, 0.55 * S).add(V(0, 0.2 * S, 0)), q.top.clone().addScaledVector(r, -0.55 * S).add(V(0, 0.2 * S, 0)), q.hips.clone().addScaledVector(r, 0.46 * S), q.hips.clone().addScaledVector(r, -0.46 * S)); }
       if (mid && sub.length > 1) pts.push(q.hips);
       if (big) { const S = LOOKS[st.people[i].who].scale ?? 1, r = V(q.cheekR.x - q.cheekL.x, 0, q.cheekR.z - q.cheekL.z).normalize().multiplyScalar(0.3 * S);
-        pts.push(q.feet.clone().add(r), q.feet.clone().sub(r), q.hips.clone().add(r), q.hips.clone().sub(r)); }   // stable body box (no swinging hands -> no camera wobble)
+        pts.push(q.feet.clone().add(r), q.feet.clone().sub(r), q.hips.clone().add(r), q.hips.clone().sub(r)); if (posed) pts.push(q.handL, q.handR); }   // stable body box (no swinging hands -> no camera wobble)
       anchor.add(q.head); na++;
     } else if (k === 'car') { const c = st.cars[+arg]; if (!c) continue; const r = c.ry ?? 0;
       for (const x of [-2.1, 2.1]) for (const z of [-0.9, 0.9]) for (const y of [0, 1.66]) pts.push(V(c.p[0] + x * Math.cos(r) + z * Math.sin(r), y, c.p[2] - x * Math.sin(r) + z * Math.cos(r)));
@@ -222,14 +232,14 @@ function smoothed(s: Setup, rt: number, shot: string, cam: THREE.Vector3): Sampl
   const [a, b] = span(shot), h = Math.max(0, Math.round((s.track ?? 10) / 2)), W = Array.from({length: 2 * h + 1}, (_, j) => h + 1 - Math.abs(j - h)), need = s.sub.length;
   const ok = (q: Sample) => q.pts.length > 0 && q.nChar + countNon(q, s) >= 1;
   let out: Sample | null = null, ws = 0, n0 = -1;
-  W.forEach((w, j) => { const t = cl(rt + (j - h) * (2 / 30), a, b), q = sampleAt(s.sub, s.size, storyF(t), cam);
+  W.forEach((w, j) => { const t = cl(rt + (j - h) * (2 / 30), a, b), q = sampleAt(s.sub, s.size, storyF(t), cam, s.posed);
     if (!ok(q)) return;
     if (!out) { out = {pts: q.pts.map((p) => p.clone().multiplyScalar(w)), anchor: q.anchor.clone().multiplyScalar(w), head: q.head, nChar: q.nChar}; n0 = q.pts.length; ws = w; return; }
     if (q.pts.length !== n0) return;
     q.pts.forEach((p, i) => out!.pts[i].addScaledVector(p, w)); out.anchor.addScaledVector(q.anchor, w); ws += w; });
   if (!out) {   // subject not in this staging beat (a take travelling into / out of the next beat): nearest time it exists, +-2 s
-    for (let d = 1 / 30; d < 2; d += 1 / 30) for (const t of [rt + d, rt - d]) { if (t < 0 || t > END_REAL) continue; const q = sampleAt(s.sub, s.size, oldF(t), cam); if (ok(q)) return q; }
-    return sampleAt(s.sub, s.size, oldF(rt), cam); }
+    for (let d = 1 / 30; d < 2; d += 1 / 30) for (const t of [rt + d, rt - d]) { if (t < 0 || t > END_REAL) continue; const q = sampleAt(s.sub, s.size, oldF(t), cam, s.posed); if (ok(q)) return q; }
+    return sampleAt(s.sub, s.size, oldF(rt), cam, s.posed); }
   const o = out as Sample; o.pts.forEach((p) => p.multiplyScalar(1 / ws)); o.anchor.multiplyScalar(1 / ws); void need; return o;
 }
 const countNon = (q: Sample, s: Setup) => (s.sub.some((x) => x.includes(':')) ? 1 : 0);
@@ -239,7 +249,7 @@ function frameAt(s: Setup, rt: number, u: number, lt: number, shot: string) {
   const st = s.settle ?? [0.06, 0.45], ks = 1 - st[0] * (1 - easeF('out', lt / Math.max(0.01, st[1])));
   const k = (1 + (s.pushIn !== undefined ? s.pushIn - 1 : Math.min(0.2, ((s.push ?? 1.05) - 1) * (s.sub[0].startsWith('arms:') ? 1 : CREEP))) * e) * ks;   // gesture framings keep their padding
   const B = basis(az, el);
-  const smp0 = sampleAt(s.sub, s.size, storyF(rt), V(0, 0, 0)), guess0 = smp0.pts.length ? smp0.anchor : null;
+  const smp0 = sampleAt(s.sub, s.size, storyF(rt), V(0, 0, 0), s.posed), guess0 = smp0.pts.length ? smp0.anchor : null;
   const smp = smoothed(s, rt, shot, guess0 ? guess0.clone().addScaledVector(B.fwd, -3) : V(0, 1, 12));
   const arms = s.sub.length === 1 && s.sub[0].startsWith('arms:');
   const single = smp.nChar === 1 && s.sub.length === 1 && !arms;

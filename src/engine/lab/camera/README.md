@@ -21,7 +21,15 @@ K(R.secret, ['nara', 'tomo'], 'MS', 0, 5, 30, {arc: 0, rack: {from: 'nara', to: 
 | `ramp` | story runs slow, fast through the whip, slow, and is back in sync | `peak` 2.4 (max 2.7), `span` 1.4-1.6 s | only on `move: 'whip'`; only visible if somebody moves |
 | `pushIn` | subject scale at the end of the key | 1.4-1.6 over 2.5-3 s | `push` stays capped at 1.2; from MS, 1.55 ends at about MCU |
 | `dollyZoom` | `'in'` = fov 22 to 64, `'out'` = the reverse, or `[from, to]` | 2.5-3.5 s | the solver holds the size; sets `push`, `arc` and `settle` itself |
-| `rack` | focus leaves at `t`, lands on `to`; a list for several pulls | `dur` 0.45-0.6 s, 2.5 m or more apart in depth | sets `dof` to 60 for the whole key unless given |
+| `posed` | `true`: people are framed as the motion lab draws them (crouch, lean, the stretched arm from FS on), not as if they stood upright | any key on somebody in a lab move, also a `whip` that lands on him | the solver and the gates otherwise see an upright person, so a head that ducks or a lunge leaves the picture (warning `move`). The frame follows with a short delay: for the fast part of a move (a burst, a leap up) take FS or a `prop:` box |
+| `rack` | focus leaves at `t`, lands on `to`; a list for several pulls | `dur` 0.45-0.6 s, 2.5 m or more apart in depth | sets `dof` to 60 for the whole key unless given. The last pull must land 0.5 s or more before a hard cut, so start it about 1 s before (warning `camlab`) |
+
+**Dolly zoom with two people.** `sub` is whoever keeps his size; everybody else changes. The effect needs the second one well behind the first (2 m or more):
+```ts
+K(R.doubt, 'nara', 'MS', 0, 4, 40, {dollyZoom: 'out', sx: -0.3, ease: 'io'})               // she stays, he behind her grows and closes in ('in': he shrinks away)
+K(R.duel, ['nara', 'tomo'], 'MS', 0, 4, 40, {dollyZoom: 'in', ease: 'io'})                 // both side by side stay, the street behind them falls away
+```
+In the first form place the second one so that he is in the picture at both ends (`sx` moves the held person aside); look at the first and the last frame. Showcase: `vertigo2`.
 
 ## Rules
 - Time is absolute real seconds, as in the rest of `takes.ts`.
@@ -30,7 +38,7 @@ K(R.secret, ['nara', 'tomo'], 'MS', 0, 5, 30, {arc: 0, rack: {from: 'nara', to: 
 - Do not put anything near the lens in a `dollyZoom` or `whip` beat: it swells or sweeps over the picture.
 
 ## Switch and gates
-| | `truck` `pushIn` `dollyZoom` `rack` `ramp` | `shake` `handheld` |
+| | `truck` `pushIn` `dollyZoom` `rack` `ramp` `posed` | `shake` `handheld` |
 |---|---|---|
 | render (default) | on | on |
 | gates (default) | on | off |

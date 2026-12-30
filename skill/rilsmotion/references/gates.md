@@ -7,7 +7,7 @@
 | LOGIC / SAFE / MOTION | people or things pass through each other; touching things don't move together |
 | FLOOR / FLOAT / SEAT / HANG | feet off the floor, a prop on nothing (also your own, see below), hips not on a seat, somebody in the air with nothing holding them |
 | CAMIN / CAMFACE | camera inside geometry or < 0.5 m from a face |
-| CAMLAB | experimental camera options: a focus pull (to a person or a prop) that cannot read, a ramp off a whip, a shake that loses the head |
+| CAMLAB | experimental camera options: a focus pull (to a person or a prop) that cannot read (soft `camlab`: one that lands under 0.5 s before a cut), a ramp off a whip, a shake that loses the head |
 | EFFECT | experimental effects: a cue that cannot run, more at once than can be drawn, strobing impact frames. Soft `effect`: a face covered or washed out, an extra behind the flame, a hard cut that puts out an aura or leaves it behind, a power without sound |
 | MISS | a camera setup names somebody who is not in the staging |
 | CROP / OCCL / FGBLOCK | the subject's face cut, hidden, or covered by somebody in front |

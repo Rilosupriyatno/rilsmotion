@@ -1,5 +1,6 @@
 // Gate CAMLAB: experimental camera options (engine/lab/camera). Silent for an act that uses none of them.
 //   rack    both ends of every pull (people, hands, props, carts, cars, meters) are staged, in the frame and far enough apart in depth for the blur to change hands
+//           camlab (soft): the last pull lands less than 0.5 s before a hard cut
 //   ramp    sits on a whip key (elsewhere it is ignored)
 //   shake / handheld   with the operator on, the head of a single framed subject stays inside the frame (the other gates measure the
 //           camera without the operator)
@@ -12,6 +13,8 @@ import * as THREE from 'three';
 
 /** blur radius (px on the 1920-high frame, before the project's DOF_SCALE) the soft end must have for a pull to read */
 const MIN_COC = 9;
+/** seconds a pull has to rest on its end before a hard cut */
+const REST = 0.5;
 export function camLabIssues(): {kind: string; key: string; f: number; msg: string}[] {
   const out: {kind: string; key: string; f: number; msg: string}[] = [], cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80);
   if (camLab() === 'off' || !TAKES.some((t) => t.keys.some((k) => k.shake || k.handheld || k.rack || k.ramp))) return out;
@@ -32,6 +35,9 @@ export function camLabIssues(): {kind: string; key: string; f: number; msg: stri
         const a = end(from); if (a) { const fwd = cam.getWorldDirection(new THREE.Vector3()), coc = c.cInf * Math.abs(1 - c.focus / a.sub(c.p).dot(fwd));
           if (coc < MIN_COC) add(t.name + j, rt, `rack ${from} -> ${r.to}: the pull hardly shows (blur ${coc.toFixed(1)}, min ${MIN_COC}): stage them further apart in depth or raise dof`); }
       }
+      // the eye needs a moment on the new sharp point before the picture is gone
+      const last = r === list(k.rack).at(-1), left = q.shot === t.name && q.k === j ? q.t1 - rt : 0, cut = t.keys[j + 1] ? t.keys[j + 1].smooth === 0 : true;
+      if (last && cut && left > 0 && left < REST - 0.05) out.push({kind: 'camlab', key: t.name + j, f: Math.round(rt * 30), msg: `rack to '${r.to}' lands ${left.toFixed(2)} s before the cut: hardly anybody sees what became sharp (${REST} s or more). Start it ${(REST - left).toFixed(2)} s earlier, make it shorter (dur), or cut later`});
       from = r.to;
     }
   });
