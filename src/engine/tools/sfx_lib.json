@@ -197,5 +197,14 @@
  "pw_circle": ["magic/cast"],
  "pw_shimmer": ["sparkle/magic"],
  "pw_bolt": ["thunder/crack"],
- "pw_ice": ["ice/crack"]
+ "pw_ice": ["ice/crack"],
+ "hit_whoosh": ["whoosh/fast"],
+ "hit_whoosh2": ["whoosh_fast/crisp"],
+ "hit_slap": ["hit/slap"],
+ "hit_body": ["punch/body"],
+ "hit_drop": ["hit/drop"],
+ "hit_wall": ["impact/slam"],
+ "hit_rock": ["break/rock"],
+ "hit_ring": ["gong/hit"],
+ "hit_wide": ["boom/wide"]
 }

@@ -92,7 +92,7 @@ Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--pro
 **Sound library.** `sound.json` knows built-in kinds (synthesised, no files) and `file:<name>` = `public/sfx/<name>.wav`. Those files are media, so they are not in git and neither a new project,
 a migration nor an update carries them; the update and the migration print `SFX: public/sfx has N of M` when some are missing or outdated. sound.py builds the ones an act plays when it mixes it, once per project and machine;
 `python3 src/engine/tools/sound.py --sfx-lib` builds all of them (`--force` = anew; files it did not make are left alone). Both need the program `earshot` (MIT; `uv tool install git+https://github.com/Leonxlnx/earshot`; works offline once installed).
-Looking for a sound (door knock, wind)? `sound.py --list knock`. `"power": true` gives auras and power moves their sounds by themselves: src/engine/lab/sound/README.md. No earshot: copy `public/sfx` from a project that has it, or add your own `<name>.wav`. Your own sounds may use any other name.
+Looking for a sound (door knock, wind)? `sound.py --list knock`. `"power": true` gives auras and power moves, `"hits": true` gives blows their sounds by themselves: src/engine/lab/sound/README.md. No earshot: copy `public/sfx` from a project that has it, or add your own `<name>.wav`. Your own sounds may use any other name.
 
 ## A remote render host (`render_host` is not `local`)
 `<host>` = `render_host`, `<workspace>` = `pc_root`; both must be in the profile before the first full render. AGENTS.md, "Machines and publishing", has the command that starts a job there. From the project root:

@@ -9,6 +9,7 @@ Reads src/videos/<id>/timeline.ts (shots and word times) and src/videos/<id>/sou
   <outdir>_music.wav   the score: every shot is a whole number of bars, so each cut lands on a downbeat
   <outdir>_sfx.wav     the effects, each one on its word
   <outdir>_power.wav   the sounds of auras and power moves, when "power" is on
+  <outdir>_hits.wav    the blows: whoosh and contact, when "hits" is on
   <outdir>_mix.wav     voice + music (ducked under the words) + sfx, -14 LUFS: what the act will sound like
 
 sound.json:
@@ -19,6 +20,7 @@ sound.json:
    "sfx": [["<shot>", "<word>", k, "<kind>", gain_db, offset_s], ...],
    "power": true}                               auras, beams, blows ... sound by themselves, on the frames of their effect cues (engine/lab/sound/README.md).
                                                 false = silent on purpose; {"db": -3, "off": ["seal"], "swap": {"dash": "file:swishsoft"}} = tuned; left out = off
+   "hits": true  (next to "power", same values)  every blow sounds by itself: a whoosh that ends in the contact, and layers of thud and crack on the frame the fist lands, heavier the harder it is
 SFX kinds: see SFX below, or 'file:<name>' = public/sfx/<name>.wav from the sound library (sfx_lib.json). The files are not in git:
 an act's own sounds are built when it is mixed, `sound.py --sfx-lib` makes all that is missing or outdated (both need the program `earshot`; --force = all of them). Everything is deterministic numpy synthesis (no samples, no network).
 The agent cannot listen: it checks loudness and spectrograms, and the user judges by ear.
@@ -178,16 +180,56 @@ POWER = {'charge': p_charge, 'gather': p_loop('pw_fire', -30, 70, 1800), 'aura':
          'shot': p_hit(-11, ('pw_shot', 1, .75, None)), 'swing': p_hit(-12, ('pw_swing', 1, 1, None)), 'slash': p_hit(-9, ('pw_slash', 1, .8, None), ('pw_blade', .6, 1, None)),
          'dash': p_hit(-9, ('pw_dash', 1, 1, None), ('pw_gone', .5, 1.2, None)), 'land': p_hit(-14, ('pw_land', 1, 1.1, None)), 'rush': p_hit(-10, ('pw_rush', 1, 1.15, None)),
          'circle': p_hit(-12, ('pw_circle', 1, 1, None)), 'bolt': p_hit(-8, ('pw_bolt', 1, 1.25, 1.4)), 'ice': p_hit(-13, ('pw_ice', 1, 1, None))}
+# ---------------- hits: a fist that lands. (sound, samples before the contact): what is heavy in it falls on the contact, whatever swell the recording starts with ----------------
+def onset(x):   # the sample where it really hits: the short-time level passes half its peak
+    k = N_(.004); e = np.sqrt(np.convolve(x ** 2, np.ones(k) / k, 'same')); return int((e > e.max() * .5).argmax())
+def strike(parts, db, drive=1.0):   # parts: (sound, gain, seconds it lasts or None = all of it, seconds late): every one lands together
+    xs = [];
+    for x, g, d, late in parts: o = onset(x); x = x if d is None else x[:o + N_(d)] * shape(min(len(x), o + N_(d)), 0, d * .7); xs.append((x / (np.abs(x).max() + 1e-9) * g, o - N_(late)))
+    lead = max(o for _, o in xs); y = layer(*[np.pad(x, (lead - o, 0)) for x, o in xs]); return level(np.tanh(drive * y / (np.abs(y).max() + 1e-9)), db), lead      # driven a little: thick instead of only loud
+def h_whiff(s, lib):   # the fist through the air: loudest just before the contact, cut off by it (against air it runs on)
+    k = min(1.3, s['k']); air = s.get('on') == 'air'; x = rate(lib('hit_whoosh' if k < .8 else 'hit_whoosh2'), (1.15 - .3 * k) * (1 + .05 * (s['i'] % 3 - 1))); o = onset(x) + N_(.045); t = (np.arange(len(x)) - o) / SR
+    return level(x * (np.exp(-np.maximum(0, t) / (.09 if air else .025))), (-10 if air else -14) + 4 * k), o
+def h_impact(s, lib):   # crack on top, body in the middle, weight below; the layers come in with the force
+    k = min(1.3, s['k']); j = 1 + .05 * (s['i'] % 3 - 1); on = s.get('on', 'body'); L = lambda n, r=1.0: rate(lib(n), r * j)
+    if on == 'air': return strike([(L('hit_slap', .7), .5, .08, 0), (L('hit_drop', 1.1), .8, None, 0)], -17 + 6 * k)      # nothing is hit: the sleeve snaps
+    P = [(L('pw_punch', 1.1 - .2 * k), 1, None, 0), (L('hit_slap', .85 - .2 * k), .55, .12, 0), (L('hit_drop', .95), .5, None, 0)]
+    if k >= .45: P += [(L('hit_body', 1.05 - .2 * k), .5 + .4 * k, None, .006)]
+    if on == 'solid': P += [(L('hit_wall', 1.2 - .3 * k), .35 + .35 * k, None, 0)]
+    if k >= .75: P += [(L('pw_hit'), .9, None, .004), (L('pw_thud', .85), .8, None, .01), (drop(120, 36, .5), .7, None, .008)]
+    if k >= .75 and on == 'solid': P += [(L('hit_rock'), .6, .7, .03)]      # what breaks comes a moment later
+    if s.get('ring'): P += [(L('hit_ring', 1.5), .30 + .2 * k, 1.5, 0), (L('hit_wide', .9), .45 * k, 1.3, .01), (drop(170, 34, .9), .6 * k, None, .01)]      # with an aura on: a deep ring under it
+    return strike(P, -11 + 8 * min(1, k), 1.6)
+HITS = {'whiff': h_whiff, 'impact': h_impact}
+HIT_PARTS = ['hit_whoosh', 'hit_whoosh2', 'hit_slap', 'hit_body', 'hit_drop', 'hit_wall', 'hit_rock', 'hit_ring', 'hit_wide', 'pw_punch', 'pw_hit', 'pw_thud']
+def hit_bus(cues, conf, n):
+    """(blows at their final level, how far the lasting sounds step back for each of them)"""
+    conf = conf if isinstance(conf, dict) else {}; off, swap, gain = conf.get('off', []), conf.get('swap', {}), 10 ** (conf.get('db', 0) / 20); out, give = np.zeros(n), np.ones(n); cache = {}
+    for k in [*off, *swap]:
+        if k not in HITS: raise SystemExit(f'sound.json: "hits" knows no "{k}" (have: {", ".join(HITS)})')
+    def lib(name):
+        if name not in cache: x = wav_in(f'{CODE}/public/sfx/{name}.wav'); cache[name] = x / (np.abs(x).max() + 1e-9)
+        return cache[name]
+    for c in cues:
+        if c['kind'] in off: continue
+        w = swap.get(c['kind'])
+        if w: x = level(lib(w[5:]) if w.startswith('file:') else SFX[w](), -11 + 8 * min(1, c['k'])); lead = onset(x)
+        else: x, lead = HITS[c['kind']](c, lib)
+        t = N_(c['t0']); i = t - lead; x = x[max(0, -i):]; i = max(0, i); j = min(n, i + len(x))
+        if j > i: out[i:j] += x[:j - i] * gain
+        if c['kind'] == 'impact' and t < n: m = min(n, t + N_(.6)); give[t:m] = np.minimum(give[t:m], 1 - .55 * min(1, c['k']) * np.exp(-np.arange(m - t) / SR / .14))
+    return out, give
+
 LOOPED = ('charge', 'gather', 'aura', 'beam', 'shimmer')
 PARTS = {'charge': ['pw_rise', 'pw_rumble'], 'gather': ['pw_fire'], 'aura': ['pw_fire', 'pw_hum'], 'beam': ['pw_beam', 'pw_fire'], 'shimmer': ['pw_shimmer'], 'burst': ['pw_flare', 'pw_thud'], 'seal': ['pw_seal', 'pw_tock'],
          'boom': ['pw_boom'], 'shock': ['pw_thud', 'pw_rush'], 'hit': ['pw_hit'], 'punch': ['pw_punch'], 'shot': ['pw_shot'], 'swing': ['pw_swing'], 'slash': ['pw_slash', 'pw_blade'], 'dash': ['pw_dash', 'pw_gone'], 'land': ['pw_land'],
          'rush': ['pw_rush'], 'circle': ['pw_circle'], 'bolt': ['pw_bolt'], 'ice': ['pw_ice']}
 
-def act_cues(vid):
-    """timing and power sounds of the act, read from its own code (tools/power_cues.ts)"""
+def act_cues(vid, power=True, hits=False):
+    """timing, power sounds and blows of the act, read from its own code (tools/power_cues.ts)"""
     tsx = os.path.join(CODE, 'node_modules', '.bin', 'tsx.cmd' if os.name == 'nt' else 'tsx')
     if not os.path.exists(tsx): raise SystemExit(f'{tsx} is missing: run npm install in the project root')
-    r = subprocess.run([tsx, '--tsconfig', f'src/videos/{vid}/tsconfig.json', 'src/engine/tools/power_cues.ts'], capture_output=True, text=True, cwd=CODE, env={**os.environ, 'VIDEO': vid}, encoding='utf-8')
+    r = subprocess.run([tsx, '--tsconfig', f'src/videos/{vid}/tsconfig.json', 'src/engine/tools/power_cues.ts'], capture_output=True, text=True, cwd=CODE, env={**os.environ, 'VIDEO': vid, 'POWER': str(int(bool(power))), 'HITS': str(int(bool(hits)))}, encoding='utf-8')
     m = re.search(r'^POWER_CUES (.*)$', r.stdout, re.M)
     if not m: raise SystemExit(f'the effect cues of {vid} could not be read:\n{(r.stderr or r.stdout).strip()[-900:]}')
     return json.loads(m.group(1))
@@ -295,9 +337,9 @@ def main(vid, out):
     ends = {n: (SR_[names[i + 1]] if i + 1 < len(names) else END) for i, n in enumerate(names)}
     shots = [(n, SR_[n], ends[n]) for n in names]
     cfg['_breaks'] = [word_time(W, SR_, ends, *b) - 4 * 60 / cfg.get('bpm', 112) for b in cfg.get('breaks', [])]
-    power = cfg.get('power'); pc = act_cues(vid)['power'] if power else []
+    power, hits = cfg.get('power'), cfg.get('hits'); pc = act_cues(vid, power, hits)['power'] if power or hits else []; hc = [c for c in pc if c['kind'] in HITS]; pc = [c for c in pc if c['kind'] not in HITS]
     if power is None and re.search(r'EFFECTS', open(f'{CODE}/src/videos/{vid}/stage.ts', encoding='utf-8').read()): print('note: this act has effects and no "power" in sound.json: its auras and power moves are silent (true = they sound by themselves, false = meant)')
-    need_lib([c[3][5:] for c in cfg.get('sfx', []) if c[3].startswith('file:')] + power_files(pc, power))
+    need_lib([c[3][5:] for c in cfg.get('sfx', []) if c[3].startswith('file:')] + power_files(pc, power) + hit_files(hc, hits))
     music = score(shots, END, cfg)
     fx = np.zeros_like(music)
     for c in cfg.get('sfx', []):
@@ -322,14 +364,16 @@ def main(vid, out):
     voice = np.pad(voice, (0, max(0, n - len(voice))))[:n]
     mv, mm, mf = .9, 10 ** (cfg.get('music_db', -13) / 20), 10 ** (cfg.get('sfx_db', -6) / 20)
     mix = voice * mv + music * duck * mm * 2 + fx * mf
+    blow, give = hit_bus(hc, hits, n)
+    if hc: blow = blow * duck ** .6; blow = np.tanh(blow / .95) * .95 if np.abs(blow).max() > .85 else blow; wav_out(out + '_hits.wav', blow); mix = mix + blow * mv      # under the voice, like the struck powers; an aura steps back for a moment, so the blow is on top
     if pc:   # under the voice: a struck sound gives way a little while a word is spoken, a lasting one a lot
-        hits, loops = power_bus(pc, power, n); pw = hits * duck ** .6 + loops * duck ** 1.4; pk = np.abs(pw).max(); pw = np.tanh(pw / .9) * .9 if pk > .8 else pw
+        struck, loops = power_bus(pc, power, n); loops = loops * give; pw = struck * duck ** .6 + loops * duck ** 1.4; pk = np.abs(pw).max(); pw = np.tanh(pw / .9) * .9 if pk > .8 else pw
         wav_out(out + '_power.wav', pw); mix = mix + pw * mv
     tail = read_tail(vid)   # last act: the picture ends at END, so the music fades out over the outro and ends with it
     mix = mix[:N_(END)] if tail else mix[:N_(END + 1.5)]; mix = fadeio(mix, .01, max(2.0, tail * 0.8) if tail else 1.2); wav_out(out + '_mix_raw.wav', mix / (np.abs(mix).max() + 1e-9) * .9)
     subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', out + '_mix_raw.wav', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', str(SR), out + '_mix.wav'], check=True)
     os.remove(out + '_mix_raw.wav')
-    print(f'{vid}: {len(shots)} shots, {len(cfg.get("sfx", []))} sfx, {len(cfg.get("breaks", []))} breaks, {len(pc)} power sounds -> {out}_mix.wav ({lufs(out + "_mix.wav")} LUFS)')
+    print(f'{vid}: {len(shots)} shots, {len(cfg.get("sfx", []))} sfx, {len(cfg.get("breaks", []))} breaks, {len(pc)} power sounds, {sum(c["kind"] == "impact" for c in hc)} blows -> {out}_mix.wav ({lufs(out + "_mix.wav")} LUFS)')
 
 def sfx_state():
     """(library, folder, what was built from which row, names to build, names somebody put there himself)"""
@@ -341,6 +385,10 @@ def sfx_state():
 def power_files(cues, conf):
     conf = conf if isinstance(conf, dict) else {}; kinds = {c['kind'] for c in cues} - set(conf.get('off', [])); swap = conf.get('swap', {})
     return [f for k in kinds for f in ([swap[k][5:]] if swap.get(k, '').startswith('file:') else [] if k in swap else PARTS.get(k, []))]
+
+def hit_files(cues, conf):
+    conf = conf if isinstance(conf, dict) else {}; swap = conf.get('swap', {}); kinds = {c['kind'] for c in cues} - set(conf.get('off', []))
+    return [v[5:] for k, v in swap.items() if k in kinds and v.startswith('file:')] + (HIT_PARTS if kinds - set(swap) else [])
 
 INSTALL = 'uv tool install git+https://github.com/Leonxlnx/earshot'
 def need_lib(names):
