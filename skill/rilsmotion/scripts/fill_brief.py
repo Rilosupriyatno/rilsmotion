@@ -94,8 +94,10 @@ def check(vals, args, root):
         bad.append(f'project_root is {own}, but the project root (the folder that holds src/engine and this profile) is {root}: correct the line (in a git worktree: pass project_root={root})')
     gone = [a for a in dict.fromkeys(re.findall(r'src/videos/\w[\w-]*', vals.get('quality_bar', ''))) if not (root / a).is_dir()]
     if gone:
-        bad.append(f'quality_bar names an act this project does not have: {", ".join(gone)}. Name an approved act of yours, or src/videos/_effectlab'
-                   + ('' if (root / 'src/videos/_effectlab').is_dir() else ' (update_engine.py brings it)'))
+        bad.append(f'quality_bar names an act this project does not have: {", ".join(gone)}. Name an approved act of yours, or until you have one {ue.first_bar(root)}')
+    bar, best = vals.get('quality_bar', '').rstrip('/'), ue.first_bar(root)
+    if bar in ('src/videos/_template', 'src/videos/_lineup') and best != bar and best in ue.showcase(root):      # the engine got its showcase after the profile was filled
+        print(f'warning: quality_bar is {bar}, a bare starter act. Until you have an approved act of your own, {best} is a better one to copy', file=sys.stderr)
     return bad, optional
 
 

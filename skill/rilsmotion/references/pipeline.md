@@ -29,7 +29,7 @@ python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                
 - `.` = the folder that holds `src/engine`. A wrong folder is refused with the paths it found nearby.
 - The plan: `new`, `overwrite` (an engine file you never edited), `removed` (gone from the engine), `keep` (yours), `conflict` (you edited an engine file: this stops the update).
 - "from before rilsmotion": `references/migrate-legacy.md`.
-- The showcase acts `src/videos/_effectlab` and `_cameralab` belong to the engine: a project that lacks them gets them. An act of your own under one of these names is left alone (the run says so).
+- Showcase acts (`src/videos/_*` besides `_template` and `_lineup`) belong to the engine. Not every version has them (`ls src/videos`); a project that lacks one gets it. An act of your own under the same name is left alone (the run says so).
 - Your cast, style, all other videos, locks, profile and own kits are never touched. `references/engine_version.json` records the version: commit it.
 - `STOPPED` = somebody edited an engine file. Nothing was written; the diff is printed. Report it to rilsmotion; `--replace-edits` takes the engine's
   version and keeps a copy of the edited files in `engine-edits-<time>/`.

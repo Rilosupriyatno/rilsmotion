@@ -10,7 +10,8 @@ from --check it only runs on a clean git tree, so that git diff shows the update
 A project from before rilsmotion (its cast inside src/engine/chars/charparts.ts) is moved over once with migrate_legacy.py, next to this script.
 
 ENGINE  owns src/engine, src/index.ts, src/Root.tsx, src/types.d.ts, skill/rilsmotion. An edited one stops the update before anything is written.
-        Also the showcase acts src/videos/_effectlab and _cameralab, unless the project already had an act of its own under that name: that one stays.
+        Also the showcase acts this engine version has (src/videos/_* that play with engine/core/showcase.ts; maybe none), unless the project
+        already had an act of its own under that name: that one stays.
 SHARED  package.json, package-lock.json, tsconfig.json, remotion.config.ts: updated while you have not edited them, otherwise kept and reported.
 PROJECT owns everything else (cast, style, all other videos, public, references, profile, AGENTS.md) and every file it ADDED under src/engine
         (your own kits). Those are never written or deleted.
@@ -22,7 +23,21 @@ import argparse, difflib, hashlib, json, os, re, shlex, shutil, subprocess, sys,
 from pathlib import Path
 
 SRC = Path(__file__).resolve().parents[3]
-SHOWCASE = []      # reference acts; they play with the project's own cast (src/engine/core/showcase.ts)
+
+
+def showcase(root):
+    """the showcase acts that exist in root: they cast themselves from src/engine/core/showcase.ts, so they play with any project's cast"""
+    return [f'src/videos/{d.name}' for d in sorted((root / 'src/videos').glob('_*'))
+            if any('core/showcase' in f.read_text(encoding='utf-8') for f in d.glob('*.ts*'))]
+
+
+def first_bar(root):
+    """the act to match while the project has no approved act of its own: a showcase act, else the plain template"""
+    acts = sorted(showcase(root), key=lambda a: not a.endswith('/_effectlab')) + ['src/videos/_template', 'src/videos/_lineup']
+    return next((a for a in acts if (root / a).is_dir()), 'none')
+
+
+SHOWCASE = showcase(SRC)
 ENGINE = ['src/engine', 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'skill/rilsmotion', *SHOWCASE]
 SHARED = ['package.json', 'package-lock.json', 'tsconfig.json', 'remotion.config.ts']
 STARTER = {'package.json', 'remotion.config.ts'}      # new_project.sh points these at _template when the demo is left out
@@ -243,7 +258,7 @@ def main(argv=None, migrating=False):
         print('STOPPED: nothing was changed. The diffs above (conflict) are not in the engine, and an update would lose them.\n'
               '  - The engine lacks something: report the diff to rilsmotion, and update once it is in there.\n'
               '  - Words for the story gates: move them to VERBS / NOUNS in src/cast/cast.ts. A new kit: its own folder in src/engine/kits/.\n'
-              '  - A showcase act (_effectlab, _cameralab) you changed: copy it to src/videos/<your id>/, then --replace-edits.\n'
+              '  - A showcase act you changed: copy it to src/videos/<your id>/, then --replace-edits.\n'
               '  - Not needed any more, or already fixed upstream: run again with --replace-edits (keeps a copy of your files).')
         return 1
 

@@ -19,7 +19,7 @@ Read this before working here; it holds for every model and tool. Order of truth
 |---|---|
 | `video-profile.md` | hero, voice, languages, house rules; required and optional keys: `skill/rilsmotion/profiles/TEMPLATE.md` |
 | `src/cast/cast.ts`, `src/style/style.ts` | who appears; how it is drawn and lit |
-| `src/videos/<id>/` | one Short or one act (`_template` to copy, `_lineup` to review the cast). `_effectlab`, `_cameralab`: the engine's showcase acts, updated with it; never edit them |
+| `src/videos/<id>/` | one Short or one act (`_template` to copy, `_lineup` to review the cast). Any other `_*` that came with the engine is a showcase act, updated with it; never edit those |
 | `src/engine/` | rig, camera, look, labs, kits, gates, tools |
 | `videos/<title>/` | design, script, metadata, review stills per video |
 | `briefs/` | every filled brief that was sent |
