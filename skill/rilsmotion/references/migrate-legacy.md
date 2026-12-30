@@ -46,6 +46,7 @@ New acts leave out both lines.
 5. Missing `AGENTS.md` rules or `video-profile.md`: take them from `scripts/AGENTS.template.md` and `profiles/TEMPLATE.md`. Both go in the project root
    (the folder that holds `src/engine`), not at the top of the repo. An old profile: `fill_brief.py` lists the required keys it lacks.
 6. The run also brings the engine's showcase acts `src/videos/_effectlab` and `_cameralab`; they play with your cast.
+7. `SFX: public/sfx has N of M`: the engine's sound files are not in git. `python3 src/engine/tools/sound.py --sfx-lib` makes them (pipeline.md, Sound library).
 
 ## Approvals
 - A locked region whose code is the same (comments aside) stays approved under its new name: the hero's rows are now the hero rows in `cast.ts`, own kits and finished acts are

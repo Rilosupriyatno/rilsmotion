@@ -454,6 +454,7 @@ def main():
         (target / 'node_modules').symlink_to((root / 'node_modules').resolve())
     migrate(target, cast, style)
     carry(target, old, re.search(r"^export const HERO: Who = '(\w+)'", cast, re.M).group(1), commit)
+    if ue.sfx_note(root): print(ue.sfx_note(root))
     if a.apply:
         print('MIGRATED. Next, before you commit (undo everything: git stash -u):\n'
               '  VIDEO=<act> npm run types && VIDEO=<act> npm run gates          for a finished act and your lineup act\n'

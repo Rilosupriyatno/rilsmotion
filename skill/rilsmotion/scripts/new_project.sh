@@ -30,5 +30,6 @@ DEST_SED=$(printf '%s' "$DEST" | sed 's/[\\&#]/\\&/g')   # a path may hold & # o
 sed "s#^project_root: .*#project_root: $DEST_SED#" "$SKILL/profiles/TEMPLATE.md" > "$DEST/video-profile.md"
 python3 "$SKILL/scripts/update_engine.py" "$DEST" --init          # what the engine shipped: update_engine.py tells your edits from old versions by it
 echo "created $DEST"
+echo "sounds: the built-in kinds need no files; for \"file:<name>\" in sound.json run once: python3 src/engine/tools/sound.py --sfx-lib"
 INIT="git init && "; git -C "$DEST" rev-parse --git-dir >/dev/null 2>&1 && INIT=""          # already inside a repo: the project is a subfolder of it
 echo "next: cd \"$DEST\" && ${INIT}npm install && npm run gates; then fill video-profile.md and AGENTS.md (both stay in this folder, the project root), and make your character (skill/rilsmotion/references/new-hero.md)"
