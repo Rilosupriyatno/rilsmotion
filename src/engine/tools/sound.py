@@ -2,10 +2,13 @@
 """ENGINE tool: score + SFX for one act, written in code and timed to the narration words.
 
   python3 sound.py <video id> <outdir>        e.g.  python3 sound.py demo_short out/demo_sound
+  python3 sound.py --list [word]              every sound there is: the built-in kinds and the library, with what each one is
+  python3 sound.py --sfx-lib [--force]        build the whole library now
 
 Reads src/videos/<id>/timeline.ts (shots and word times) and src/videos/<id>/sound.json, then writes:
   <outdir>_music.wav   the score: every shot is a whole number of bars, so each cut lands on a downbeat
   <outdir>_sfx.wav     the effects, each one on its word
+  <outdir>_power.wav   the sounds of auras and power moves, when "power" is on
   <outdir>_mix.wav     voice + music (ducked under the words) + sfx, -14 LUFS: what the act will sound like
 
 sound.json:
@@ -13,9 +16,11 @@ sound.json:
    "bpm": 112,                                  target tempo; each shot flexes it to fit whole bars
    "mood": {"<shot>": "calm|mystery|tense|chaos|reveal|win|silent", ...},
    "breaks": [["<shot>", "<word>", k]],         music drops out for the bar before this word and returns on it
-   "sfx": [["<shot>", "<word>", k, "<kind>", gain_db, offset_s], ...]}
+   "sfx": [["<shot>", "<word>", k, "<kind>", gain_db, offset_s], ...],
+   "power": true}                               auras, beams, blows ... sound by themselves, on the frames of their effect cues (engine/lab/sound/README.md).
+                                                false = silent on purpose; {"db": -3, "off": ["seal"], "swap": {"dash": "file:swishsoft"}} = tuned; left out = off
 SFX kinds: see SFX below, or 'file:<name>' = public/sfx/<name>.wav from the sound library (sfx_lib.json). The files are not in git:
-`sound.py --sfx-lib` makes what is missing or outdated (needs the program `earshot`; --force = all of them), and update_engine.py says when it is due. Everything is deterministic numpy synthesis (no samples, no network).
+an act's own sounds are built when it is mixed, `sound.py --sfx-lib` makes all that is missing or outdated (both need the program `earshot`; --force = all of them). Everything is deterministic numpy synthesis (no samples, no network).
 The agent cannot listen: it checks loudness and spectrograms, and the user judges by ear.
 """
 import json, re, shutil, sys, os, subprocess, wave
@@ -139,6 +144,72 @@ SFX = {'rumble': lambda: s_rumble(1.6), 'rumble_long': lambda: s_rumble(2.6), 'r
        'sting_hi': lambda: s_sting(False), 'snip': s_snip, 'creak': s_creak, 'beads': s_beads, 'party': s_party, 'crunch': s_crunch,
        'stomp': s_stomp, 'fan': lambda: s_whoosh(1.4, 200, 1500)}
 
+# ---------------- power: auras and power moves, timed by their effect cues (lab/sound/cues.ts) ----------------
+def rate(x, k): n = max(1, int(len(x) / k)); return np.interp(np.arange(n) * k, np.arange(len(x)), x)      # faster = higher and shorter
+def tile(x, n): return np.tile(x, n // len(x) + 1)[:n]
+def fit(x, n): return np.pad(x[:n], (0, max(0, n - len(x))))
+def layer(*xs): n = max(len(x) for x in xs); return sum(fit(x, n) for x in xs)
+def level(x, db, rms=False): return x / ((np.sqrt((x ** 2).mean()) if rms else np.abs(x).max()) + 1e-9) * 10 ** (db / 20)
+def shape(n, a, r): t = np.arange(n) / SR; return np.minimum(1, t / max(a, .01)) * np.minimum(1, (n / SR - t) / max(r, .02)).clip(0, 1)
+def drop(f0, f1, d): n = N_(d); t = np.arange(n) / SR; return osc(f1 + (f0 - f1) * np.exp(-t * 9)) * env(n, .003, d * .4)
+
+def p_charge(L, s, lib):   # low rumble + a rush of air that ends exactly with the gathering + a hum that climbs and beats faster and faster; then the breath held
+    n = N_(max(.25, L - s.get('still', 0))); u = np.arange(n) / n; air = lib('pw_rise'); air = air[-n:] if len(air) >= n else rate(air, len(air) / n)
+    f = 58 * 2 ** (1.6 * u ** 1.6); hum = band(osc(f, 'saw') + .6 * osc(f * 1.5, 'saw'), 0, 1100) * (.65 + .35 * np.sin(2 * np.pi * np.cumsum(5 + 14 * u ** 2) / SR))
+    return level((.7 * fit(air, n) / (np.abs(air).max() + 1e-9) + .8 * tile(lib('pw_rumble'), n) * (.25 + .75 * u) + .16 * hum * u ** 1.3) * shape(n, .12, .035), -8)
+def p_aura(L, s, lib):   # a steady flame with a body: roar, an engine under it, slow surges
+    n = N_(L); t = np.arange(n) / SR; x = 1.0 * band(tile(lib('pw_fire'), n), 70, 3200) / .2 + .5 * tile(lib('pw_hum'), n) + .12 * band(osc(np.full(n, 73.)) + .6 * osc(np.full(n, 110.3)), 0, 400)
+    return level(x * (.8 + .2 * np.sin(2 * np.pi * 1.7 * t) * np.sin(2 * np.pi * .43 * t + 1)), -25, True) * shape(n, s['in'], s['out'])
+def p_beam(L, s, lib):
+    n = N_(L); x = tile(rate(lib('pw_beam'), .6), n) + .5 * tile(lib('pw_fire'), n) + .25 * band(osc(np.full(n, 98.), 'saw'), 0, 700); return level(x, -20, True) * shape(n, s['in'], s['out'])
+def p_loop(name, db, lo=0, hi=None):
+    def make(L, s, lib): n = N_(L); return level(band(tile(lib(name), n), lo, hi), db, True) * shape(n, s['in'], s['out'])
+    return make
+def p_hit(db, *parts):   # parts: (library name, gain, rate, seconds or None)
+    def make(L, s, lib):
+        xs = [];
+        for name, g, r, d in parts: x = rate(lib(name), r * (1 + .03 * (s['i'] % 5 - 2) if s['kind'] in ('shot', 'bolt') else 1)); xs.append(g * (x if d is None else x[:N_(d)] * shape(min(len(x), N_(d)), 0, d * .6)))
+        return level(layer(*xs), db)
+    return make
+def p_burst(L, s, lib): return level(layer(.9 * lib('pw_flare'), .9 * lib('pw_thud'), .8 * drop(130, 38, .9)), -5)
+def p_seal(L, s, lib): return level(layer(rate(lib('pw_seal'), 1.15 + .05 * s['i']), .7 * rate(lib('pw_tock'), .8 + .06 * s['i'])), -13)   # a flick and a small tock, a little higher with every sign
+POWER = {'charge': p_charge, 'gather': p_loop('pw_fire', -30, 70, 1800), 'aura': p_aura, 'beam': p_beam, 'shimmer': p_loop('pw_shimmer', -34), 'burst': p_burst, 'seal': p_seal,
+         'boom': p_hit(-4, ('pw_boom', 1, 1, None)), 'shock': p_hit(-9, ('pw_thud', 1, .85, None), ('pw_rush', .5, .9, None)), 'hit': p_hit(-6, ('pw_hit', 1, 1, None)), 'punch': p_hit(-9, ('pw_punch', 1, 1, None)),
+         'shot': p_hit(-11, ('pw_shot', 1, .75, None)), 'swing': p_hit(-12, ('pw_swing', 1, 1, None)), 'slash': p_hit(-9, ('pw_slash', 1, .8, None), ('pw_blade', .6, 1, None)),
+         'dash': p_hit(-9, ('pw_dash', 1, 1, None), ('pw_gone', .5, 1.2, None)), 'land': p_hit(-14, ('pw_land', 1, 1.1, None)), 'rush': p_hit(-10, ('pw_rush', 1, 1.15, None)),
+         'circle': p_hit(-12, ('pw_circle', 1, 1, None)), 'bolt': p_hit(-8, ('pw_bolt', 1, 1.25, 1.4)), 'ice': p_hit(-13, ('pw_ice', 1, 1, None))}
+LOOPED = ('charge', 'gather', 'aura', 'beam', 'shimmer')
+PARTS = {'charge': ['pw_rise', 'pw_rumble'], 'gather': ['pw_fire'], 'aura': ['pw_fire', 'pw_hum'], 'beam': ['pw_beam', 'pw_fire'], 'shimmer': ['pw_shimmer'], 'burst': ['pw_flare', 'pw_thud'], 'seal': ['pw_seal', 'pw_tock'],
+         'boom': ['pw_boom'], 'shock': ['pw_thud', 'pw_rush'], 'hit': ['pw_hit'], 'punch': ['pw_punch'], 'shot': ['pw_shot'], 'swing': ['pw_swing'], 'slash': ['pw_slash', 'pw_blade'], 'dash': ['pw_dash', 'pw_gone'], 'land': ['pw_land'],
+         'rush': ['pw_rush'], 'circle': ['pw_circle'], 'bolt': ['pw_bolt'], 'ice': ['pw_ice']}
+
+def act_cues(vid):
+    """timing and power sounds of the act, read from its own code (tools/power_cues.ts)"""
+    tsx = os.path.join(CODE, 'node_modules', '.bin', 'tsx.cmd' if os.name == 'nt' else 'tsx')
+    if not os.path.exists(tsx): raise SystemExit(f'{tsx} is missing: run npm install in the project root')
+    r = subprocess.run([tsx, '--tsconfig', f'src/videos/{vid}/tsconfig.json', 'src/engine/tools/power_cues.ts'], capture_output=True, text=True, cwd=CODE, env={**os.environ, 'VIDEO': vid}, encoding='utf-8')
+    m = re.search(r'^POWER_CUES (.*)$', r.stdout, re.M)
+    if not m: raise SystemExit(f'the effect cues of {vid} could not be read:\n{(r.stderr or r.stdout).strip()[-900:]}')
+    return json.loads(m.group(1))
+
+def power_bus(cues, conf, n):
+    """(struck sounds, lasting sounds): two tracks at their final level, so nothing here changes the other sounds of the mix"""
+    conf = conf if isinstance(conf, dict) else {}; off, swap, gain = conf.get('off', []), conf.get('swap', {}), 10 ** (conf.get('db', 0) / 20); hits, loops = np.zeros(n), np.zeros(n); cache = {}
+    for k in [*off, *swap]:
+        if k not in POWER: raise SystemExit(f'sound.json: "power" knows no "{k}" (have: {", ".join(POWER)})')
+    def lib(name):
+        if name not in cache: x = wav_in(f'{CODE}/public/sfx/{name}.wav'); cache[name] = x / (np.abs(x).max() + 1e-9)
+        return cache[name]
+    for c in cues:
+        if c['kind'] in off: continue
+        if c['kind'] not in POWER: raise SystemExit(f'effect cue with sound: \'{c["kind"]}\': no such power sound (have: {", ".join(POWER)})')
+        w = swap.get(c['kind']); L = c.get('t1', c['t0']) - c['t0']
+        if w: x = level(lib(w[5:]) if w.startswith('file:') else SFX[w](), -9); x = tile(x, N_(L)) * shape(N_(L), c['in'], c['out']) if c['kind'] in LOOPED and L > 0 else x
+        else: x = POWER[c['kind']](L, c, lib)
+        i = N_(c['t0']); j = min(n, i + len(x)); bus = loops if c['kind'] in LOOPED else hits
+        if j > i: bus[i:j] += x[:j - i] * c['k'] * gain
+    return hits, loops
+
 # ---------------- score ----------------
 MOODS = {   # chord roots (semitones above the key tonic) per bar; minor/major; layers
   'calm':    dict(prog=[0, 5, 3, 7], minor=True, bass='walk', drums='brush', top='vibe', pad=False),
@@ -195,7 +266,8 @@ def score(shots, total, cfg):
 
 # ---------------- file output ----------------
 def read_ts(vid):
-    s = open(f'{CODE}/src/videos/{vid}/timeline.ts').read()
+    s = open(f'{CODE}/src/videos/{vid}/timeline.ts', encoding='utf-8').read()
+    if not re.search(r'export const SHOT_REAL[^=]*= \{"', s): a = act_cues(vid); return a['shots'], a['words'], a['end']      # written by hand, not by timeline.py
     J = lambda name: json.loads(re.search(rf'export const {name}[^=]*= (.*?);\n', s).group(1))
     return J('SHOT_REAL'), J('WORDS_REAL'), float(re.search(r'END_REAL = ([\d.]+)', s).group(1))
 def read_tail(vid):
@@ -223,16 +295,20 @@ def main(vid, out):
     ends = {n: (SR_[names[i + 1]] if i + 1 < len(names) else END) for i, n in enumerate(names)}
     shots = [(n, SR_[n], ends[n]) for n in names]
     cfg['_breaks'] = [word_time(W, SR_, ends, *b) - 4 * 60 / cfg.get('bpm', 112) for b in cfg.get('breaks', [])]
+    power = cfg.get('power'); pc = act_cues(vid)['power'] if power else []
+    if power is None and re.search(r'EFFECTS', open(f'{CODE}/src/videos/{vid}/stage.ts', encoding='utf-8').read()): print('note: this act has effects and no "power" in sound.json: its auras and power moves are silent (true = they sound by themselves, false = meant)')
+    need_lib([c[3][5:] for c in cfg.get('sfx', []) if c[3].startswith('file:')] + power_files(pc, power))
     music = score(shots, END, cfg)
     fx = np.zeros_like(music)
     for c in cfg.get('sfx', []):
         shot, word, k, kind = c[0], c[1], c[2], c[3]; g = 10 ** ((c[4] if len(c) > 4 else -6) / 20); off = c[5] if len(c) > 5 else 0
         if kind.startswith('file:'):
             fp = f'{CODE}/public/sfx/{kind[5:]}.wav'
-            if not os.path.exists(fp): raise SystemExit(f'missing {fp}: run sound.py --sfx-lib')
+            if not os.path.exists(fp): raise SystemExit(f'missing {fp}, and the library has no "{kind[5:]}" to build it from: put your own wav there, or pick one from sound.py --list')
             make = lambda fp=fp: wav_in(fp) / (np.abs(wav_in(fp)).max() + 1e-9) * .6
         elif kind in SFX: make = SFX[kind]
-        else: raise SystemExit(f'unknown sfx kind "{kind}" (have: {", ".join(SFX)}, file:<name>)')
+        elif kind in sfx_state()[0]: raise SystemExit(f'"{kind}" is a library sound: write "file:{kind}"')
+        else: raise SystemExit(f'unknown sfx kind "{kind}" (sound.py --list {kind} searches; have: {", ".join(SFX)}, file:<name>)')
         t = word_time(W, SR_, ends, shot, word, k) + off; s = make(); i = N_(max(0, t)); j = min(len(fx), i + len(s)); fx[i:j] += s[:j - i] * g
     # duck the music under the words: -6 dB while a word is spoken, smoothed
     duck = np.ones_like(music)
@@ -246,11 +322,14 @@ def main(vid, out):
     voice = np.pad(voice, (0, max(0, n - len(voice))))[:n]
     mv, mm, mf = .9, 10 ** (cfg.get('music_db', -13) / 20), 10 ** (cfg.get('sfx_db', -6) / 20)
     mix = voice * mv + music * duck * mm * 2 + fx * mf
+    if pc:   # under the voice: a struck sound gives way a little while a word is spoken, a lasting one a lot
+        hits, loops = power_bus(pc, power, n); pw = hits * duck ** .6 + loops * duck ** 1.4; pk = np.abs(pw).max(); pw = np.tanh(pw / .9) * .9 if pk > .8 else pw
+        wav_out(out + '_power.wav', pw); mix = mix + pw * mv
     tail = read_tail(vid)   # last act: the picture ends at END, so the music fades out over the outro and ends with it
     mix = mix[:N_(END)] if tail else mix[:N_(END + 1.5)]; mix = fadeio(mix, .01, max(2.0, tail * 0.8) if tail else 1.2); wav_out(out + '_mix_raw.wav', mix / (np.abs(mix).max() + 1e-9) * .9)
     subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', out + '_mix_raw.wav', '-af', 'loudnorm=I=-14:TP=-1.5:LRA=11', '-ar', str(SR), out + '_mix.wav'], check=True)
     os.remove(out + '_mix_raw.wav')
-    print(f'{vid}: {len(shots)} shots, {len(cfg.get("sfx", []))} sfx, {len(cfg.get("breaks", []))} breaks -> {out}_mix.wav ({lufs(out + "_mix.wav")} LUFS)')
+    print(f'{vid}: {len(shots)} shots, {len(cfg.get("sfx", []))} sfx, {len(cfg.get("breaks", []))} breaks, {len(pc)} power sounds -> {out}_mix.wav ({lufs(out + "_mix.wav")} LUFS)')
 
 def sfx_state():
     """(library, folder, what was built from which row, names to build, names somebody put there himself)"""
@@ -259,14 +338,31 @@ def sfx_state():
     there = lambda n: os.path.exists(f'{d}/{n}.wav')
     return lib, d, made, [n for n in lib if not there(n) or (n in made and made[n] != lib[n])], [n for n in lib if there(n) and n not in made]
 
-def sfx_lib(force=False):
+def power_files(cues, conf):
+    conf = conf if isinstance(conf, dict) else {}; kinds = {c['kind'] for c in cues} - set(conf.get('off', [])); swap = conf.get('swap', {})
+    return [f for k in kinds for f in ([swap[k][5:]] if swap.get(k, '').startswith('file:') else [] if k in swap else PARTS.get(k, []))]
+
+INSTALL = 'uv tool install git+https://github.com/Leonxlnx/earshot'
+def need_lib(names):
+    """the library sounds this act plays are built on the spot, when they are not there yet"""
+    lib, d, made, todo, foreign = sfx_state(); todo = [n for n in dict.fromkeys(names) if n in todo]
+    if todo: print(f'sfx: building {len(todo)} sounds this act plays (once per project and machine): {", ".join(todo)}', flush=True); sfx_lib(only=todo)
+
+def sfx_list(word=''):
+    lib, d, made, todo, foreign = sfx_state(); w = word.lower()
+    print('built in, no file needed ("<kind>"): ' + ', '.join(k for k in SFX if w in k))
+    print('library ("file:<name>"), made with earshot from:'); [print(f'  {k:12s} {v[0]}' + ('' if k not in todo else '   (not built yet)')) for k, v in lib.items() if w in k or w in v[0]]
+    print(f'more: earshot sounds --search "{word or "door knock"}" lists its own catalogue; a sound the library lacks: earshot make --sound <id> -o public/sfx/<your name>.wav, then "file:<your name>"')
+
+def sfx_lib(force=False, only=None):
     """build what is missing or outdated in public/sfx with earshot, from sfx_lib.json. A file it did not make itself is left alone (force: made again)"""
     lib, d, made, todo, foreign = sfx_state()
     if force: todo, foreign = list(lib), []
+    if only is not None: todo, foreign = only, []
     if foreign: print(f'kept, not made by this command (--force makes them anew): {", ".join(foreign)}')
     if not todo: return print(f'sfx: all {len(lib)} are there')
     if not shutil.which('earshot'):
-        raise SystemExit(f'sfx: {len(todo)} of {len(lib)} are not built, and the tool that makes them, earshot (a command line program), is not installed:\n  uv tool install git+https://github.com/Leonxlnx/earshot\nWithout it: copy public/sfx from a project or machine\n'
+        raise SystemExit(f'sfx: {len(todo)} of {len(lib)} are not built ({", ".join(todo[:8])}{" ..." if len(todo) > 8 else ""}), and the program that makes them, earshot (free, works offline once installed), is not here:\n  {INSTALL}\nThen run this again. Without it: copy public/sfx from a project or machine\n'
                          f'that has it, put your own <name>.wav files into {d}, or use the built-in kinds, which need no files: {", ".join(SFX)}')
     os.makedirs(d, exist_ok=True)
     for name in todo:
@@ -282,5 +378,6 @@ def sfx_lib(force=False):
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--sfx-lib']: sfx_lib('--force' in sys.argv); sys.exit()
+    if sys.argv[1:2] == ['--list']: sfx_list(' '.join(sys.argv[2:])); sys.exit()
     if len(sys.argv) < 3: sys.exit(__doc__)
     main(sys.argv[1], sys.argv[2])

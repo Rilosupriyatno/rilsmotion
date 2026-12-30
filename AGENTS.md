@@ -16,16 +16,16 @@ Paths are under `src/engine/` unless they start with `skill/`. "May use" is the 
 
 | Lab | Owns | May use | Look at (test acts) | Checks on top of types + gates |
 |---|---|---|---|---|
-| characterlab | `chars/`, `chars_full/`, `core/crowd.ts`, `core/seat.ts`, `check/check_extras.ts`, `skill/rilsmotion/references/extras.md`, `new-hero.md`. Extras are characters too | look, motion (clips) | `_lineup`; extras: `_effectlab` | gate EXTRA; `_lineup` stills front, side, back |
+| characterlab | `chars/`, `chars_full/`, `core/crowd.ts`, `core/seat.ts`, `check/check_extras.ts`, `check/plan.ts`, `skill/rilsmotion/references/extras.md`, `new-hero.md`. Extras are characters too | look, motion (clips) | `_lineup`; extras: `_effectlab` | gate EXTRA; `_lineup` stills front, side, back |
 | motionlab | `lab/motion/`, `fx/` | character, look | `_movelab` | labs off = plain engine |
-| cameralab | `camera/`, `lab/camera/`, `check/check_camlab.ts` | character, staging | `_cameralab` | gate CAMLAB; labs off = plain engine |
+| cameralab | `camera/`, `lab/camera/`, `check/check_camlab.ts` | character, staging, motion (joints, flag) | `_cameralab` | gate CAMLAB; labs off = plain engine |
 | kitlab | `kits/*` (sets, props, the asset library `kits/assets/`), `tools/catalogue.py`. Sets are 3D: no painted cards; `layer2d` is only for older projects and the comic balloon | look, character | `_assets` (every piece), `_template`, `demo_short`, plus an act that uses the kit | stills; `flicker.py` on a render; a new or changed piece: `catalogue.py` |
 | looklab | `look/`, `lab/look/` | nothing else | `demo_short`, `_lineup` | labs off = plain engine; `look_check.py`, `flicker.py`, `golden.py` |
 | effectlab | `lab/effect/`, `check/check_effect.ts` | motion, character | `_effectlab`, `_movelab` | gates EFFECT, MOVE |
-| soundlab | `tools/tts.py`, `sound.py`, `sfx_lib.json`, `fw_transcribe.py` | nothing else | `demo_short` | `sound.py demo_short`; the user judges by ear |
+| soundlab | `lab/sound/`, `tools/tts.py`, `sound.py`, `sfx_lib.json`, `power_cues.ts`, `fw_transcribe.py` | effect (cues), the camera's clock | `demo_short`; power sounds: `_effectlab` | `sound.py` on `demo_short` and `_effectlab`; the user judges by ear |
 | scriptlab | `check/check_script.ts`, `check/script_words.json`, `skill/rilsmotion/references/script.md` | nothing else | `demo_short` | `check_script.ts` on the demo's `script_marked.txt` |
-| qualitylab | `check/gates.ts` and the checks across areas (`check_story`, `check_framing`, `check_logic`, `check_life`, `check_style`, `check_livelook`, `check_flat2d`, `own`, `lexicon`), `tools/golden.py`, `look_check.py`, `flicker.py`, `sheet.py`, `skill/rilsmotion/references/gates.md` | every lab | all | a changed gate still fails on a bad case |
-| engine (assembler) | `render/`, `core/clock.ts`, `core/staging.ts`, `core/showcase.ts`, `tools/episode.py`, `timeline.py`, `src/index.ts`, `src/Root.tsx` | every lab | all | labs off = plain engine |
+| qualitylab | `check/gates.ts` and the checks across areas (`check_story`, `check_framing`, `check_logic`, `check_life`, `check_style`, `check_livelook`, `check_flat2d`, `own`, `solid`, `lexicon`), `tools/golden.py`, `look_check.py`, `flicker.py`, `sheet.py`, `skill/rilsmotion/references/gates.md` | every lab | all | a changed gate still fails on a bad case |
+| engine (assembler) | `render/`, `core/clock.ts`, `core/staging.ts`, `core/showcase.ts`, `tools/episode.py`, `timeline.py`, `remote.py`, `src/index.ts`, `src/Root.tsx` | every lab | all | labs off = plain engine |
 
 Couplings that are there today. Known, not to be fixed in passing; don't add more:
 - `core/staging.ts` takes types from character, motion, kits and render, and camera and most checks import it: a new field there touches every lab.

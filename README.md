@@ -51,14 +51,13 @@ send that to rilsmotion instead of keeping a private patch.
 Nothing is locked at first. When you like how it looks:
 ```bash
 npx tsx src/engine/check/check_style.ts --approve "why"          # fingerprints the style; the STYLE gate then fails on any change
-# list your best frames in references/golden_frames.json, then:
-python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py approve out/golden
+python3 src/engine/tools/golden.py propose <act id>              # three frames of an act you approved, and the line that makes them the reference
 python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py compare out/golden references/golden_frames
 ```
 
 ## The labs (on by default)
 The **motion lab** adds sprints, sneaks, leaps, falls, dust and speed lines, plus opt-in anime acting (poses, gestures, fight moves; showcase `VIDEO=_movelab`): `src/engine/lab/motion/README.md`. The **look lab** adds surface relief, real sun shadows,
-light through cloth, fog and glowing lamps. Off for an act: `export const MOTION_LAB = false` / `LOOK_LAB = false` in its `set.tsx`. Off for one render:
+light through cloth, fog and glowing lamps: `src/engine/lab/look/README.md`. Off for an act: `export const MOTION_LAB = false` / `LOOK_LAB = false` in its `set.tsx`. Off for one render:
 `--props='{"looklab":false,"motionlab":false}'`.
 Opt-in and experimental: the **effect lab**, anime aura and magic, with seven power moves
 (`beamMove`, `flashMove`, ...; they need the motion lab, not the look lab): `src/engine/lab/effect/README.md`, showcase `VIDEO=_effectlab`.

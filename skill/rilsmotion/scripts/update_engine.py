@@ -331,9 +331,11 @@ def sfx_note(root):
     for f in sorted((root / 'src/videos').glob('*/sound.json')):
         names = sorted(set(re.findall(r'"file:([^"]+)"', f.read_text(encoding='utf-8'))) & set(gone))
         if names: used[f.parent.name] = names
-    return (f'SFX: public/sfx has {len(lib) - len(gone)} of the {len(lib)} library sounds' + (f', {len(stale)} outdated' if stale else '') + ' (media is not in git, so no update brings it). Make them, in the project root:\n'
-            '  python3 src/engine/tools/sound.py --sfx-lib\n'
-            + (f'  needed now by {len(used)} acts: ' + ', '.join(list(used)[-6:]) + (', ...' if len(used) > 6 else '') + '. sound.py stops there without them' if used else '  only needed for "file:<name>" in sound.json; the built-in kinds need no files'))
+    tool = '' if shutil.which('earshot') else '  first the program that makes them, once per machine (free, offline): uv tool install git+https://github.com/Leonxlnx/earshot\n'
+    return (f'SFX: public/sfx has {len(lib) - len(gone)} of the {len(lib)} library sounds' + (f', {len(stale)} outdated' if stale else '') + '. That is normal after an update (media is not in git) and nothing is broken:\n' + tool
+            + '  python3 src/engine/tools/sound.py <act> <out>     builds the ones that act plays by itself\n'
+            '  python3 src/engine/tools/sound.py --sfx-lib       builds them all now (a few minutes)\n'
+            + (f'  played by {len(used)} acts: ' + ', '.join(list(used)[-6:]) + (', ...' if len(used) > 6 else '') if used else '  no act plays one yet; the built-in kinds need no files'))
 
 
 def write_version(root, new):
@@ -493,6 +495,8 @@ def main(argv=None, migrating=False):
     print('UPDATED. Next:' + (' npm install;' if {'package.json', 'package-lock.json'} & set(done['added'] + done['updated']) else '')
           + ' types, gates and npm run style of the act you are working on, then golden.py compare: required before the next full render (references/pipeline.md).\n'
           'A STYLE failure now means the engine changed a locked part of the look: show the user stills before any --approve.')
+    gold = root / 'references/golden_frames.json'
+    if gold.is_file() and not json.loads(gold.read_text(encoding='utf-8')).get('frames'): print('GOLDEN: no reference frames yet, so nothing can tell whether this update changed the look. Is there an act the user approved? python3 src/engine/tools/golden.py propose <act id>')
     if warning: print(warning)
     return 0
 

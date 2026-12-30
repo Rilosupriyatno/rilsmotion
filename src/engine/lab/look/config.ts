@@ -11,7 +11,7 @@ export type LookLabConf = {
   bump?: number;
   /** 3 roughness map: broken soft sun sheen, matte in the grooves. 0..1 */
   rough?: number;
-  /** 4 small-radius contact AO on top of the wide AO of premium.ts */
+  /** 4 small-radius contact AO on top of the wide AO of premium.ts (to weaken that one: `AO` in set.tsx, README.md) */
   ao?: {strength?: number; radius?: number; gain?: number};
   /** 5 sun: tighter, texel-snapped shadow map; people cast real shadows. gain / fill = sun and sky multipliers */
   sun?: {extent?: number; radius?: number; gain?: number; fill?: number; people?: boolean};

@@ -15,6 +15,8 @@ export const TAKES: Take[] = [
   {name: 'dolly', why: 'the world bends, she does not', keys: [K(R.dolly, LEAD, 'MS', 0, 4, 40, {dollyZoom: 'in', ease: 'io'})]},
   {name: 'rack', why: 'from her to him behind her, and back', keys: [
     K(R.rack, [LEAD, PARTNER], 'MS', 0, 5, 30, {push: 1.02, arc: 0, rack: [{from: LEAD, to: PARTNER, t: R.rack + 1.1}, {to: LEAD, t: R.rack + 3, dur: 0.45}]})]},
+  {name: 'vertigo2', why: 'she keeps her size, he closes in from behind', keys: [K(R.vertigo2, LEAD, 'MS', 0, 4, 40, {dollyZoom: 'out', sx: -0.3, ease: 'io'})]},
+  {name: 'duck', why: 'the whip lands on somebody who crouches', keys: [K(R.duck, PARTNER, 'MS', 6, 3, 40, {push: 1.02}), K(R.duck + 1.1, LEAD, 'MCU', -6, 3, 40, {move: 'whip', push: 1.02, posed: true, track: 20})]},
 ];
 export const KICKS: Kick[] = [];
 export const WHIPS: Whip[] = [];

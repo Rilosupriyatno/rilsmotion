@@ -14,12 +14,13 @@ of the reference's.
 import json, subprocess, sys, os
 FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 import numpy as np
+from episode import probe
 
 W, H = 320, 180
 
 def portrait(path):
     # 9:16 Shorts are measured as 180x320
-    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path], capture_output=True, text=True)
+    r = subprocess.run([probe(), '-v', 'error', '-select_streams', 'v:0', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path], capture_output=True, text=True)
     try: w, h = map(int, r.stdout.strip().split(',')[:2]); return h > w
     except ValueError: return False
 

@@ -20,13 +20,16 @@ cast (FLOOR, OCCL, EDGE, FLICKER, STILL, STIFF ...). Only their part differs: th
 The test for every still: *does the eye go straight to the main action, and does the place still feel alive?* The first half wins.
 
 ## 2. Part of the story
-Their mood follows the beat. Set `mood` when the story says how they feel; leave it out near a power move and `reactTo` works it out from the cues.
+Their mood follows the beat. Who decides it:
+- **The narrator says how they feel** ("warga menahan napas", "the crowd is afraid"): write it, `mood: [[S.duel + w('menahan'), 'tense']]`, also near a power move. Gate ACTION compares the words with it. `reactTo` round it still makes them flinch and duck.
+- **Nobody says it and a power goes off**: leave `mood` out. `reactTo` takes it from the cues: `curious` while it gathers, `afraid` when it hits, `awe` after. Worried stares at a gathering power also count as "tense" for the gate; nothing else is guessed.
+- **Neither**: `calm`, or what the beat needs.
 
 | Beat | `mood` | What they do |
 |---|---|---|
 | nothing has happened yet | `calm` | stand, chat, look about |
 | something is coming | `curious`, then `tense` | look at it, stop talking, arms crossed |
-| a power goes off | (left out) | stare, flinch, watch in awe |
+| a power goes off | (left out, unless the narrator names the feeling) | stare, flinch, watch in awe |
 | real danger | `afraid`, `flee` | a step back and stay; or run off to their own side and be gone |
 | a wonder | `awe` | wide eyes, one word to the neighbour |
 | the win | `cheer` | one big gesture of about a second, then smiles |
@@ -56,6 +59,8 @@ Counted in the picture, from how tall the biggest cast member stands in the fram
 
 ## 4. Where they stand
 `kotaExtras` does this through the real camera of the take; with `at` or `p` it is your job. (The kit scenes `pasar`, `stasiun` and `gang` have areas to stand in; elsewhere they take the kit's few fixed places.)
+- **Your own building in a kit scene.** Those areas know the kit's own things, not what you put there. Nobody is placed inside a box of `LOGIC_SOLIDS` (solids.ts), so declare your walls there; but somebody may still stand *behind* one, where nobody sees him. For places you choose yourself use `at: [[x, 0, z], ...]`.
+- **Look at the beat from above** before rendering: `VIDEO=<id> npx tsx --tsconfig src/videos/<id>/tsconfig.json src/engine/check/plan.ts <shot or seconds>` prints a plan (people, solids, what the camera sees) and for everybody where he is in the frame, how big his face is, and whether an edge cuts him or a solid hides him.
 - **Depth**: behind the action, at least 1.3 times as far from the lens as the subject, spread over middle and back. Never between the lens and the cast.
 - **Sides**: beside the action, with air round every face of the cast. Whole faces: not cut by the edge, not half behind somebody.
 - **Empty space stays empty** round the action and where it is going.
@@ -94,7 +99,7 @@ Counted in the picture, from how tall the biggest cast member stands in the fram
 | EXTRA | no `why`; more people in the picture than section 3; a face over 85 % of the size of the cast's biggest; together over 15 % of the frame; one in front of the cast; one within 0.8 m of the path of an effect; one brighter than the hero; one who appears, vanishes or jumps inside a take |
 | SCRIPT | the narrator speaks of people (warga, penonton, orang-orang, villagers, onlookers ...) and no extra is in the picture |
 | ACTION | he says what they do (berlarian, bersorak, ketakutan, watch, cheer ...) and their mood is another; a named part does not do its action |
-| `extra` (a warning) | four in one row; a reaction over 2.5 s; one who is never seen; loose words ("people say", "everyone") with nobody there |
+| `extra` (a warning) | four in one row; a reaction over 2.5 s; one who is never seen (outside the frame, or hidden behind a box of `SOLIDS`); loose words ("people say", "everyone") with nobody there |
 
 Older acts (no `crowd: 'rig'`, no extras) only get warnings from the script rules. Your own words: `PEOPLE` and `DOES` rows in `cast.ts` (shape: `check/lexicon.ts`).
 The gate cannot see whether a reason is a good one. Look at the stills.

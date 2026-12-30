@@ -29,6 +29,7 @@
 //            than 6 s without a new camera key. Another language or a slow story: solids.ts PACE = {wps: [min, max]}.
 //            Also the script test on the recorded voice (check_script.ts): facts only for > 8 s, repeats, filler, length. PACE = {design:
 //            '<path>/DESIGN.md'} lets it read the tags and the reason for the length; without it turns are guessed from words like "but".
+import {same} from '../chars/costume';
 import {TOTAL, shotAt} from '../core/clock';
 import {stage} from '../core/staging';
 import {storyF, storySpeed, camAt, applyCam, ASPECT} from '../camera/camera';
@@ -67,6 +68,7 @@ export function storyIssues(): Issue[] {
 
   // ---- ACTION: the subject of each narrated verb = the last named character in the same sentence (else the previous one)
   const names: [string, string][] = [...NAMES, ...new Map<string, string>(S.flatMap((s) => (s.people ?? []).filter((p: any) => p.extra?.role).map((p: any): [string, string] => [String(p.extra.role).toLowerCase(), p.who]))).entries()];   // an extra with a part answers to its name
+  const posed = (frs: number[], who: string) => frs.some((fr) => S[fr].people.some((p: any) => same(p.who, who) && p.lab?.k > 0.5 && (p.act ?? 'idle') === 'idle'));
   let subject: string | undefined, skipTo = 0;
   for (let i = 0; i < W.length; i++) {
     if (i > 0 && /[.!?]["']?$/.test(W[i - 1].raw)) subject = undefined;   // a new sentence: the doer must be named in it
@@ -78,10 +80,10 @@ export function storyIssues(): Issue[] {
       const n = phraseAt(words, i, v.say); if (!n || !subject) continue;
       if (i > 0 && ['tidak', 'bukan', 'belum', 'jangan', 'tak'].includes(words[i - 1]) || i > 1 && ['tidak', 'bukan', 'belum', 'jangan'].includes(words[i - 2])) continue;   // negated: nothing to act
       const t0 = W[i].s - 0.3, t1 = W[i + n - 1].e + 1.5, who = subject;
-      const seen = frames(t0, t1).filter((fr) => S[fr].people?.some((p: any) => p.who === who && onScreen(fr, p.p)));
+      const seen = frames(t0, t1).filter((fr) => S[fr].people?.some((p: any) => same(p.who, who) && onScreen(fr, p.p)));
       if (!seen.length) { out.push({kind: 'SCRIPT', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${v.say}": ${who} is not on screen while it is said`}); continue; }
-      const ok = seen.some((fr) => S[fr].people.some((p: any) => p.who === who && onScreen(fr, p.p) && (v.acts.includes(p.act) || (v.expr ?? []).includes(p.expr)) && (!v.tool || p.tool === v.tool)));
-      if (!ok) out.push({kind: 'ACTION', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}": ${who} should ${v.acts.join('/')}${v.tool ? ' with a ' + v.tool : ''}`});
+      const ok = seen.some((fr) => S[fr].people.some((p: any) => same(p.who, who) && onScreen(fr, p.p) && (v.acts.includes(p.act) || (v.expr ?? []).includes(p.expr)) && (!v.tool || p.tool === v.tool)));
+      if (!ok) out.push({kind: 'ACTION', key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${W.slice(i, i + n).map((x) => x.raw).join(' ')}": ${who} should ${v.acts.join('/')}${v.tool ? ' with a ' + v.tool : ''}${posed(seen, who) ? `. ${who} is in a motion lab move, and those say act: 'idle' to the gates: if the move shows it, add {act: '${v.acts[0]}'} to its options (lab/motion/README.md, gate ACTION)` : ''}`});
     }
     if (/[.!?]["']?$/.test(W[i].raw)) { /* sentence end: the subject carries over to the next sentence ("Dia ...") */ }
   }
@@ -101,13 +103,15 @@ export function storyIssues(): Issue[] {
 
   // ---- EXTRAS in the script: people the narrator speaks of are there, and do what he says. A part ('vendor') is a name like any other, see ACTION
   const newWork = S.some((s) => s.kota?.crowd === 'rig' || s.people?.some((p: any) => p.extra));   // an older act is only warned
+  /** nobody told him how to feel (no `mood`), a power gathers and he stares at it with a worried face: that is 'tense', too (lab/effect/react.ts) */
+  const waits = (p: any, moods: string[]) => !!p.extra.auto && p.extra.mood === 'curious' && ['worried', 'surprised'].includes(p.expr) && moods.some((m) => m === 'tense' || m === 'curious');
   for (let i = 0; i < W.length; i++) { if (inQuote[i] || names.some(([n]) => phraseAt(words, i, n))) continue;
     const g = PEOPLE.find((x) => phraseAt(words, i, x.say)); if (!g) continue; const n = phraseAt(words, i, g.say), kind = newWork && !g.loose ? 'SCRIPT' : 'extra', F0 = frames(W[i].s - 0.3, W[i + n - 1].e + 2.0);
     const there = (fr: number) => (S[fr].people ?? []).filter((p: any) => p.extra && onScreen(fr, p.p)), painted = F0.some((fr) => !newWork && kitsOn(S[fr]).some(({kit, k}) => kit.crowds?.(k).length)), group = F0.some((fr) => (S[fr].people ?? []).filter((p: any) => onScreen(fr, p.p)).length >= 3);
     if (!F0.some((fr) => there(fr).length)) { if (!painted && !group) out.push({kind, key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${g.say}" is said but nobody is there: give the beat extras (kotaExtras with a \`why\`) or say it differently`}); continue; }
     let e = i + n; while (e < W.length && !/[.!?]["']?$/.test(W[e - 1].raw)) e++;   // the rest of the sentence
     for (let j = i + n; j < e; j++) for (const d of DOES) { const m = Math.max(0, ...d.say.map((x) => phraseAt(words, j, x))); if (!m || ['tidak', 'bukan', 'belum', 'jangan', 'tak', 'not', 'never', 'nobody'].includes(words[j - 1])) continue;
-      if (!frames(W[j].s - 0.3, W[j + m - 1].e + 1.5).some((fr) => there(fr).some((p: any) => d.moods.includes(p.extra.mood) || d.acts?.includes(p.act)))) out.push({kind: newWork ? 'ACTION' : 'extra', key: shotOf(W[j].s), f: Math.round(W[j].s * 30), msg: `"${g.say} ... ${W.slice(j, j + m).map((x) => x.raw).join(' ')}": the extras should be ${d.moods.join(' / ')} (mood in kotaExtras)`}); } }
+      if (!frames(W[j].s - 0.3, W[j + m - 1].e + 1.5).some((fr) => there(fr).some((p: any) => d.moods.includes(p.extra.mood) || d.acts?.includes(p.act) || waits(p, d.moods)))) out.push({kind: newWork ? 'ACTION' : 'extra', key: shotOf(W[j].s), f: Math.round(W[j].s * 30), msg: `"${g.say} ... ${W.slice(j, j + m).map((x) => x.raw).join(' ')}": the extras should be ${d.moods.join(' / ')}. He says how they feel, so write it down: mood: [[<frame>, '${d.moods[0]}']] in kotaExtras; with reactTo round it they still flinch at the effects`}); } }
 
   // ---- SAFE / MOTION / FLICKER over the frames
   const ents = (st: any, fr: number): Ent[] => {
@@ -152,11 +156,11 @@ export function storyIssues(): Issue[] {
     const far = 0.4 * Math.max(1, storySpeed(fr / 30));   // a speed ramp plays more than one story frame per picture (engine/lab/camera)
     // people: A->B->A flips and one-frame jumps
     for (const p of S[fr].people ?? []) {
-      const q = S[fr - 1].people?.find((x: any) => x.who === p.who); if (!q) continue;
+      const q = S[fr - 1].people?.find((x: any) => same(x.who, p.who)); if (!q) continue;
       if (!(p.lab?.hide && q.lab?.hide) && Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]) > far && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} jumps ${Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]).toFixed(2)} m in one frame`});
       for (let k = 2; k <= 4 && fr - k >= 0; k++) {
-        const r = S[fr - k].people?.find((x: any) => x.who === p.who); if (!r) continue;
-        const mid = S[fr - 1].people.find((x: any) => x.who === p.who);
+        const r = S[fr - k].people?.find((x: any) => same(x.who, p.who)); if (!r) continue;
+        const mid = S[fr - 1].people.find((x: any) => same(x.who, p.who));
         if (r.act === p.act && mid.act !== p.act && r.expr === p.expr) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} act flips ${p.act} -> ${mid.act} -> ${p.act} within ${k} frames`});
       }
     }
@@ -225,7 +229,7 @@ export function storyIssues(): Issue[] {
     for (const [k, l] of near) if (l.length >= 3) { const [shot, who] = k.split('|'); out.push({kind: 'HANG', key: shot, f: l[0], msg: `${who} pass through each other in the air (${l.length * 2} frames)`}); } }
 
   // ---- PULSE
-  const pulse = (SOL as any).PULSE as {reveal?: string} | false | undefined;
+  const pulse = (SOL as any).PULSE as {reveal?: string; pause?: number} | false | undefined;
   if (!pulse && !actId().startsWith('_') && !(pulse === false && FORMAT === '16x9')) out.push({kind: 'PULSE', key: 'all', f: 0, msg: `solids.ts has no PULSE = {reveal: '<shot>'}: the retention method is not checked (only a 16:9 act without the reveal may say PULSE = false)`});
   if (pulse) {
     const end = W[W.length - 1].e;
@@ -240,7 +244,10 @@ export function storyIssues(): Issue[] {
       let brk = false;
       try { const sj = JSON.parse(fs.readFileSync(`src/videos/${actId()}/sound.json`, 'utf8')); brk = (sj.breaks ?? []).some((b: any) => b[0] === pulse.reveal); } catch { /* no sound.json yet */ }
       const wi = W.findIndex((x) => x.s >= tr - 0.01), gap = wi > 0 ? W[wi].s - W[wi - 1].e : 0;
-      if (!brk && gap < 0.6) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: no pause before the reveal (music break in sound.json, or >= 0.6 s of silence; gap ${gap.toFixed(2)} s)`});
+      const how = `episode.py pause <voice.wav> <words.json> <marked.txt> ${pulse.reveal} opens it, then timeline.py again`;
+      if (pulse.pause !== undefined) { if (gap < pulse.pause - 0.1) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: ${gap.toFixed(2)} s of silence before the reveal, PULSE says ${pulse.pause} s: ${how}`}); }
+      else if (brk && gap < 0.6) out.push({kind: 'pulse', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: the music stops before the reveal, but the voice only for ${gap.toFixed(2)} s: nobody hears a pause under 0.6 s. ${how}; PULSE = {reveal, pause: 0.8} checks it`});
+      else if (!brk && gap < 0.6) out.push({kind: 'PULSE', key: pulse.reveal, f: Math.round(tr * 30), msg: `L: no pause before the reveal (music break in sound.json, or >= 0.6 s of silence; gap ${gap.toFixed(2)} s)`});
     } else out.push({kind: 'PULSE', key: 'all', f: 0, msg: `E: solids.ts PULSE.reveal names no shot`});
     // ---- PACE (soft)
     const [lo, hi] = ((SOL as any).PACE as {wps?: [number, number]} | undefined)?.wps ?? [2.2, 3.6];

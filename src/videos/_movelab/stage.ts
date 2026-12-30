@@ -25,6 +25,8 @@ export const GESTURES: Gesture[] = ['point', 'shrug', 'hips', 'facepalm', 'cross
 const talk = (): MoveClip[] => { const out: MoveClip[] = []; let f = S.talk + 8;
   for (const g of GESTURES) { const c = gesture(LEAD, C, f, g, {freeze: 26}); out.push(c); f = c.f1 + 6; } return out; };
 
+/** what he points at: up on the right, low on the left, into the picture */
+export const AIM: V[] = [[1.0, 1.55, 5], [-0.95, 0.25, 5], [0.75, 0.75, 3.6]];
 export const M = {
   poses: lookbook(LEAD, [-0.3, 0, 5], S.poses + 6, SIDE_POSES, {freeze: 14}),
   front: lookbook(LEAD, C, S.front + 6, FRONT_POSES, {freeze: 14, view: 'front'}),
@@ -38,9 +40,11 @@ export const M = {
   duelA: punchCombo(PARTNER, [-0.75, 0, 5], S.duel + 6, {recover: false}),
   duelB: undefined as unknown as MoveClip,
   cast: casting(LEAD, [-0.2, 0, 5], S.cast + 6, {chant: 54}),
+  stop: punchCombo(LEAD, [-0.5, 0, 5], S.stop + 6, {target: [0.23, 0.62, 5], tempo: 1.3}),          // the apron of the partner is the solid thing: no fist goes past it
+  aim: AIM.map((q, i) => gesture(LEAD, C, S.aim + 8 + i * 56, 'point', {target: q, freeze: 34, expr: 'neutral'})),
 };
 M.duelB = hitReact(LEAD, [0.0, 0, 5], M.duelA.marks.hit1, {dir: -1, force: 0.8});
-export const CLIPS: Clip[] = [M.poses, M.front, ...M.talk, M.beam, M.power, M.combo, M.seals, M.slash, M.stretch, M.duelA, M.duelB, M.cast];
+export const CLIPS: Clip[] = [M.poses, M.front, ...M.talk, M.beam, M.power, M.combo, M.seals, M.slash, M.stretch, M.duelA, M.duelB, M.cast, M.stop, ...M.aim];
 export const FX_EVENTS: FxEvent[] = CLIPS.flatMap((c) => c.events);
 /** release / impact frames, for the camera shakes in takes.ts */
 export const GO = {beam: M.beam.hit, power: M.power.hit, combo: M.combo.hit, seals: M.seals.hit, slash: M.slash.marks.slash, stretch: M.stretch.hit, duel: M.duelA.marks.hit1, cast: M.cast.hit};
@@ -59,6 +63,7 @@ export const EFFECTS: Cue[] = ([
   {kind: 'shock', f0: GO.slash, f1: GO.slash + 20, at: (f) => M.slash.pos(f), color: '#e8f4ff', radius: 2.5 * K, amp: 22, ground: false},
   {kind: 'flow', f0: M.cast.marks.chant + 6, f1: GO.cast + 20, at: [at(M.cast)[0], 0.2, 5], color: VIOLET, n: 10, radius: 0.9 * K},
   {kind: 'light', f0: GO.cast, f1: GO.cast + 26, at: handAt(M.cast, 'R', [0.1 * K, 0, 0.1]), color: VIOLET, i: 1.9, orb: 0.08 * K, attack: 1, release: 14},
+  ...AIM.map((q, i): Cue => ({kind: 'light', f0: S.aim + 4 + i * 56, f1: S.aim + 56 + i * 56, at: q, color: GOLD, i: 0.8, range: 1.2, orb: 0.07, attack: 4, release: 6})),
 ] as Cue[]).map((c) => ({...c, body: true}));
 
 const live = (c: Clip, f: number, a: number, b: number) => (f >= a && f < b ? [c.at(f) as PersonP] : []);
@@ -75,6 +80,8 @@ export function stage(f: number): Stage {
     case 'slash': P.push(M.slash.at(f)); break;
     case 'stretch': P.push(M.stretch.at(f)); break;
     case 'duel': P.push(M.duelA.at(f), M.duelB.at(f)); break;
+    case 'stop': P.push(M.stop.at(f), {who: PARTNER, p: [0.42, 0, 5], view: 'side', dir: -1, act: 'cross', expr: 'neutral'}); break;
+    case 'aim': P.push((M.aim.find((g, i) => f < (M.aim[i + 1]?.f0 ?? 1e9)) ?? M.aim[0]).at(f) as PersonP); break;
     default: P.push(M.cast.at(f));
   }
   autoGaze(P, []);

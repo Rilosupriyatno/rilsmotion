@@ -26,12 +26,13 @@
 //             differs from references/style_lock.json
 //   DEPTH     a 2D card (a kit's `cards`, kits/registry.ts) on screen within 8 m of the camera for >= 15 frames. The engine's kits have none: sets are 3D
 //   ACTION SCRIPT SAFE MOTION FLICKER PULSE: see check_story.ts (narration <-> picture, collisions, flicker, PULSE)
+// The report: what to fix first, then every flaw once (kind, key, frames), the longest first; more than 5 warnings of a kind are summed up. GATES_ALL=1 = all of them.
 // Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, PACE (check_story.ts), effect (a face covered or washed out by an effect),
 //   flat2d (the set is still built with the painted cards of layer2d: check_flat2d.ts)
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
-import {camAt, applyCam, storyF, charPts, framedWho, ASPECT} from '../camera/camera';
+import {camAt, applyCam, storyF, charPts, findPerson, framedWho, ASPECT} from '../camera/camera';
 import {check} from './check_framing';
 import {logic} from './check_logic';
 import {life} from './check_life';
@@ -44,7 +45,7 @@ import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
 import {liveLookIssues} from './check_livelook';
 import {camLabIssues} from './check_camlab';
-import {effectIssues} from './check_effect';
+import {effectIssues, handIssues} from './check_effect';
 import {flat2dIssues} from './check_flat2d';
 import {extraIssues} from './check_extras';
 import {kitsOn} from '../kits';
@@ -81,13 +82,13 @@ for (let fr = 0; fr < TOTAL; fr++) {
   }
   // CARD: the camera's elevation over each framed person's head
   if (!c.setup.tinyOk) for (const who of framedWho(c.setup.sub)) {
-    const p = st.people.find((q) => q.who === who); if (!p) continue;
+    const p = st.people[findPerson(st, who)]; if (!p) continue;
     const q = charPts(p, f, c.p, vel[st.people.indexOf(p)]), d = c.p.clone().sub(q.head), el = Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI;
     if (el > 28 || el < -26) push(cardHits, {kind: 'CARD', key: c.key, f: fr, msg: `${who} seen from ${el > 0 ? 'above' : 'below'} at ${Math.round(el)} deg (max +28 / -26): the flat rig shows`});
   }
   // TINY: every framed person in this setup's sub
   if (!c.setup.tinyOk) for (const who of framedWho(c.setup.sub)) {
-    const p = st.people.find((q) => q.who === who); if (!p) continue;
+    const p = st.people[findPerson(st, who)]; if (!p) continue;
     const i = st.people.indexOf(p), q = charPts(p, f, c.p, vel[i]), a = ndc(q.top), b = ndc(q.feet);
     if (a.z > 1 || Math.abs(a.x) > 1.1) continue;
     const frac = (a.y - b.y) / 2;
@@ -145,7 +146,7 @@ for (const kp of KEY_PROPS) if ((propSeen.get(kp.name) ?? 0) < 15)
 for (const i of storyIssues()) out.push(i);
 for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, background blur, motion blur (check_livelook.ts)
 for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera options (check_camlab.ts)
-for (const i of effectIssues()) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
+for (const i of [...effectIssues(), ...handIssues()]) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
 for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
 for (const i of flat2dIssues()) out.push(i);   // warning: painted 2D cards in the set (check_flat2d.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
@@ -157,18 +158,31 @@ for (const i of check(2, 0, TOTAL)) out.push({kind: i.kind, key: i.key, f: i.f, 
 const waived = (g: G) => GATE_WAIVERS.some((w) => w.key === g.key && w.kind === g.kind && !!w.why?.trim());   // no reason = no waiver
 const groups = new Map<string, G[]>();
 for (const g of out) { const k = `${g.kind} ${g.key}`; if (!groups.has(k)) groups.set(k, []); groups.get(k)!.push(g); }
-let hard = 0, soft = 0, wv = 0;
-const lines: string[] = [];
-for (const [k, l] of groups) {
-  const g = l[0], isHard = HARD.includes(g.kind), w = isHard && waived(g);
-  if (isHard && !w) hard += l.length; else if (w) wv += l.length; else soft += l.length;
-  lines.push(`${isHard ? (w ? 'WAIVED' : 'FAIL  ') : 'warn  '} ${k.padEnd(22)} x${String(l.length).padStart(3)}  f${l[0].f}-${l[l.length - 1].f}  ${g.msg}`);
+let hard = 0, soft = 0, wv = 0, softFrames = 0;
+/** one flaw = one row: the same sentence in the same key, whatever the numbers in it */
+type Row = {kind: string; key: string; shot: string; n: number; f0: number; f1: number; msg: string};
+const rows: {fail: Row[]; waived: Row[]; warn: Row[]} = {fail: [], waived: [], warn: []}, bare = (m: string) => m.replace(/(?<![A-Za-z\d])-?\d[\d.]*/g, '#');
+for (const l of groups.values()) {
+  const g = l[0], isHard = HARD.includes(g.kind), w = isHard && waived(g), same = new Map<string, G[]>();
+  for (const x of l) { const k = bare(x.msg); if (!same.has(k)) same.set(k, []); same.get(k)!.push(x); }
+  if (isHard && !w) hard += l.length; else if (w) wv += l.length; else softFrames += l.length;
+  const R = [...same.values()].map((m): Row => ({kind: g.kind, key: g.key, shot: g.key.replace(/\d*~?$/, ''), n: m.length, f0: m[0].f, f1: m[m.length - 1].f, msg: m[0].msg})).sort((a, b) => b.n - a.n);
+  if (!isHard) soft += R.length; rows[isHard ? (w ? 'waived' : 'fail') : 'warn'].push(...R);
 }
-lines.sort();
-console.log(lines.join('\n'));
+const byKind = (R: Row[]) => { const m = new Map<string, Row[]>(); for (const r of R) { if (!m.has(r.kind)) m.set(r.kind, []); m.get(r.kind)!.push(r); } return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0])); };
+const where = (R: Row[]) => [...new Set(R.map((r) => r.shot))].join(' '), text = (tag: string, r: Row) => `${tag} ${`${r.kind} ${r.key}`.padEnd(22)} x${String(r.n).padStart(3)}  f${r.f0}-${r.f1}  ${r.msg}`;
+/** the first lines say what there is to do; GATES_ALL=1 = every row */
+const ALL = process.env.GATES_ALL === '1', PER_KIND = 4, PER_KEY = 3;
+if (rows.fail.length) console.log(`TO FIX   ${byKind(rows.fail).map(([k, R]) => `${k} (${where(R)})`).join(' · ')}`);
+if (rows.warn.length) console.log(`TO LOOK AT   ${byKind(rows.warn).map(([k, R]) => `${k} ${R.length}`).join(' · ')}`);
+if (rows.fail.length || rows.warn.length) console.log('');
+for (const [, R] of byKind(rows.fail)) for (const key of new Set(R.map((r) => r.key))) { const Q = R.filter((r) => r.key === key), cut = ALL ? Q.length : PER_KEY; for (const r of Q.slice(0, cut)) console.log(text('FAIL  ', r)); if (Q.length > cut) console.log(`       ${key}: ${Q.length - cut} more of this kind`); }
+for (const r of rows.waived) console.log(text('WAIVED', r));
+for (const [k, R] of byKind(rows.warn)) { const Q = [...R].sort((a, b) => b.n - a.n), cut = ALL || Q.length <= PER_KIND + 1 ? Q.length : PER_KIND; for (const r of Q.slice(0, cut)) console.log(text('warn  ', r));
+  if (Q.length > cut) console.log(`       ${k}: ${Q.length - cut} more, shorter or as long, in: ${where(Q.slice(cut))}   (GATES_ALL=1 lists them)`); }
 console.log(`\nLIFE: stiff ${Math.round(LIFE.share * 100)} % (max 30) · longest hold ${LIFE.longest.toFixed(1)} s (${LIFE.longestWho})`);
 for (const w of GATE_WAIVERS) if (!w.why?.trim()) console.log(`waiver ignored, it has no reason (why): ${w.kind} ${w.key}`);
 if (noKit.size) console.log(`NOT CHECKED, no registered kit on stage (kits/registry.ts): ${[!hasOwnProps && 'FLOAT', !hasOwnSupports && 'SEAT', 'HANG', 'CROWD', 'DEPTH'].filter(Boolean).join(' ')} and the SCRIPT nouns, in shots: ${[...noKit].join(', ')}. Look at those shots yourself.${hasOwnProps && hasOwnSupports ? '' : ' Your own props and seats: declare them in solids.ts as OWN_PROPS / OWN_SUPPORTS (gates.md).'}`);
 if ((SOL as any).SUPPORTS && !(SOL as any).CROWDS) console.log('NOT CHECKED for your own version of the kota kit: CROWD (painted people). Look yourself, or export its rows as CROWDS from solids.ts.');
-console.log(`\nGATES: ${hard === 0 ? 'PASS' : 'FAIL'}  hard=${hard}  waived=${wv}  warnings=${soft}`);
+console.log(`\nGATES: ${hard === 0 ? 'PASS' : 'FAIL'}  hard=${hard}  waived=${wv}  warnings=${soft}${softFrames > soft ? ` (${softFrames} frames)` : ''}`);
 process.exit(hard === 0 ? 0 : 1);

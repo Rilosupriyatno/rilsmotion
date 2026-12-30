@@ -37,7 +37,7 @@ export const EFFECTS: Cue[] = [
 | speed lines | `rush` (`at` -> `to`) | 7-9 frames, `radius` 0.2-0.5 m | start them 0.45 m ahead of the body or they cross the face |
 | afterimages | `ghost` (`at` -> `to`, `who`, `pose`, `view`) | 20 frames, `n` 3 | the person's own drawing (hat, hair, clothes) in one pose and three tones of the colour, tearing into strips. No face |
 
-Common: `cut: 'ok'` (a camera cut may break this one, see "Through a cut"), `color` (one per power, saturated: `#3f9dff`, `#a45cff`, `#ff7a1f`), `seed`, `on` (new drawing every n frames, default 2).
+Common: `cut: 'ok'` (a camera cut may break this one, see "Through a cut"), `sound` (`false` or a kind; how powers are heard: `../sound/README.md`), `color` (one per power, saturated: `#3f9dff`, `#a45cff`, `#ff7a1f`), `seed`, `on` (new drawing every n frames, default 2).
 Limits per frame: 6 lights (the strongest win), 4 decals, 3 hazes, 3 shock rings.
 
 ## Power moves
@@ -148,4 +148,4 @@ Simulations (`bake.ts`) are computed once with fixed seeds: no files, no depende
 ## Gate EFFECT
 Fails: a cue that ends before it starts, more decals / hazes / rings than can be drawn, impact frames closer than 10 frames (strobing).
 `MOVE` / `move`: see Power moves.
-Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more; an extra behind a thick aura; a hard cut that breaks an effect ("Through a cut").
+Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more; an extra behind a thick aura; a hard cut that breaks an effect ("Through a cut"); a power in a shot without any sound (`../sound/README.md`).

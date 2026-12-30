@@ -71,18 +71,21 @@ export const EFFECTS: Cue[] = [{kind: 'light', f0: HIT.hit, f1: HIT.hit + 12, at
 ```
 | Call | What it does | `marks` |
 |---|---|---|
-| `punchCombo` | jab, cross, rising uppercut with a late hold | `hit1`, `hit2`, `hit` |
+| `punchCombo` | jab, cross, rising uppercut with a late hold. It steps 0.38 m forward and strikes air. Against something solid (door, wall, person): `target: [x, y, z]`, the point that is hit, or metres ahead of `at`: every fist stops on it and the last blow is a straight one. Stand 0.45-0.9 m away (side view) | `hit1`, `hit2`, `hit` |
 | `hitReact(who, at, frame, {dir, force})` | taken by a hit on `frame`: snaps back, stumbles, catches himself | `hit` |
 | `slashDash` (`dist`) | sword crouch, gone for 2 frames, frozen follow-through, sheathe | `ready`, `slash` |
 | `stretchPunch` (`reach`) | the arm winds back, shoots out, snaps home | `hit` |
 | `beamMove`, `powerUp`, `sealsCast`, `casting` | gather and thrust; crouch, tremble, scream; five signs and the palm; a floating chant (needs `FLIGHT` in solids.ts) | `charge` `release`; `gather` `burst`; `seals` `release`; `chant` `release` |
-| `gesture(who, at, f0, name)` | talking: `point`, `shrug`, `hips`, `facepalm`, `cross`, `beckon`, `rub`. Front view | `hit` |
+| `gesture(who, at, f0, name)` | talking: `point`, `shrug`, `hips`, `facepalm`, `cross`, `beckon`, `rub`. Front view. `point` with `target: [x, y, z]` points at that place (side and height; the arm gets shorter when it points into the picture) | `hit` |
 | `pose(who, at, f0, beats)` | your own: each beat goes `to` a pose of `POSES` (or your own shape) with `ease` `snap` / `ease` / `slow` / `cut`, `hold`, `over`, `tremble`, `go` | the beats' `mark` |
 
 All take `view: 'side' | 'front'`, `dir`, `tempo`, `freeze` (frames held), `recover: false` (keep the last pose).
+- **When the narrator says it (gate ACTION).** The story gates read `act`, not the pose, and a person in a move has `act: 'idle'`: "she pounds on the door" fails although she does. Say what the move is:
+  `punchCombo(HERO, at, f0, {target: DOOR, act: 'push'})`, `gesture(HERO, at, f0, 'point', {act: 'point'})`. For the `*Move` functions of the effect lab: `{who, p, ...M.body(f), act: 'push'}`. Nothing changes in the picture. A verb the gate does not know: `VERBS` in cast.ts.
 - **Which one?** A move with its light in one call: the `*Move` functions of `lab/effect/moves.ts`. The bodies here bring no light, they are for fights, talking and moves you light yourself.
   Two names exist in both files (`beamMove`, `stretchPunch`; also `powerUp`): look at the import path.
 - Frame the ground a move covers with a `prop:` box, or the stretched arm and the end of a dash leave the picture (warning `move`).
+- Warning `move` "... goes into": a hand of a posed person is inside a box of `SOLIDS` (solids.ts) for 3 frames or more. Use `target`, or step back.
 
 ## Pose fields for power moves
 `LabPose` also has `stL` / `stR` (arm length), `fist` / `fistL` (hand size), `front` (right arm over the head, fist drawn with knuckles), `seal` (both hands as one

@@ -14,7 +14,8 @@ Each line cost a re-render once. Put the relevant ones in the brief, and add you
 | Eating or writing with no hand and no motion | prop in the hand, three or more cued motions |
 | Somebody jumped through a door | read the leap frame by frame against the door |
 | A story rule nobody can see | test it per frame and report it |
-| TTS read its style instruction aloud | check the first words; trim, don't pay for a second call |
+| black halo round a person close to a wall | `export const AO = {strength: 0.5, radius: 0.16}` in the act's set.tsx (src/engine/lab/look/README.md); never write into `PREMIUM` |
+| TTS read its style instruction aloud | `episode.py check ... --trim` finds and cuts it; don't pay for a second call |
 | A failed render left the OLD mp4 in place | read the render log before using the file |
 | Black frame after adding a hat | give the hat a size in `HATS` |
 | Chrome ran out of memory | `--concurrency=2` or 3 |

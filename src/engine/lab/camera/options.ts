@@ -25,6 +25,7 @@ export type CamLabOpts = {
   dollyZoom?: 'in' | 'out' | [number, number];   // fov from -> to while the subject keeps its size
   rack?: Rack | Rack[];
   ramp?: Ramp | true;                      // on a key with move: 'whip'
+  posed?: true;                            // frame people as the motion lab draws them (crouch, lean, stretched arm), not as if they stood upright
 };
-export const LAB_KEYS = ['shake', 'handheld', 'truck', 'lock', 'pushIn', 'dollyZoom', 'rack', 'ramp'] as const;
+export const LAB_KEYS = ['shake', 'handheld', 'truck', 'lock', 'pushIn', 'dollyZoom', 'rack', 'ramp', 'posed'] as const;
 export const list = <T,>(x: T | T[] | undefined): T[] => (x === undefined ? [] : Array.isArray(x) ? x : [x]);

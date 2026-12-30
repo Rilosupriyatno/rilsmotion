@@ -14,6 +14,7 @@ export GEMINI_KEY_FILE=<path of a file with a line GEMINI_API_KEY=...>          
 python3 src/engine/tools/tts.py <work>/voice_raw.wav <work>/script/<code>.txt --voice <voice>        # the whole video in ONE call
 python3 src/engine/tools/fw_transcribe.py <work>/voice_raw.wav <work>/voice.json --lang <code> [--device cpu --model small]
 python3 src/engine/tools/episode.py words <work>/voice.json <work>/words.json
+python3 src/engine/tools/episode.py check <work>/voice_raw.wav <work>/words.json <work>/script/<code>.txt --trim      # was only the script read? cuts a spoken style instruction
 python3 src/engine/tools/episode.py fix <work>/words.json <work>/script/<code>.txt                     # whisper's mishearings -> the script's words
 python3 src/engine/tools/episode.py pause <work>/voice_raw.wav <work>/words.json <work>/script/<code>_marked.txt <reveal beat>      # ~1 s of real silence before the reveal
 mkdir -p public/<id> && ffmpeg -y -i <work>/voice_raw.wav -af loudnorm=I=-14:TP=-1.5:LRA=11 -ar 48000 public/<id>/voice.wav
@@ -23,7 +24,7 @@ python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/word
 - `timeline.py` prints words/s. Compare it with craft.md, Pace, before anything is built on this voice. Too slow: trim pauses in the wav before whisper,
   or record again with a livelier `--style`. Too fast: cut words.
 - Any TTS works as long as you end with one wav; `tts.py` is the Gemini example. Send only the script text to it.
-- If the voice speaks the style instruction first, trim it and shift every word time by the same amount.
+- `episode.py check --trim`: a TTS model sometimes reads its style instruction aloud first (about 6 s). This compares whisper's words with the script, cuts what comes before it out of the wav and the word times, and fails when words are added or a stretch of the script is missing. Every voice, also from another TTS; `fix` refuses to go on with a spoken instruction.
 - Whisper mishears names and writes digits: `episode.py fix` puts the script's words back (the script is right, whisper gives the times). Check its output before `timeline.py`.
 - Long: `episode.py split <voice.wav> <words.json> <outdir> <B1_marked.txt> ... <B5_marked.txt>`, then normalise and build a timeline per act; `--tail 4` on the last.
 
@@ -46,6 +47,7 @@ git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmot
 - Your cast, style, all other videos, locks, profile and own kits (`src/kits/`) are never touched. A kit of yours in `src/engine/kits/` stays too, but the update ends with a WARNING; `update_engine.py <project> --move-kits` moves it and corrects the imports. `references/engine_version.json` records the version: commit it.
 - `STOPPED` = somebody edited an engine file. Nothing was written; the diff is printed. Report it to rilsmotion; `--replace-edits` takes the engine's
   version and keeps a copy of the edited files in `engine-edits-<time>/`.
+- The first set of golden frames: right after the user approved the first act, `golden.py propose <act id>` renders three frames and a sheet. ⏸ Show it, ask whether the look stays like this, and only then run the `approve` line it prints. Until then `compare` ends with `GOLDEN: NOT SET UP` (exit 2): nothing is guarded, say so to the user.
 - Afterwards, before the next full render: types, gates, `npm run style` and `golden.py compare` (required after every engine update; render the goldens on the
   machine that made the references, or compare there). If STYLE or GOLDEN fails, the engine changed the look: ⏸ show stills, don't approve it yourself.
 
@@ -71,24 +73,22 @@ Switches for one render: `--props='{"looklab":false,"motionlab":false}'`, `--pro
 `Timeout (30000ms) exceeded rendering the component at frame N` with no open `delayRender()` handle: first check whether the computer slept during the render (macOS: `pmset -g log | grep "Entering Sleep"`), then render again. `caffeinate -i npm run render` stops idle sleep; closing the lid on battery still sleeps.
 
 **Sound library.** `sound.json` knows built-in kinds (synthesised, no files) and `file:<name>` = `public/sfx/<name>.wav`. Those files are media, so they are not in git and neither a new project,
-a migration nor an update carries them; the update and the migration print `SFX: public/sfx has N of M` when some are missing or outdated. Make them once per project and machine:
-`python3 src/engine/tools/sound.py --sfx-lib` (list: `src/engine/tools/sfx_lib.json`). It needs the program `earshot` (MIT; `uv tool install git+https://github.com/Leonxlnx/earshot`; works offline once installed), makes only what is missing or outdated and leaves files it did not
-make alone (`--force` = all anew). No earshot: copy `public/sfx` from a project that has it, or add your own `<name>.wav`. Your own sounds may use any other name.
+a migration nor an update carries them; the update and the migration print `SFX: public/sfx has N of M` when some are missing or outdated. sound.py builds the ones an act plays when it mixes it, once per project and machine;
+`python3 src/engine/tools/sound.py --sfx-lib` builds all of them (`--force` = anew; files it did not make are left alone). Both need the program `earshot` (MIT; `uv tool install git+https://github.com/Leonxlnx/earshot`; works offline once installed).
+Looking for a sound (door knock, wind)? `sound.py --list knock`. `"power": true` gives auras and power moves their sounds by themselves: src/engine/lab/sound/README.md. No earshot: copy `public/sfx` from a project that has it, or add your own `<name>.wav`. Your own sounds may use any other name.
 
 ## A remote render host (`render_host` is not `local`)
-`<host>` = `render_host`, `<workspace>` = `pc_root`; both must be in the profile before the first full render. AGENTS.md, "Machines and publishing", has the command that starts a job there. Generic pattern:
-1. Sync (`public/sfx` is only needed where `sound.py` runs): `tar czf - src public/<id> package.json remotion.config.ts tsconfig.json | ssh <host> "tar xzf - -C <workspace>"`.
-2. On Windows a render started over ssh does not reach the GPU. Write a batch file and start it from a scheduled task in the desktop session:
-   ```
-   @echo off
-   cd /d <workspace>
-   set REMOTION_LOOK=full
-   set VIDEO=<id>
-   call node_modules\.bin\remotion.cmd render src/index.ts Video out/<id>_hd.mp4 --codec h264 --concurrency=3
-   echo JOBDONE
-   ```
-   Let the task run `job.cmd > job.log 2>&1`; wait for JOBDONE, then search the log for `Error` before you use the file. `golden.py jobcmd` prints such a batch.
-3. Write the file with a heredoc or an editor: `printf` eats `\t` and `\f` in Windows paths. Compare golden frames on the machine that rendered the reference.
+`<host>` = `render_host`, `<workspace>` = `pc_root`; both must be in the profile before the first full render. AGENTS.md, "Machines and publishing", has the command that starts a job there. From the project root:
+```bash
+python3 src/engine/tools/remote.py sync <host> '<workspace>' <id>                 # src, public/<id>, config; without the ._ files a Mac adds to a tar
+python3 src/engine/tools/remote.py run  <host> '<workspace>' <id> --wait          # exit 0 only when the job said DONE and the video is there
+scp "<host>:<workspace>/out/<id>_hd.mp4" out/
+```
+- Every job has its own script, log and status file in `out/jobs/` there. `run` waits for the job's own START and fails after 60 s without it: "the task was started" proves nothing (one fixed log file, held open by another program, once
+  cost four hours in which nothing rendered). Without `--wait` you must run `remote.py wait <host> '<workspace>' <job>` (printed) before you tell the user anything about the render: exit 1 = FAILED with the end of the log, 3 = silent for 20 minutes.
+- Windows (`C:\...`): a program started over ssh does not reach the GPU, so the job runs as a scheduled task in the session of the user who is logged in there. Somebody has to be logged in. Another way to start it: `--start "<command> {cmd}"`; write that into AGENTS.md.
+- Golden frames are compared on the machine that rendered the references: `remote.py run <host> '<workspace>' --golden --wait`, fetch `out/golden`, `golden.py compare`.
+- By hand: `COPYFILE_DISABLE=1 tar --exclude '._*' -czf - ...` on a Mac, one log per job, START and DONE lines written by the job itself.
 
 ## Step 6: subtitles and publishing (optional)
 `episode.py srt <out.srt> <offsets.json> <words.json>` (a Short: offsets `{"off": [0.0], "dur": [<secs>]}`). Translate cue by cue, same timings.

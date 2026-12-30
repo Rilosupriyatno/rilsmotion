@@ -10,6 +10,10 @@
   join   <out.mp4> <act1.mp4> <act2.mp4> ... [--xfade 0.3] [--bed bed.wav --bed-db -10.8]
       Crossfades the acts (video xfade + audio acrossfade), optionally mixes a music bed under the voice with a
       2 s fade-in and a 3 s fade-out, and writes <out>.offsets.json {"dur": [...], "off": [...]} (act starts in the joined video).
+  check  <voice.wav> <words.json> <script.txt> [--trim]
+      Did the voice read the script, and only the script? A TTS model sometimes reads its style instruction aloud first. Run it on whisper's own
+      words, before `fix`. --trim cuts what was said before the script out of both files. Exit 1: something is said that is not in the script, or
+      a stretch of the script is missing (that needs a new take of that part).
   fix    <words.json> <script.txt>
       Replace misheard Whisper words with the script's spelling (where the alignment pairs them one-to-one),
       so stage.ts can cue on the real words (a name whisper misheard). Numbers Whisper wrote as digits ("20") get the script's words.
@@ -22,6 +26,7 @@
       YouTube chapter lines from the real act offsets (first chapter 0:00).
 """
 import json, re, subprocess, sys, difflib, os
+from shlex import quote as q
 FFMPEG = os.environ.get('FFMPEG', 'ffmpeg')   # full path to ffmpeg when the bare name is not usable (e.g. a Windows render host)
 
 def probe():
@@ -43,8 +48,45 @@ def words(src, out):
         for w in seg.get('words', []): W.append({'w': w['word'].strip(), 's': round(w['start'], 3), 'e': round(w['end'], 3)})
     json.dump(W, open(out, 'w'), ensure_ascii=False); print(len(W), 'words ->', out)
 
+def script_words(p): return [t for t in open(p, encoding='utf-8').read().split() if not re.fullmatch(r'\[\w+\]', t)]
+
+def strangers(W, toks):
+    """(words before the script starts, [(kind, i, j)] longer stretches inside: 'extra' = i..j of W, 'missing' = i..j of the script)"""
+    n = lambda s: re.sub(r"[^\w']", '', s.lower()); a, b = [n(t) for t in toks], [n(w[0]) for w in W]; B = [m for m in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks() if m.size]
+    first = next((m for m in B if m.size > 1), None)
+    if not first: return len(W), []
+    # first.a script words were misheard before the first sure match: as many heard words belong to them, the rest is not from the script
+    head = max(0, first.b - first.a); out = []; pa, pb = first.a, first.b
+    for m in [m for m in B if m.b >= first.b] + [difflib.Match(len(a), len(b), 0)]:
+        ea, eb = m.a - pa, m.b - pb
+        if eb - ea >= 4: out.append(('extra', pb, m.b))
+        if ea - eb >= 4: out.append(('missing', pa, m.a))
+        pa, pb = m.a + m.size, m.b + m.size
+    return head, out
+
+def check(wav, wj, script, trim=False):
+    import wave
+    W = load_words(wj); toks = script_words(script); head, odd = strangers(W, toks); say = lambda ws: '"' + ' '.join(ws[:14]) + (' ...' if len(ws) > 14 else '') + '"'
+    if head == len(W): sys.exit(f'FAIL: {wj} and {script} have nothing in common: is it the right script?')
+    bad = False
+    if head < 3: head = 0
+    if head or W[0][1] > 2:   # whisper, told another language, may also leave the instruction out: then nothing is written for the first seconds
+        cut = max(0, W[head][1] - .25, min(W[head - 1][2] + .05, W[head][1] - .05) if head else 0)
+        print(f'{W[head][1]:.1f} s before the script starts: ' + (say([w[0] for w in W[:head]]) if head else 'whisper heard no words there (a spoken instruction, or silence)'))
+        if trim:
+            with wave.open(wav, 'rb') as r: P = r.getparams(); r.setpos(int(cut * P.framerate)); raw = r.readframes(P.nframes)
+            with wave.open(wav, 'wb') as w: w.setparams(P); w.writeframes(raw)
+            json.dump([{'w': w, 's': round(max(0, s - cut), 3), 'e': round(e - cut, 3)} for w, s, e in W[head:]], open(wj, 'w'), ensure_ascii=False); print(f'cut {cut:.2f} s from the start of {wav} and {wj}')
+        else: bad = True; print(f'  probably the voice read its style instruction aloud. Cut it out (no second TTS call needed): episode.py check {q(wav)} {q(wj)} {q(script)} --trim')
+    for kind, i, j in odd:
+        bad = True
+        print(f'at {W[i][1]:.1f} s something is said that is not in the script: {say([w[0] for w in W[i:j]])}' if kind == 'extra' else f'not found in the voice: {say(toks[i:j])} (words {i + 1}-{j} of the script)')
+    if bad: sys.exit('FAIL: the voice is not the script')
+    print(f'voice = script: {len(toks)} words')
+
 def fix(wj, script):
-    W = load_words(wj); toks = [t for t in open(script).read().split() if not re.fullmatch(r'\[\w+\]', t)]
+    W = load_words(wj); toks = script_words(script); head, _ = strangers(W, toks)
+    if head >= 3 and head < len(W): sys.exit(f'{W[head][1]:.1f} s are said before the script starts ("{" ".join(w[0] for w in W[:min(head, 12)])}"): run episode.py check <voice.wav> {q(wj)} {q(script)} --trim first')
     M = []   # Whisper splits "berlari-lari" into "berlari" + "-lari": glue them back
     for w, s, e in W:
         if M and w.startswith('-'): M[-1] = (M[-1][0] + w, M[-1][1], e)
@@ -185,6 +227,7 @@ if __name__ == '__main__':
         bdb = float(r[r.index('--bed-db') + 1]) if '--bed-db' in r else -10.8
         files = [x for i, x in enumerate(r) if not x.startswith('--') and (i == 0 or not r[i - 1].startswith('--'))]
         join(files[0], files[1:], xf, bed, bdb)
+    elif cmd == 'check': check(*[x for x in r if x != '--trim'][:3], trim='--trim' in r)
     elif cmd == 'fix': fix(r[0], r[1])
     elif cmd == 'pause': pause(*r[:4], *(float(x) for x in r[4:5]))
     elif cmd == 'srt': srt(r[0], r[1], r[2:])

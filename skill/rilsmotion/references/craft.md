@@ -84,10 +84,12 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
   where, how they act and react: `extras.md`.
 - Rich beats empty: textured floors, saturated walls, a landmark, dressing at several depths. Tables 0.55-0.7 m high (the cast is ~1.5 m).
 - Never two faces in one plane: keep 2 cm between them (z-fighting shimmers). Spin less than 0.15 rad per frame.
+- Somebody stands or leans within about 0.5 m of a wall: `export const AO = {strength: 0.5, radius: 0.16}` in set.tsx, or he gets a black halo (src/engine/lab/look/README.md).
 - Interiors at night: TOD `'workshop'` with `MOOD` 0.12-0.25. More mood only darkens flat walls.
 
 ## Sound (`sound.json` -> `sound.py`)
 Mood per shot (`calm mystery tense chaos reveal win silent`), `breaks` before the reveal, an effect on every gag. Voice -14 LUFS / -1.5 dBTP; mix -14 to -15 LUFS.
+`"power": true` when the act has an aura or a power move: they sound on their own frames (src/engine/lab/sound/README.md); don't place those by hand. `sound.py --list <word>` finds a sound.
 Cue words must exist in their shot. An agent cannot hear: the user judges the sound.
 
 ## Packaging

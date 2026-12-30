@@ -14,6 +14,9 @@ export const LOOKS: Record<Who, Look> = {
 export const SHAPES: Record<Who, Shape> = {
   hero: {w: 1.0, h: 0.98, jaw: 0, sq: 2.2, sk: 0, lean: 0, tilt: 0},
 };
+/** one of the cast looking different (hat askew, wet, pyjamas): still the same person for the camera and the gates. Row: herowet: {of: 'hero', look: {main: '#4a5560'}, shape: {tilt: 0.3}}.
+ *  Then `type Person = 'hero'; export type Who = Person | 'herowet';` and LOOKS / SHAPES are Record<Person, ...> (new-hero.md, section 4) */
+export const COSTUMES = {};
 /** sizes of your own hats (built-in kinds need nothing: engine/chars/types.ts BuiltinHat) */
 export const HATS: Record<string, HatSize> = {};
 /** narration names (lower case) -> cast id, for the ACTION gate */
