@@ -88,6 +88,20 @@ What is left when something is switched off:
 
 An act that exports `MOTION_LAB = false` from its set must not use moves: the cues only look at the `motionlab` switch, so the light would play round somebody who stands still.
 
+## Bystanders
+People in the background are rigs from `kotaExtras`, never painted crowds near the camera: a painted row cannot react and looks pasted on next to the cast.
+```ts
+import {reactTo} from '../../engine/lab/effect/react';
+const kota: KotaProps = {scene: 'gang', crowd: 'rig'};                                 // no painted rows
+P.push(...reactTo(kotaExtras(kota, f, P.map((p) => p.who)), EFFECTS, f));              // after autoGaze(P, []), or the cast looks round at them
+```
+They read the cues, nothing to time: they stare while a power gathers, and step back, lean away and cover up when a standing `beam`, `shock`, `sheet`, `bolt` or thick
+`aura` (`power` > 1) goes off within about 4 m. A beam and a thick aura keep blowing on them. Everybody has his own delay (up to `delay` 8 frames) and his own way to cover:
+arm over the eyes, hands up, ducking. Options: `strength` 1, `back` 0.35 m, `delay`, `seed`. Other spots: 4th argument of `kotaExtras`.
+- The colour on them comes from the same lights as on the cast; it reaches as far as the light's `range` (about 3-4 m).
+- `power` 2 fills a 9:16 frame: whoever stands behind the flame is hidden. Flying shots (`tail`) and slashes do not scare anybody.
+- Needs the motion lab. With `effectlab` or `motionlab` off they are plain extras.
+
 ## How it works
 One pass (`pass.ts`) between the lens blur and the tone curve. Effects live in their own transparent layer, hidden by the main depth buffer, so
 they get no AO smudges, world ink or background blur, but the same grade as the rest. Decals are projected from depth onto whatever surface is

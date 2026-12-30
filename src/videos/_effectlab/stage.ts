@@ -5,9 +5,10 @@ import {autoGaze} from '../../engine/core/staging';
 import {type PersonP, seq} from '../../engine/chars/rig';
 import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
-import type {KotaProps} from '../../engine/kits/kota/kota';
+import {kotaExtras, type KotaProps} from '../../engine/kits/kota/kota';
 import {type Cue, windUp} from '../../engine/lab/effect/cues';
 import {beamMove, flashMove, powerMove, punchMove, sealMove, slashMove, spellMove} from '../../engine/lab/effect/moves';
+import {reactTo} from '../../engine/lab/effect/react';
 import {SHOT_START as S} from './timeline';
 import {SLAB} from './solids';
 export {TOTAL, shotAt};
@@ -76,7 +77,7 @@ export const EFFECTS: Cue[] = [
   ...Object.values(M).flatMap((m) => m.cues),
 ];
 export function stage(f: number): Stage {
-  const s = shotAt(f), lf = s.lf, P: PersonP[] = [], kota: KotaProps = {scene: 'gang'}, C: V = [0, 0, 5];
+  const s = shotAt(f), lf = s.lf, P: PersonP[] = [], kota: KotaProps = {scene: 'gang', crowd: 'rig'}, C: V = [0, 0, 5];
   const power = (who: PersonP['who'], go: number, from: number, p: V = C): PersonP => ({who, p, ...seq(lf, [[0, 'idle', 'neutral'], [Math.max(1, from), 'flex', 'worried'], [go - f + lf, 'cheer', 'happy']]), gaze: 'cam', over: windUp(f, f - lf + from, go)} as PersonP);
   const move = M[s.name as MoveName] as (typeof M)[MoveName] | undefined, side = !/2$/.test(s.name);
   if (move) P.push({who: side ? B : A, p: PLACE[s.name as MoveName] ?? C, act: 'idle', ...(/^(power|seals)/.test(s.name) ? {view: side ? 'front' : 'side'} : {view: side ? 'side' : 'front'}), dir: 1, ...move.body(f)} as PersonP);
@@ -93,5 +94,6 @@ export function stage(f: number): Stage {
     default: P.push(power('nara', GO.all, 8));
   }
   autoGaze(P, []);
+  P.push(...reactTo(kotaExtras(kota, f, P.map((p) => p.who)), EFFECTS, f));   // after autoGaze: the cast does not look round at them
   return {people: P, carts: [], extra: [], cars: [], meters: [], things: {}, kota, clock: 9, nStoryCars: 0};
 }
