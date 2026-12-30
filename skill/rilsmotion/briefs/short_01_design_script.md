@@ -6,7 +6,7 @@ THE USER'S REQUEST (their own words): "{{user_words}}"
 
 TASK, PHASE 1: design + script, then STOP for the user's approval. Do NOT record a voice, build scenes, render, publish, commit or print secrets. Leave these alone: {{avoid_paths}}.
 
-READ FIRST: AGENTS.md; {{skill_dir}}/references/script.md (how to write it), craft.md and fix-up-front.md; voice reference: {{canon_reference}}; quality bar: {{quality_bar}}. Kits: src/engine/kits/. Cast: src/cast/cast.ts. Prefer sets and cast that EXIST; name anything new.
+READ FIRST: AGENTS.md; {{skill_dir}}/references/script.md (how to write it), craft.md and fix-up-front.md; voice reference: {{canon_reference}}; quality bar: {{quality_bar}}. Kits: src/engine/kits/ (the engine's), src/kits/ (this project's own). Cast: src/cast/cast.ts. Prefer sets and cast that EXIST; name anything new.
 
 THE IDEA is yours unless the user gave one: one self-contained Short, never a cut-down of a long video. Airs: {{air_date}}. Don't reuse the plot engine of: {{not_repeat}}.
 

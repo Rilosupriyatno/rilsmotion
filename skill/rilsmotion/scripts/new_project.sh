@@ -25,14 +25,14 @@ if [ -n "$OTHER" ]; then git -C "$CHECKOUT" show "$OTHER:skill/rilsmotion/script
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 SRC=$(ue 'ue.use_ref(sys.argv[1] or None, sys.argv[2]); print(ue.SRC)' "$REF" "$TMP")      # the engine of that version
 SKILL="$SRC/skill/rilsmotion"
-mkdir -p "$DEST/public" "$DEST/src/videos" "$DEST/references/golden_frames" "$DEST/briefs" "$DEST/videos" "$DEST/skill"
+mkdir -p "$DEST/public" "$DEST/src/videos" "$DEST/src/kits" "$DEST/references/golden_frames" "$DEST/briefs" "$DEST/videos" "$DEST/skill"
 DEST=$(cd "$DEST" && pwd)
 cp "$SRC"/{package.json,package-lock.json,tsconfig.json,remotion.config.ts,.gitignore} "$DEST/"
 cp -R "$SRC"/src/{engine,style,cast,index.ts,Root.tsx,types.d.ts} "$DEST/src/"
 cp -R "$SRC"/src/videos/{_template,_lineup} "$DEST/src/videos/"
 ue 'print("\n".join(ue.showcase(pathlib.Path(sys.argv[1]))))' "$SRC" | while IFS= read -r act; do [ -z "$act" ] || cp -R "$SRC/$act" "$DEST/src/videos/"; done
 cp -R "$SKILL" "$DEST/skill/rilsmotion"
-touch "$DEST/public/.gitkeep" "$DEST/references/golden_frames/.gitkeep"
+touch "$DEST/public/.gitkeep" "$DEST/src/kits/.gitkeep" "$DEST/references/golden_frames/.gitkeep"
 echo '{"frames": []}' > "$DEST/references/golden_frames.json"          # your approvals, not the source project's
 echo '{"approved": null, "reason": "nothing locked yet", "regions": {}, "history": []}' > "$DEST/references/style_lock.json"
 if [ "$DEMO" = "--with-demo" ]; then

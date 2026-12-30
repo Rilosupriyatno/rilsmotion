@@ -14,7 +14,7 @@ Read this before working here; it holds for every model and tool. Order of truth
 - The engine (`src/engine/`) holds no character and no channel names: cast in `src/cast/`, style in `src/style/`.
 - Never edit a file that came with `src/engine/` or `skill/rilsmotion/`: report the gap to rilsmotion, then update with
   `git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> update_engine.py .` (never the script file itself: skill, "Engine commands").
-  New kits go in their own folder in `src/engine/kits/`. Update before a full render.
+  Your own sets, props and effects go in `src/kits/<name>/`, never in `src/engine/kits/`. Update before a full render.
 
 ## Map
 | Path | What |
@@ -22,6 +22,7 @@ Read this before working here; it holds for every model and tool. Order of truth
 | `video-profile.md` | hero, voice, languages, house rules; required and optional keys: `skill/rilsmotion/profiles/TEMPLATE.md` |
 | `src/cast/cast.ts`, `src/style/style.ts` | who appears; how it is drawn and lit |
 | `src/videos/<id>/` | one Short or one act (`_template` to copy, `_lineup` to review the cast). If the engine ships showcase acts (list: `grep -l core/showcase src/videos/_*/*.ts*`; no output = none), they are updated with it: never edit those |
+| `src/kits/<name>/` | your own kits: sets and props the engine doesn't have (how: `src/engine/kits/README.md`) |
 | `src/engine/` | rig, camera, look, labs, kits, gates, tools |
 | `videos/<title>/` | design, script, metadata, review stills per video |
 | `briefs/` | every filled brief that was sent |

@@ -41,7 +41,7 @@ git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmot
 - "from before rilsmotion": `references/migrate-legacy.md`.
 - Showcase acts belong to the engine. Many versions have none; the run prints the list (`showcase acts of this engine version: ...`). A project that lacks one gets it. An act of your own under the same name is left alone (the run says so).
   One the engine no longer has is removed: it was a copy. If you changed it, it stays with a WARNING. If `quality_bar`, `AGENTS.md` or the golden list names an act that went, the run ends with a WARNING: file, line and fix. Do it before the next brief (choose the new `quality_bar` with the user).
-- Your cast, style, all other videos, locks, profile and own kits are never touched. `references/engine_version.json` records the version: commit it.
+- Your cast, style, all other videos, locks, profile and own kits (`src/kits/`) are never touched. A kit of yours in `src/engine/kits/` stays too, but the update ends with a WARNING; `update_engine.py <project> --move-kits` moves it and corrects the imports. `references/engine_version.json` records the version: commit it.
 - `STOPPED` = somebody edited an engine file. Nothing was written; the diff is printed. Report it to rilsmotion; `--replace-edits` takes the engine's
   version and keeps a copy of the edited files in `engine-edits-<time>/`.
 - Afterwards, before the next full render: types, gates, `npm run style` and `golden.py compare` (required after every engine update; render the goldens on the

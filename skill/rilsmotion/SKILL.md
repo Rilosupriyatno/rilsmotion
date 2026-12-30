@@ -33,7 +33,7 @@ that subfolder, never the top of the repo. Run every command from it.
 
 ## The engine is not yours to patch
 In a channel project, never edit a file that came with `src/engine/` or `skill/rilsmotion/`: the next update stops on it, and no other project gets the fix.
-Yours: `src/cast/` (also lexicon rows), `src/style/`, `src/videos/`, new kits in their own folder in `src/engine/kits/`. If the engine lacks something or has
+Yours: `src/cast/` (also lexicon rows), `src/style/`, `src/videos/`, your own kits (sets, props) in `src/kits/<name>/`, not in `src/engine/kits/` (how: `src/engine/kits/README.md`). If the engine lacks something or has
 a bug, tell the user and report the gap (what, where, a proposed diff) to rilsmotion; then update.
 **Before every full render** update the engine, so nothing is rendered twice: `<run> update_engine.py <project>`
 (`<run>`: "Engine commands" above). Never run `git switch` in the user's checkout for this. `<project>` = the folder that holds `src/engine`, often a subfolder of the repo. Commit or stash first: it

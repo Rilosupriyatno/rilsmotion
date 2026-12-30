@@ -25,6 +25,7 @@ Another act: `VIDEO=<id> npm run gates` (also `types`, `still`, `render`). On Wi
 | `src/style/style.ts`, `look_ref.json` | **your style**: ink, light, palette, grade, look-lab config; numbers the LOOK check compares with |
 | `src/videos/<id>/` | an act: `timeline` (words), `stage` (acting), `takes` (camera), `set`, `look`, `solids`, `sound.json` |
 | `src/engine/` | rig, camera solver, look, kits, gates, tools. Knows no character |
+| `src/kits/` | in a project: its own sets and props. No update writes there |
 | `references/` | your style lock and golden frames (both start empty) |
 | `skill/rilsmotion/` | the recipe: SKILL.md, briefs, guides, scripts |
 

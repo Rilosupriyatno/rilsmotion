@@ -4,6 +4,7 @@
   git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmotion> update_engine.py <project>      update (run.sh says why this form)
   ... update_engine.py <project> --check           change nothing, print what would happen to every file; exit 1 when the engine is behind or was edited
   ... update_engine.py <project> --replace-edits   save edited engine files to engine-edits-<time>/, then take the engine's version
+  ... update_engine.py <project> --move-kits       no update: move your own kits from src/engine/kits/ to src/kits/ and correct the imports
   ... --ref <branch|tag|commit>                            another version than main; --ref . = the checkout's files as they are now, uncommitted ones too
 
 The checkout may have any branch checked out: the version is read from git into a temporary folder, and the checkout itself is never switched or changed.
@@ -19,8 +20,8 @@ ENGINE  owns src/engine, src/index.ts, src/Root.tsx, src/types.d.ts, skill/rilsm
         already had an act of its own under that name: that one stays. A showcase act this version no longer has is removed; with a change of yours in
         it, it stays and the run warns.
 SHARED  package.json, package-lock.json, tsconfig.json, remotion.config.ts: updated while you have not edited them, otherwise kept and reported.
-PROJECT owns everything else (cast, style, all other videos, public, references, profile, AGENTS.md) and every file it ADDED under src/engine
-        (your own kits). Those are never written or deleted.
+PROJECT owns everything else (cast, style, src/kits = your own kits, all other videos, public, references, profile, AGENTS.md) and every file it ADDED
+        under src/engine. Those are never written or deleted; a kit of yours under src/engine/kits gets a WARNING; --move-kits moves it to src/kits.
 
 references/engine_version.json holds the fingerprint of every file as the engine shipped it; that is how an edit is told from an old version.
 A project made before that file existed is compared with the git history of the rilsmotion checkout instead.
@@ -202,6 +203,64 @@ def dangling(root, gone):
     return '\nWARNING: this project names acts that are not there' + (' after this update' if gone else '') + '. The update does not write in these files; change them yourself:\n' + '\n'.join(out) if out else None
 
 
+KITS = 'src/engine/kits/'
+
+
+def own_kits(root, own):
+    """the project's own kits inside src/engine/kits: (their names, files that lie loose or inside a kit of the engine). own: the files the project added"""
+    mine = [f[len(KITS):] for f in own if f.startswith(KITS)]
+    shipped = {d.name for d in (SRC / KITS).iterdir() if d.is_dir()}
+    names = sorted({f.split('/')[0] for f in mine if '/' in f} - shipped)
+    return names, [KITS + f for f in mine if f.split('/')[0] not in names]
+
+
+def locked_kits(root, names):
+    lock = root / 'references/style_lock.json'
+    return lock.is_file() and any(re.search(rf'"kits/{re.escape(k)}/', lock.read_text(encoding='utf-8')) for k in names)
+
+
+def stray_kits(root, own):
+    """the WARNING about the project's own kits inside src/engine/kits, with the way out, or None"""
+    names, loose = own_kits(root, own)
+    if not names and not loose: return None
+    out = ['\nWARNING: ' + ', '.join([KITS + k + '/' for k in names] + loose) + ' is yours but lies in the engine\'s folder. Nothing was touched and it keeps working, but an engine '
+           'version that ships a kit of that name would stop the update on it. Own kits belong in src/kits/<name>/, where no update writes.']
+    if names: out.append(f'  Move {", ".join(names)} (needs a clean git tree; it also corrects the imports; then types and gates of the acts that use it):\n'
+                         f'    {command("update_engine.py", shlex.quote(str(root)), "--move-kits")}')
+    if locked_kits(root, names): out.append('  references/style_lock.json locks a file of it: after the move its path there becomes ../kits/<name>/..., and the lock needs the user\'s OK again (--approve)')
+    if loose: out.append(f'  By hand, because it lies beside or inside a kit of the engine: {", ".join(loose)} -> src/kits/<name>/, and correct the imports')
+    return '\n'.join(out)
+
+
+def move_kits(root, own):
+    """move the project's own kits from src/engine/kits to src/kits and correct every relative import from or to them"""
+    names, loose = own_kits(root, own)
+    if not names: print('no kit of your own in ' + KITS + (f'; by hand: {", ".join(loose)}' if loose else '')); return 0
+    if not_clean(root): halt('STOPPED: nothing was changed. ' + not_clean(root))
+    there = [f'src/kits/{k}' for k in names if (root / 'src/kits' / k).exists()]
+    if there: halt(f'STOPPED: nothing was changed. {", ".join(there)} exists already.')
+    new_place = lambda p: next((root / 'src/kits' / k / p.relative_to(root / KITS / k)
+                                for k in names if p == root / KITS / k or root / KITS / k in p.parents), p)
+    edits = {}
+    for p in sorted((root / 'src').rglob('*')):
+        if p.suffix not in ('.ts', '.tsx', '.js', '.jsx', '.json') or not p.is_file(): continue
+        text, to = p.read_text(encoding='utf-8'), new_place(p)
+        def fix(m):
+            target = Path(os.path.normpath(p.parent / m[2])); moved = new_place(target)
+            if to == p and moved == target: return m[0]
+            rel = Path(os.path.relpath(moved, to.parent)).as_posix()
+            return m[1] + (rel if rel.startswith('.') else './' + rel) + m[1]
+        changed = re.sub(r"""(['"])(\.\.?/[^'"\n]*)\1""", fix, text)
+        if changed != text: edits[to] = changed
+    (root / 'src/kits').mkdir(exist_ok=True)
+    for k in names:
+        shutil.move(root / KITS / k, root / 'src/kits' / k); print(f'moved   {KITS}{k}/ -> src/kits/{k}/')
+    for p, text in edits.items(): p.write_text(text, encoding='utf-8'); print(f'imports {p.relative_to(root)}')
+    print('DONE. Next: types and gates of the acts that use it, look at git diff, commit.'
+          + ('\nreferences/style_lock.json names a file of it: the path there becomes ../kits/<name>/..., and the lock needs the user\'s OK again (--approve)' if locked_kits(root, names) else ''))
+    return 0
+
+
 def not_checkout(root):
     """why this copy of the scripts cannot update anything, or None"""
     if root == CHECKOUT or (CHECKOUT / VERSION).is_file() or not all((CHECKOUT / m).exists() for m in ENGINE + SHARED):
@@ -284,6 +343,7 @@ def main(argv=None, migrating=False):
     mode = ap.add_mutually_exclusive_group()
     mode.add_argument('--check', action='store_true')
     mode.add_argument('--replace-edits', action='store_true')
+    mode.add_argument('--move-kits', action='store_true')
     mode.add_argument('--init', action='store_true', help='used by new_project.sh: record the version of a fresh copy')
     ap.add_argument('--ref', help='branch, tag or commit of the checkout to take the engine from (default: main); . = its files as they are')
     a = ap.parse_args(argv)
@@ -305,6 +365,7 @@ def main(argv=None, migrating=False):
 
     new = fingerprints(SRC)
     if a.init: return write_version(root, new)
+    if a.move_kits and legacy: halt('This project is from before rilsmotion: first migrate_legacy.py.')
     dirty = None if a.check or migrating else not_clean(root)
     mine, hist = fingerprints(root), history()
     shipped = lambda f: mine[f] == base.get(f) or mine[f] in hist.get(f, {})      # exactly as some engine version shipped it
@@ -329,6 +390,8 @@ def main(argv=None, migrating=False):
         elif f in SHARED: kept.append(f)
         elif n or f in base or f in hist: edited.append(f)
         else: own.append(f)
+
+    if a.move_kits: return move_kits(root, own)
 
     def explain(f):
         """the project's edit as a diff against the version it was made on (or the nearest one known)"""
@@ -376,7 +439,7 @@ def main(argv=None, migrating=False):
     if edited and not replace:
         print('STOPPED: nothing was changed. The diffs above (conflict) are not in the engine, and an update would lose them.\n'
               '  - The engine lacks something: report the diff to rilsmotion, and update once it is in there.\n'
-              '  - Words for the story gates: move them to VERBS / NOUNS in src/cast/cast.ts. A new kit: its own folder in src/engine/kits/.\n'
+              '  - Words for the story gates: move them to VERBS / NOUNS in src/cast/cast.ts. A new kit: its own folder in src/kits/.\n'
               '  - A showcase act you changed: copy it to src/videos/<your id>/, then --replace-edits.\n'
               '  - Not needed any more, or already fixed upstream: run again with --replace-edits (keeps a copy of your files).')
         return 1
@@ -384,7 +447,7 @@ def main(argv=None, migrating=False):
     done = {'added': add, 'updated': [f for f in update + edited if f in new], 'removed': remove + [f for f in edited if f not in new]}
     changes = any(done.values())
     if sfx_note(root) and not migrating: print(sfx_note(root))
-    warning = None if migrating else dangling(root, gone_acts)      # printed last: above the plan nobody sees it
+    warning = None if migrating else '\n'.join(x for x in (stray_kits(root, own), dangling(root, gone_acts)) if x)      # printed last: above the plan nobody sees it
     if a.check:
         print('BEHIND: commit or stash your work, then run the update before the next full render' if changes else 'UP TO DATE')
         if warning: print(warning)
