@@ -231,14 +231,14 @@ const CROWD_AT: Partial<Record<KotaScene, {zones: Zone[]; avoid: [number, number
   pasar: {zones: [{x: [-5, 5], z: [2.4, 4.3], share: 4}, {x: [-6, 6], z: [0.4, 2.0], share: 5}, {x: [-6, 6], z: [-1.3, -0.5], y: 0.25, share: 4}, {x: [-7, 7], z: [-2.8, -2.0], y: 0.5, share: 4}, {x: [-7, 7], z: [-4.0, -3.5], y: 0.75, share: 3}, {x: [-3, 3], z: [4.4, 5.6], share: 1}], avoid: [[-3.6, 2.6, 1.1], [-7.4, 1.4, 1.1], [3.4, 2.8, 1.1], [7.6, 1.6, 1.1], [-5.6, 4.4, 0.5], [5.6, 4.6, 0.5], [-1.4, 0.6, 0.5]]},
   stasiun: {zones: [{x: [-5, 5], z: [3.1, 4.3], share: 4}, {x: [-6, 6], z: [1.9, 2.9], share: 5}, {x: [-3, 3], z: [4.4, 5.6], share: 1}], avoid: [[-3.6, 3.4, 0.95], [4.2, 3.4, 0.95], [-5.6, 4.2, 0.3], [6, 4.4, 0.3], [-6, 2.6, 0.1], [-2, 2.6, 0.1], [2, 2.6, 0.1], [6, 2.6, 0.1]]},
 };
-export type ExtrasO = {count?: number; density?: number; at?: V3[]};   // count = people per beat (14 in 9:16, 22 in 16:9) as far as they fit; density multiplies it (0.5 quiet, 1.5 packed); at = your own spots
+export type ExtrasO = {count?: number; density?: number; at?: V3[]};   // count = people per beat (7 in 9:16, 11 in 16:9: an ordinary street) as far as they fit; density multiplies it (0.5 quiet, 2 a festival or market rush); at = your own spots
 /** Background people as real rig characters, for every gate to check: P.push(...kotaExtras(k, f, P.map((p) => p.who))).
  *  Town scenes with `crowd: 'rig'`: a crowd placed through the camera of the beat (core/crowd.ts), the cast's EXTRAS first, then the generated
  *  townsfolk (chars/folk.ts). Everywhere else: a few of EXTRAS at the edges of the set, as before. They react to power moves through reactTo. */
 export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o: ExtrasO = {}): PersonP[] {   // taken: cast already on stage (no duplicates)
   const C = k.crowd === 'rig' ? CROWD_AT[k.scene] : undefined, ids = [...EXTRAS, ...FOLK] as string[];
   if (k.crowd === 'rig' && o.at) return crowdLife({spots: ids.filter((w) => !taken.includes(w)).slice(0, o.at.length).map((who, i) => ({who, p: o.at![i]})), focus: [0, 1, 5], start: crowdSince(f)}, f);
-  if (C) return crowdLife(placeCrowd(f, k.scene, ids, Math.round((o.count ?? (FORMAT === '16x9' ? 22 : 14)) * (o.density ?? 1)), C.zones, C.avoid), f).filter((p) => !taken.includes(p.who));
+  if (C) return crowdLife(placeCrowd(f, k.scene, ids, Math.round((o.count ?? (FORMAT === '16x9' ? 11 : 7)) * (o.density ?? 1)), C.zones, C.avoid), f).filter((p) => !taken.includes(p.who));
   const spots: Record<string, V3[]> = {
     mall: [[-5.4, 0, 3.6], [-4.6, 0, 3.1], [-3.9, 0, 3.8], [5.2, 0, 3.4], [5.9, 0, 2.9], [4.5, 0, 3.0]],
     terrace: [[5.4, 0, 3.8], [6.0, 0, 3.3]],
