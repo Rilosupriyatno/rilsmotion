@@ -24,7 +24,7 @@
 //   EXTRA     extras without a story reason, too many, too big, in front of the cast, in the path of an effect, brighter than the hero (check_extras.ts)
 //   STYLE     locked look/motion code (ink, skeleton, hero, expressions, part painters, poses + acts, look pipeline, 2D layer)
 //             differs from references/style_lock.json
-//   DEPTH     a 2D card (kit KOTA_CARDS) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
+//   DEPTH     a 2D card (a kit's `cards`, kits/registry.ts) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
 //   ACTION SCRIPT SAFE MOTION FLICKER PULSE: see check_story.ts (narration <-> picture, collisions, flicker, PULSE)
 // Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, PACE (check_story.ts), effect (a face covered or washed out by an effect)
 import * as THREE from 'three';
@@ -45,7 +45,7 @@ import {liveLookIssues} from './check_livelook';
 import {camLabIssues} from './check_camlab';
 import {effectIssues} from './check_effect';
 import {extraIssues} from './check_extras';
-import {KOTA_CARDS, kotaSupports} from '../kits/kota/kota';
+import {kitsOn} from '../kits';
 import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
 
 const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'CAMLAB', 'EFFECT', 'MOVE', 'MISS'];
@@ -65,16 +65,15 @@ const TINY_MIN = FORMAT === '9x16' ? 0.15 : 0.10;
 const KEY_PROPS: {name: string; shot?: string; min?: number}[] = (SOL as any).KEY_PROPS ?? [];
 const depthHits = new Map<string, G[]>(), cardHits = new Map<string, G[]>(), tinyHits = new Map<string, G[]>(), bubbleHits = new Map<string, G[]>(), propSeen = new Map<string, number>();
 const push = (m: Map<string, G[]>, g: G) => { if (!m.has(g.key + '|' + g.msg.split(' ')[0])) m.set(g.key + '|' + g.msg.split(' ')[0], []); m.get(g.key + '|' + g.msg.split(' ')[0])!.push(g); };
-const noKit = new Set<string>();   // shots staged without the kota kit: some gates cannot see their set
+const noKit = new Set<string>();   // shots staged without a registered kit: some gates cannot see their set
 const ndc = (v: THREE.Vector3) => v.clone().project(cam);
 const _r = new THREE.Vector3(), _u = new THREE.Vector3();
 for (let fr = 0; fr < TOTAL; fr++) {
   const rt = fr / 30, f = storyF(rt), st = stage(f), vel = velocities(f, st), c = camAt(rt); applyCam(cam, c);
   cam.updateMatrixWorld(); _r.setFromMatrixColumn(cam.matrixWorld, 0); _u.setFromMatrixColumn(cam.matrixWorld, 1);
-  if (!(st as any).kota) noKit.add(c.shot);
+  const kits = kitsOn(st); if (!kits.length) noKit.add(c.shot);
   // DEPTH: 2D cards near the lens
-  const kscene = (st as any).kota?.scene;
-  for (const cd of (kscene ? (KOTA_CARDS as any)[kscene] ?? [] : [])) {
+  for (const cd of kits.flatMap(({kit, k}) => kit.cards?.(k) ?? [])) {
     const ctr = new THREE.Vector3(cd.p[0], cd.p[1] + cd.h / 2, cd.p[2]), v = ndc(ctr), d = ctr.distanceTo(c.p);
     if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && d < 8) push(depthHits, {kind: 'DEPTH', key: c.key, f: fr, msg: `2D card '${cd.draw}' only ${d.toFixed(1)} m from the camera (min 8): make it 3D or move it back`});
   }
@@ -120,7 +119,7 @@ for (let fr = 0; fr < TOTAL; fr++) {
   }
   const mine = ownSupports(st, f);
   st.people.forEach((p, i) => {
-    const step = standsOn(mine, p.p) || (!!p.extra && !!(st as any).kota && standsOn(kotaSupports((st as any).kota), p.p));   // an extra on the pavement stands on something the kit knows
+    const step = standsOn(mine, p.p) || (!!p.extra && kits.some(({kit, k}) => standsOn(kit.supports?.(k) ?? [], p.p)));   // an extra on the pavement stands on something the kit knows
     if (!p.inCar && !p.sit && !p.lift && !step && Math.abs(p.p[1]) > 0.02) out.push({kind: 'FLOOR', key: c.key, f: fr, msg: `${p.who} ${p.p[1] > 0 ? 'floating' : 'sunk'} y=${p.p[1].toFixed(2)}`});
     if (p.bg && Math.abs(p.p[0] - c.p.x) > 32) return;
     const q = charPts(p, f, c.p, vel[i]);
@@ -166,7 +165,7 @@ lines.sort();
 console.log(lines.join('\n'));
 console.log(`\nLIFE: stiff ${Math.round(LIFE.share * 100)} % (max 30) · longest hold ${LIFE.longest.toFixed(1)} s (${LIFE.longestWho})`);
 for (const w of GATE_WAIVERS) if (!w.why?.trim()) console.log(`waiver ignored, it has no reason (why): ${w.kind} ${w.key}`);
-if (noKit.size) console.log(`NOT CHECKED for this kit (they only know the kota kit): ${[!hasOwnProps && 'FLOAT', !hasOwnSupports && 'SEAT', 'HANG', 'CROWD', 'DEPTH'].filter(Boolean).join(' ')} and the SCRIPT nouns, in shots: ${[...noKit].join(', ')}. Look at those shots yourself.${hasOwnProps && hasOwnSupports ? '' : ' Your own props and seats: declare them in solids.ts as OWN_PROPS / OWN_SUPPORTS (gates.md).'}`);
+if (noKit.size) console.log(`NOT CHECKED, no registered kit on stage (kits/registry.ts): ${[!hasOwnProps && 'FLOAT', !hasOwnSupports && 'SEAT', 'HANG', 'CROWD', 'DEPTH'].filter(Boolean).join(' ')} and the SCRIPT nouns, in shots: ${[...noKit].join(', ')}. Look at those shots yourself.${hasOwnProps && hasOwnSupports ? '' : ' Your own props and seats: declare them in solids.ts as OWN_PROPS / OWN_SUPPORTS (gates.md).'}`);
 if ((SOL as any).SUPPORTS && !(SOL as any).CROWDS) console.log('NOT CHECKED for your own version of the kota kit: CROWD (painted people). Look yourself, or export its rows as CROWDS from solids.ts.');
 console.log(`\nGATES: ${hard === 0 ? 'PASS' : 'FAIL'}  hard=${hard}  waived=${wv}  warnings=${soft}`);
 process.exit(hard === 0 ? 0 : 1);

@@ -7,16 +7,16 @@
 //   MOTION   things in contact move together: a person walking on while a touching cat stays put (it slides through him)
 //   FLICKER  a pose/expression that flips A -> B -> A within 4 frames, a person or cat that jumps > 0.4 m in one frame (not while a flash step hides him)
 //            inside a shot, a set layer (0..1) that jumps > 0.5 in one frame (pops instead of animating)
-//   FLOAT    a prop that hangs in the air: it must rest on the floor, on a kit support ('top' / 'seat', kotaSupports), against a
+//   FLOAT    a prop that hangs in the air: it must rest on the floor, on a surface of the kit ('top' / 'seat', kits/registry.ts), against a
 //            'wall', sit in a hand (a person within reach), or hang from the balloon line
 //   SEAT     a sitting person whose hips are not on a seat top (sinks into / floats above the sofa)
-//            Both also check what the act itself declares: OWN_PROPS / OWN_SUPPORTS in solids.ts (own.ts), with or without the kota kit
+//            Both also check what the act itself declares: OWN_PROPS / OWN_SUPPORTS in solids.ts (own.ts), with or without a registered kit
 //   HANG     a person in the air (lift 'air') while the camera frames them but not what holds them up (the balloon) (>= 15 frames)
 //            FLIGHT: a story whose people fly on purpose declares it in solids.ts:
 //            FLIGHT = [{who, shots, why}]. Only that person in those shots is excused, and only if staged as a flyer (rig `float`:
 //            legs hanging, framed at his own height). A declared flight is then held to its own rules: it must happen (a stale or
 //            blanket entry fails), it may not jump > 0.4 m up or down in one frame, and flyers may not pass through each other.
-//   CROWD    painted people the viewer reads as people: a painted crowd row (kotaCrowdCards) with somebody inside the frame at >= half the
+//   CROWD    painted people the viewer reads as people: a painted crowd row (a kit's `crowds`) with somebody inside the frame at >= half the
 //            TINY size (7.5 % of the frame height in 9:16, 5 % in 16:9) for 10 frames of a shot. Smaller = skyline, allowed. Use rig
 //            extras: `crowd: 'rig'` on the kota props + kotaExtras. Own kit: export its rows as CROWDS from solids.ts
 //   PULSE    the retention method, measured: a new camera key / beat at least every 12 s (Pattern interrupt), the
@@ -35,7 +35,7 @@ import {storyF, storySpeed, camAt, applyCam, ASPECT} from '../camera/camera';
 import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
 import {NAMES, VERBS, NOUNS, phraseAt, PEOPLE, DOES} from './lexicon';
-import {kotaSupports, kotaCrowdCards} from '../kits/kota/kota';
+import {kitsOn, type CrowdRow, type KitProp, type Support} from '../kits';
 import {hasOwnProps, hasOwnSupports, held, ownProps, ownSupports, rests} from './own';
 import {SIT_HIP} from '../core/seat';
 import {LOOKS} from '../chars/charparts';
@@ -103,7 +103,7 @@ export function storyIssues(): Issue[] {
   const newWork = S.some((s) => s.kota?.crowd === 'rig' || s.people?.some((p: any) => p.extra));   // an older act is only warned
   for (let i = 0; i < W.length; i++) { if (inQuote[i] || names.some(([n]) => phraseAt(words, i, n))) continue;
     const g = PEOPLE.find((x) => phraseAt(words, i, x.say)); if (!g) continue; const n = phraseAt(words, i, g.say), kind = newWork && !g.loose ? 'SCRIPT' : 'extra', F0 = frames(W[i].s - 0.3, W[i + n - 1].e + 2.0);
-    const there = (fr: number) => (S[fr].people ?? []).filter((p: any) => p.extra && onScreen(fr, p.p)), painted = F0.some((fr) => S[fr].kota && !newWork && kotaCrowdCards(S[fr].kota).length), group = F0.some((fr) => (S[fr].people ?? []).filter((p: any) => onScreen(fr, p.p)).length >= 3);
+    const there = (fr: number) => (S[fr].people ?? []).filter((p: any) => p.extra && onScreen(fr, p.p)), painted = F0.some((fr) => !newWork && kitsOn(S[fr]).some(({kit, k}) => kit.crowds?.(k).length)), group = F0.some((fr) => (S[fr].people ?? []).filter((p: any) => onScreen(fr, p.p)).length >= 3);
     if (!F0.some((fr) => there(fr).length)) { if (!painted && !group) out.push({kind, key: shotOf(W[i].s), f: Math.round(W[i].s * 30), msg: `"${g.say}" is said but nobody is there: give the beat extras (kotaExtras with a \`why\`) or say it differently`}); continue; }
     let e = i + n; while (e < W.length && !/[.!?]["']?$/.test(W[e - 1].raw)) e++;   // the rest of the sentence
     for (let j = i + n; j < e; j++) for (const d of DOES) { const m = Math.max(0, ...d.say.map((x) => phraseAt(words, j, x))); if (!m || ['tidak', 'bukan', 'belum', 'jangan', 'tak', 'not', 'never', 'nobody'].includes(words[j - 1])) continue;
@@ -165,55 +165,44 @@ export function storyIssues(): Issue[] {
     if (c1.length === c0.length) c1.forEach((c: any, i: number) => { const d = Math.hypot(c.p[0] - c0[i].p[0], c.p[2] - c0[i].p[2]); if (d > far) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `cat ${i} jumps ${d.toFixed(2)} m in one frame`}); });
   }
 
-  // ---- FLOAT / SEAT / HANG (kota kit props and sitters)
+  // ---- FLOAT / SEAT / HANG (the kits' props, and sitters)
   const floatHits = new Map<string, number[]>(), seatHits = new Map<string, number[]>(), hangHits = new Map<string, number[]>();
-  const SUPPORTS: typeof kotaSupports = (SOL as any).SUPPORTS ?? kotaSupports;   // an act on a project's own version of the kota kit exports that kit's supports in solids.ts
+  const SUPPORTS: ((k: any) => Support[]) | undefined = (SOL as any).SUPPORTS;   // an act on a project's own version of the kota kit exports that kit's supports in solids.ts
   const FLIGHT: {who: string; shots: string[]; why: string}[] = (SOL as any).FLIGHT ?? [];
   const declared = (shot: string, who: string) => FLIGHT.some((x) => x.who === who && x.shots.includes(shot));
   const hit = (m: Map<string, number[]>, k: string, fr: number) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(fr); };
   for (let fr = 0; fr < F; fr += 2) {
-    const st = S[fr], kota = st.kota, sf = storyF(fr / 30); if (!kota && !hasOwnProps && !hasOwnSupports) continue;
-    const kk = kota ?? {}, sup = [...(kota ? SUPPORTS(kota) : []), ...ownSupports(st, sf)], shot = shotOf(fr / 30), people = st.people ?? [];
-    const tethered = (x: number, z: number) => !!kk.balloon && Math.hypot(kk.balloon.p[0] - x, kk.balloon.p[2] - z) < 1.3;
-    const props: [string, number[] | undefined, number, number][] = [   // name, p, bottom offset below p, visible scale
-      ['nastar', kk.nastar?.p, 0.08 * (kk.nastar?.k ?? 1), kk.nastar?.k ?? 1],
-      ['thermos', kk.thermos?.p, 0, 1],
-      ['thermometer', kk.thermo?.p, 0.55 * (kk.thermo?.s ?? 1), kk.thermo?.s ?? 1],
-      ['ice pellet', kk.pellet?.p, 0.06, 1],
-      ['letter', kk.letter?.p, 0.26 * (kk.letter?.k ?? 1), kk.letter?.k ?? 1],
-      ['notebook', kk.note?.p, 0.15 * (kk.note?.k ?? 1), kk.note?.k ?? 1],
-      ['card', kk.card?.p, 0.2 * (kk.card?.k ?? 1) * 0.35, kk.card?.k ?? 1],
-      ['calendar', kk.calendar?.p, 0.4 * (kk.calendar?.s ?? 1), 1],
-    ];
+    const st = S[fr], kits = kitsOn(st), sf = storyF(fr / 30); if (!kits.length && !hasOwnProps && !hasOwnSupports) continue;
+    const sup = [...kits.flatMap(({kit, k}) => (kit.id === 'kota' && SUPPORTS ? SUPPORTS(k) : kit.supports?.(k) ?? [])), ...ownSupports(st, sf)], shot = shotOf(fr / 30), people = st.people ?? [];
     if (hasOwnProps) { const was = fr >= 2 ? ownProps(S[fr - 2], storyF((fr - 2) / 30)) : [];
       for (const o of ownProps(st, sf)) { const q = was.find((x) => x.name === o.name); if (o.hangs?.trim() || (q && q.p[1] - o.p[1] > 0.01)) continue;   // hung on purpose, or falling
         if (!rests(sup, o.p[0], o.p[2], o.p[1] + o.h[0]) && !held(people, o.p[0], o.p[1], o.p[2])) hit(floatHits, `${shot}|${o.name}`, fr); } }
-    const prevK = fr >= 2 ? S[fr - 2].kota : undefined;
-    for (const [name, p, off, vis] of props) {
+    const props = (s: any): KitProp[] => kitsOn(s).flatMap(({kit, k}) => kit.props?.(k) ?? []), before = fr >= 2 ? props(S[fr - 2]) : [];
+    for (const {name, p, below, vis, tied} of props(st)) {
       if (!p || vis < 0.3) continue;
-      const pp: any = prevK && (({nastar: prevK.nastar, thermos: prevK.thermos, thermometer: prevK.thermo, 'ice pellet': prevK.pellet, letter: prevK.letter, notebook: prevK.note, card: prevK.card, calendar: prevK.calendar} as any)[name]);
-      if (pp?.p && pp.p[1] - p[1] > 0.01) continue;   // falling (it dropped since 2 frames ago): in the air on purpose
-      const bottom = p[1] - off;
-      if (!rests(sup, p[0], p[2], bottom) && !held(people, p[0], p[1], p[2]) && !(name === 'thermometer' && tethered(p[0], p[2]))) hit(floatHits, `${shot}|${name}`, fr);
+      const q = before.find((x) => x.name === name)?.p;
+      if (q && q[1] - p[1] > 0.01) continue;   // falling (it dropped since 2 frames ago): in the air on purpose
+      if (!rests(sup, p[0], p[2], p[1] - below) && !held(people, p[0], p[1], p[2]) && !tied) hit(floatHits, `${shot}|${name}`, fr);
     }
     for (const p of people) {
-      if (p.sit && (kota || hasOwnSupports)) {
+      if (p.sit && (kits.some(({kit}) => kit.supports) || hasOwnSupports)) {
         const hip = p.p[1] + SIT_HIP * ((LOOKS as any)[p.who]?.scale ?? 1);
         const ok = sup.some((u) => u.kind === 'seat' && p.p[0] >= u.x[0] && p.p[0] <= u.x[1] && p.p[2] >= u.z[0] && p.p[2] <= u.z[1] + 0.3 && Math.abs(hip - u.y) < 0.06);
         if (!ok) hit(seatHits, `${shot}|${p.who}`, fr);
       }
-      if (kota && p.lift === 'air' && !kk.balloon && !kk.umbrella && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
+      if (kits.length && p.lift === 'air' && !kits.some(({kit, k}) => kit.carries?.(k)) && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
     }
   }
   // ---- CROWD: painted people big enough to read as people
-  const CROWDS: typeof kotaCrowdCards | undefined = (SOL as any).CROWDS ?? ((SOL as any).SUPPORTS ? undefined : kotaCrowdCards);   // own kit (SUPPORTS): its rows are only known if it exports CROWDS
-  if (CROWDS) { const seen = new Map<string, {n: number; f: number; big: number; scene: string}>(), min = FORMAT === '9x16' ? 0.075 : 0.05, v = new THREE.Vector3(), at = (x: number, y: number, z: number) => v.set(x, y, z).project(cam);
-    for (let fr = 0; fr < F; fr++) { const kk = S[fr].kota, rows = kk ? CROWDS(kk) : []; if (!rows.length) continue;
+  const CROWDS: ((k: any) => CrowdRow[]) | undefined = (SOL as any).CROWDS;   // an act's own version of the kota kit (SUPPORTS): its rows are only known if it exports CROWDS
+  const rowsOn = (s: any) => kitsOn(s).flatMap(({kit, k}) => (kit.id === 'kota' && (CROWDS || SUPPORTS) ? CROWDS?.(k) : kit.crowds?.(k))?.map((c) => ({...c, scene: k.scene ?? kit.id})) ?? []);
+  { const seen = new Map<string, {n: number; f: number; big: number; scene: string}>(), min = FORMAT === '9x16' ? 0.075 : 0.05, v = new THREE.Vector3(), at = (x: number, y: number, z: number) => v.set(x, y, z).project(cam);
+    for (let fr = 0; fr < F; fr++) { const rows = rowsOn(S[fr]); if (!rows.length) continue;
       applyCam(cam, camAt(fr / 30)); cam.updateMatrixWorld();
       rows.forEach((c, i) => { let big = 0; const step = c.h * 220 / 520, ry = c.ry ?? 0;   // paint2d crowd(): one person per 220 of 520 px, about 0.8 of the card high
         for (let j = 0; j < c.n; j++) { const u = (j - (c.n - 1) / 2) * step, x = c.p[0] + u * Math.cos(ry), z = c.p[2] - u * Math.sin(ry), a = at(x, c.p[1] + 0.8 * c.h, z), ay = a.y, inside = a.z < 1 && Math.abs(a.x) < 1 && a.y > -1, b = at(x, c.p[1], z).y;
           if (inside && b < 1) big = Math.max(big, (ay - b) / 2); }
-        if (big < min) return; const k = `${shotOf(fr / 30)}|${i}`, h = seen.get(k) ?? {n: 0, f: fr, big: 0, scene: kk!.scene}; h.n++; h.big = Math.max(h.big, big); seen.set(k, h); }); }
+        if (big < min) return; const k = `${shotOf(fr / 30)}|${i}`, h = seen.get(k) ?? {n: 0, f: fr, big: 0, scene: c.scene}; h.n++; h.big = Math.max(h.big, big); seen.set(k, h); }); }
     const shot = new Map<string, {rows: number; f: number; big: number; scene: string}>();
     for (const [k, h] of seen) if (h.n >= 10) { const s = k.split('|')[0], o = shot.get(s) ?? {rows: 0, f: h.f, big: 0, scene: h.scene}; shot.set(s, {...o, rows: o.rows + 1, f: Math.min(o.f, h.f), big: Math.max(o.big, h.big)}); }
     for (const [s, o] of shot) out.push({kind: 'CROWD', key: s, f: o.f, msg: `scene '${o.scene}': ${o.rows} painted crowd row${o.rows > 1 ? 's' : ''} in frame, people up to ${Math.round(o.big * 100)} % of its height (max ${min * 100} %): set crowd: 'rig' and push kotaExtras`}); }

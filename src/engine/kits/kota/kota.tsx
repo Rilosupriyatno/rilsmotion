@@ -18,6 +18,7 @@ import * as P2 from '../layer2d/paint2d';
 import {TownSet, TOWN_CROWDS, type CrowdCard, type TownScene, type CatP} from './kotaTown';
 import {RumahSet, rumahSupports, type RumahProps} from './kotaRumah';
 import {AlunSet, Fireworks, type AlunScene, type AlunProps} from './kotaAlun';
+import type {Support} from '../registry';
 import type {PersonP} from '../../chars/rig';
 import {EXTRAS} from '@cast/cast';
 import {FOLK} from '../../chars/folk';
@@ -256,7 +257,7 @@ export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o?: Ex
 
 /** What props and sitters may rest on, per scene (the FLOAT and SEAT gates read this): 'top' = a horizontal surface, 'seat' =
  *  a seat top, 'wall' = a vertical face at z (props hang on it within y0..y1). Keep in step with the geometry below. */
-export type Support = {kind: 'top' | 'seat' | 'wall'; x: [number, number]; z: [number, number]; y: number; y1?: number};
+export type {Support};
 /** the painted crowd rows this scene really draws (gate CROWD measures them on screen). `crowd: 'rig'` = none. The tiny figures painted
  *  into the Ring backdrops (24 m and more away) are part of the backdrop and not in the list */
 export const kotaCrowdCards = (k: KotaProps): CrowdCard[] => (k.crowd === 'rig' ? [] : TOWN_CROWDS[k.scene as TownScene] ?? []);
