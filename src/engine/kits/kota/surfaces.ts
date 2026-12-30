@@ -1,10 +1,9 @@
-// What the kota kit tells the gates (kits/registry.ts): its surfaces, painted people, far cards and loose props.
+// What the kota kit tells the gates (kits/registry.ts): its surfaces and loose props. It has no painted people and no cards.
 import {registerKit} from '../registry';
-import {KOTA_CARDS, kotaCrowdCards, kotaSupports, type KotaProps} from './kota';
+import {kotaSupports, type KotaProps} from './kota';
 
 registerKit<KotaProps>({
-  id: 'kota', key: 'kota', supports: kotaSupports, crowds: kotaCrowdCards,
-  cards: (k) => KOTA_CARDS[k.scene] ?? [],
+  id: 'kota', key: 'kota', supports: kotaSupports,
   carries: (k) => !!k.balloon || !!k.umbrella,
   props: (k) => {
     const tethered = (p?: number[]) => !!p && !!k.balloon && Math.hypot(k.balloon.p[0] - p[0], k.balloon.p[2] - p[2]) < 1.3;

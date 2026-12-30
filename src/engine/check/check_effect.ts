@@ -14,7 +14,7 @@
 //                  camera see the act's own pose, not the lab pose; this one asks the skeleton the picture is drawn with (lab/motion/joints.ts)
 import {existsSync, readFileSync} from 'fs';
 import * as THREE from 'three';
-import * as SOL from '@story/solids';
+import {solidsAt} from '../core/solids';
 import * as STAGE from '@story/stage';
 import {applyCam, ASPECT, camAt, charPts, findPerson, framedWho, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
@@ -79,7 +79,7 @@ function silentPower(E: Cue[]): Issue[] {
   return [{kind: 'effect', key: [...mute.keys()][0], f: first.f, msg: `powers without a sound in ${list.slice(0, 4).join(', ')}${list.length > 4 ? ` and ${list.length - 4} more shots` : ''}: "power": true in sound.json lets them sound on their own frames ("power": false = meant)`}];
 }
 /** the blows of the act with what they land on */
-export const actBlows = () => blowsIn((f) => stage(f).people, () => (SOL as unknown as {SOLIDS?: [number, number, number, number, number, number, string][]}).SOLIDS ?? [], TOTAL);
+export const actBlows = () => blowsIn((f) => stage(f).people, solidsAt, TOTAL);
 /** a blow nobody hears: the same for `hits` */
 export function silentHits(): Issue[] {
   const p = `src/videos/${actId()}/sound.json`; if (!existsSync(p)) return [];
@@ -91,9 +91,9 @@ export function silentHits(): Issue[] {
 }
 /** the other gates see a posed person upright, with his arms down. Here with the body he is drawn with: a hand inside something solid; a framed head that ducks or leans out of the picture (while no effect runs; effectIssues has those) */
 export function handIssues(): Issue[] {
-  const S = (SOL as {SOLIDS?: [number, number, number, number, number, number, string][]}).SOLIDS ?? [], out: Issue[] = [], runs = new Map<string, {n: number; deep: number; i: Issue}>(); const heads = new Map<string, Issue[]>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), fx = effectOn() ? (STAGE as {EFFECTS?: Cue[]}).EFFECTS ?? [] : []; if (!labOn()) return out;
+  const out: Issue[] = [], runs = new Map<string, {n: number; deep: number; i: Issue}>(); const heads = new Map<string, Issue[]>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), fx = effectOn() ? (STAGE as {EFFECTS?: Cue[]}).EFFECTS ?? [] : []; if (!labOn()) return out;
   const done = (k: string) => { const r = runs.get(k)!; if (r.n >= 3) out.push({...r.i, msg: `${r.i.msg} (${r.deep.toFixed(2)} m, ${r.n} frames): stop it there (target: on punchCombo), or let him stand further back`}); runs.delete(k); };
-  for (let fr = 0; fr < TOTAL; fr++) { const f = Math.round(storyF(fr / 30)), now = new Set<string>();
+  for (let fr = 0; fr < TOTAL; fr++) { const f = Math.round(storyF(fr / 30)), now = new Set<string>(), S = solidsAt(f);
     for (const p of stage(f).people) { const l = (p as LabPerson).lab; if (p.extra || !l || l.k < 0.5 || l.hide) continue; const c = camAt(fr / 30), v = viewOf(p, c.p), q = labPts(p.who, l, p.p, v.view, v.dir, v.yaw);
       if (!c.key.endsWith('~') && !c.setup.ecu && framedWho(c.setup.sub).some((w) => same(w, p.who)) && !fx.some((e) => live(e, f))) { applyCam(cam, c); cam.updateMatrixWorld(); const far = (['top', 'chin', 'cheekL', 'cheekR'] as const).some((k) => { const n = new THREE.Vector3(...q[k]).project(cam); return Math.abs(n.x) > 1 || Math.abs(n.y) > 1; });
         if (far) { const k = c.key + p.who; if (!heads.has(k)) heads.set(k, []); heads.get(k)!.push({kind: 'move', key: c.key, f: fr, msg: `the head of ${p.who} leaves the picture in a lab pose (the camera and gate CROP see an upright person): ${c.setup.posed ? 'frame wider, or raise the distance to the fast part of the move' : 'posed: true on the camera key (lab/camera/README.md), or frame wider'}`}); } }

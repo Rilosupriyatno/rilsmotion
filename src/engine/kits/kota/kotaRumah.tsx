@@ -1,15 +1,14 @@
 // ENGINE kit "kota", part "rumah": a living room with an open kitchen corner, all 3D near the lens, plus small
 // props: a retro fridge whose door opens, iced tea glass, ice-cream bowl, mosquito, puddles, plate and tray.
 //   KotaProps.rumah = {ruang: true, ...}    with scene 'home'    -> this room replaces the plain Home set (sofa, door, window...)
-//   KotaProps.rumah = {halaman: true, ...}  with scene 'terrace' -> closes the yard behind the camera (fence, gate, skyline), so a
+//   KotaProps.rumah = {halaman: true, ...}  with scene 'terrace' -> closes the yard behind the camera (fence, gate, the houses across the street), so a
 //                                              shot from the front door towards the gate (az 180) has a background
 // Same origin as kota: action zone z 2.5..6, camera at +z, ground y = 0. Back wall front face z = 1.2, right wall x = 4.
 import React from 'react';
 import * as THREE from 'three';
 import {lookToon} from '../../look/look';
 import type {V3} from '../../core/clock';
-import {Ring} from '../layer2d/layer2d';
-import * as P2 from '../layer2d/paint2d';
+import {Row} from '../assets';
 import {Me, DOC, paint, rnd, box, cyl, sph, cone, plane, ico} from './prims';
 
 export type KulkasP = {p: V3; ry?: number; buka?: number; s?: number; magnet?: V3; hidung?: boolean};
@@ -47,7 +46,7 @@ const M = {
   air: DOC ? lookToon({color: '#7fb0c8', transparent: true, opacity: 0.72}, 1.8) : (null as any), kilau: b({color: '#ffffff'}), salju: t('#e6eefa'),
   kaca: b({color: '#e4f4ff', transparent: true, opacity: 0.13, depthWrite: false}), kacaTepi: b({color: '#ffffff', transparent: true, opacity: 0.6, depthWrite: false}), teh: b({color: '#c4691a'}), es: b({color: '#e2f5ff'}), esSisi: b({color: '#a9dcf5'}),
   stro: t('#e8657a'), vanili: t('#f8ecc8'), strobe: t('#f08aa0'), cokelat: t('#6a3a20'), wafer: t('#d09a50'), nyamuk: t('#2a2430'), sayap: b({color: '#ffffff', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false}),
-  pagar: t('#efe6d4'), semak: t('#3f8a45'), semakTua: t('#2f6e3a'),
+  pagar: t('#efe6d4'), semak: t('#3f8a45'), semakTua: t('#2f6e3a'), jalan: t('#6a6870'),
 };
 const X = DOC ? (() => {
   const damask = paint(512, 512, (g) => {
@@ -64,7 +63,6 @@ const X = DOC ? (() => {
   const lukis = paint(256, 320, (g) => { g.fillStyle = '#e8c878'; g.fillRect(0, 0, 256, 320); g.fillStyle = '#c8653e'; g.beginPath(); g.arc(128, 120, 50, 0, 7); g.fill(); g.fillStyle = '#2f6a6c'; g.beginPath(); g.moveTo(0, 320); g.lineTo(0, 210); g.lineTo(80, 150); g.lineTo(150, 220); g.lineTo(210, 170); g.lineTo(256, 215); g.lineTo(256, 320); g.fill(); });
   return {dinding: lookToon({map: damask}), ubin: lookToon({map: ubin}, 0.6), lantai: lookToon({map: lantai}), karpet: lookToon({map: karpet}), siang: new THREE.MeshBasicMaterial({map: langit(false)}), malam: new THREE.MeshBasicMaterial({map: langit(true)}), lukis: lookToon({map: lukis})};
 })() : (null as any);
-const KOTA_BELAKANG = P2.jakartaSkyline(5);
 
 // ---------- the fridge ----------
 export const Kulkas: React.FC<KulkasP & {f?: number}> = ({p, ry = 0, buka = 0, s = 1, magnet, hidung}) => {
@@ -163,8 +161,8 @@ const Ruang: React.FC<{k: RumahProps; f: number}> = ({k, f}) => { const buka = k
 </group>; };
 
 // ---------- the yard behind the camera ----------
-const Halaman: React.FC = () => <group>
-  <Ring c={[0, 0, 8]} r={15} h={9} y0={-0.05} a0={Math.PI - 1.5} a1={Math.PI + 1.5} draw={KOTA_BELAKANG} repeat={1} />
+const Halaman: React.FC<{night?: boolean}> = ({night}) => <group>
+  <Me g={box} m={M.jalan} p={[0, -0.02, 16]} s={[80, 0.1, 5]} /><Row p={[0, 0, 21]} ry={Math.PI} of="house" x0={-34} x1={34} night={night} seed={9} cast={false} />
   {[-1, 1].map((d) => <group key={d}>{Array.from({length: 13}, (_, i) => <group key={i} position={[d * (1.25 + i * 0.36), 0, 11.2]}><Me g={box} m={M.pagar} p={[0, 0.48, 0]} s={[0.2, 0.96, 0.06]} sh /><Me g={cone} m={M.pagar} p={[0, 1.03, 0]} r={[0, Math.PI / 4, 0]} s={[0.2, 0.16, 0.08]} /></group>)}{[0.3, 0.72].map((y) => <Me key={y} g={box} m={M.pagar} p={[d * 3.4, y, 11.26]} s={[4.7, 0.09, 0.05]} />)}
     <Me g={box} m={M.pot} p={[d * 0.98, 0.65, 11.2]} s={[0.32, 1.3, 0.32]} sh /><Me g={box} m={M.pagar} p={[d * 0.98, 1.34, 11.2]} s={[0.4, 0.1, 0.4]} sh /><Me g={sph} m={M.bantal} p={[d * 0.98, 1.5, 11.2]} s={0.26} sh />
     {[0, 1, 2, 3, 4, 5].map((i) => <Me key={i} g={sph} m={i % 2 ? M.semak : M.semakTua} p={[d * (1.6 + i * 0.8), 0.32, 10.55 + (i % 2) * 0.12]} s={[0.95, 0.75 + (i % 3) * 0.12, 0.7]} sh />)}
@@ -174,8 +172,8 @@ const Halaman: React.FC = () => <group>
   {[4.1, 5.0, 5.9, 6.8, 7.7, 8.6, 9.5, 10.4].map((z, i) => <Me key={z} g={cyl} m={M.batu} p={[1.1 + (i % 2 ? 0.1 : -0.1), 0.006, z]} s={[0.78, 0.03, 0.6]} />)}
 </group>;
 
-export const RumahSet: React.FC<{k: RumahProps; f: number}> = ({k, f}) => <group>
-  {k.ruang && <Ruang k={k} f={f} />}{k.halaman && <Halaman />}
+export const RumahSet: React.FC<{k: RumahProps; f: number; night?: boolean}> = ({k, f, night}) => <group>
+  {k.ruang && <Ruang k={k} f={f} />}{k.halaman && <Halaman night={night} />}
   {k.kulkas && <Kulkas {...k.kulkas} f={f} />}{k.teh && <GelasTeh {...k.teh} />}{k.mangkuk && !k.mangkuk.tangan && <MangkukEs {...k.mangkuk} />}
   {k.genangan?.map((g, i) => <Genangan key={i} {...g} />)}
   {k.jejak?.map((j, i) => <group key={i} position={j.p} scale={j.s ?? 1}><Me g={sph} m={M.salju} p={[0, 0.02, 0]} s={[0.17, 0.08, 0.14]} sh /><Me g={sph} m={M.salju} p={[0.09, 0.012, 0.05]} s={[0.08, 0.05, 0.07]} /></group>)}

@@ -1,14 +1,14 @@
 // ENGINE kit "manor": the 1920s Baron von Krim house for "Siapa yang Bikin Tamu Pesta Kentut".
 // Two locations, same world origin : 'dining' = the long dinner table, vitrine,
 // double door, chandelier; 'kitchen' = the work table with the cheese board, the range and plate stacks.
-// Rule: 3D only for what characters touch (table, chairs, vitrine, door, kitchen table,
-// cheese board, range); everything else is a layer2d card / Ring, so wide shots are dressed without modelling a house.
+// Everything is 3D. Walls with real windows, the street, the museum pieces and the shelves come from the asset library (../assets).
+// Staff and guests are people: the act stages them as extras (extras.md), the kit paints none.
 import React from 'react';
 import * as THREE from 'three';
 import {lookToon, type Tod} from '../../look/look';
 import type {V3} from '../../core/clock';
-import {Card, Ring, Bubble} from '../layer2d/layer2d';
-import * as P2 from '../layer2d/paint2d';
+import {Bubble} from '../layer2d/layer2d';   // comic text only
+import {type Build, buildCypress, buildTownHouse, Clouds, Crates, Cypress, FarGround, Fireplace, G, Gate, Grove, Hall as Museum, Merged, Pedestal, Picture, Room, Rope, Row, Sconce, Shelf, SkyDome, Table, Tree} from '../assets';
 
 export type ManorScene = 'dining' | 'kitchen' | 'hall' | 'street' | 'gallery' | 'cafe';
 export type ManorProps = {
@@ -19,7 +19,7 @@ export type ManorProps = {
   table?: {pudding?: number; plates?: number; spill?: number};   // dining table dressing
   cheese?: {board?: number; cut?: number};                  // cheese board on the kitchen table
   steam?: number;                                           // pot steam 0..1
-  servants?: number;                                        // staff cards presence 0..1
+  servants?: number;                                        // no effect any more: the painted staff is gone, stage people as extras
   chairs?: boolean;                                     // all dining chairs (false = the guests stand and no chair is in frame)
   /** act 4 demo: lactose = a chain of bead pairs (glucose + galactose); `cut` 0..1 = share of pairs the lactase scissors snipped */
   beads?: {p: V3; n?: number; cut?: number; k?: number};
@@ -160,20 +160,10 @@ const MAT = (() => {
     halo: basic({color: '#ffe08a', transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending}),
     thermos: toon({color: '#2f6f73'}, 1.2), pave: toon({color: '#c8b896'}), tableTop: toon({color: '#efe4cc'}), cafeChair: toon({color: '#2f4a6a'}),
     glow: basic({color: new THREE.Color(1.9, 2.3, 2.7)}), flame: basic({color: new THREE.Color(2.3, 1.4, 0.45)}),
-    ember: basic({color: new THREE.Color(1.9, 0.8, 0.3)}),
+    ember: basic({color: new THREE.Color(1.9, 0.8, 0.3)}), moon: new THREE.MeshBasicMaterial({color: '#f4ecd0', fog: false}),
     steam: basic({color: '#e8eef4', transparent: true, opacity: 0.28, depthWrite: false}),
   };
 })();
-
-// ---------- dressing painters (shared layer2d) ----------
-const D = {
-  hall: P2.manorHall({seed: 4, pal: P2.PAL_MANOR}),
-  kitchen: P2.kitchenWall({seed: 2, pal: P2.PAL_KITCHEN}),
-  night: P2.nightStreet(7), treeA: P2.cypress(3, '#2f4a3a'), treeB: P2.cypress(8, '#36523e'),
-  hearth: P2.hearth(3), platesA: P2.plateStacks(1), platesB: P2.plateStacks(2),
-  staffA: P2.servants({seed: 5, n: 3}), staffB: P2.servants({seed: 6, n: 2}),
-  sacks: P2.clutter({seed: 31, n: 3}), sacks2: P2.clutter({seed: 32, n: 2}),
-};
 
 // ---------- pieces ----------
 /** small round dining chair: seat, four legs, padded back (back at local -z, sitter faces +z) */
@@ -548,21 +538,23 @@ const CafeChair: React.FC<{p: V3; ry?: number}> = ({p, ry = 0}) => (
   </group>
 );
 
-const D4 = {
-  gallery: P2.manorHall({seed: 9, pal: P2.PAL_MUSEUM}),
-  propsA: P2.museumProps({seed: 3, n: 3}), propsB: P2.museumProps({seed: 7, n: 2}),
-  street: P2.cafeStreet(2), treeA: P2.cypress(5, '#4f7a3a'), treeB: P2.olive(4),
-};
-
 // ---------- scenes ----------
+const HALL = {wall: '#3e5849', wains: '#2c4034', curtain: '#6a2636'}, MUSEUM = {wall: '#34465a', wains: '#263444', curtain: '#5a2a3a'};
+const tall = (x: number, curtain: string) => ({x, y: 2.35, w: 1.25, h: 2.2, curtain, frame: '#d8c8a0'});
+/** the garden at night, seen through the windows */
+const NightGarden: React.FC = () => <><SkyDome kind="night" /><FarGround haze={false} col="#141e38" /><Merged id="nightGarden" cast={false} haze={false} build={(b) => { for (let i = -8; i <= 8; i++) b.at([i * 2.3, 0, -6 - Math.abs(i % 3)], 0, () => buildCypress(b, {h: 3.4 + ((i * i) % 4) * 0.5, leaf: '#14263c'})); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) b.at([s * (13 + i % 2), 0, i * 2.6], 0, () => buildCypress(b, {h: 3.6 + (i % 3) * 0.5, leaf: '#14263c'})); b.box('#121e34', [0, 0.5, -4.6], [44, 1, 0.8]); }} /></>;
+/** a high panelled room: damask, wainscot, tall windows with curtains, pictures and candle brackets between them. The back wall is at z = -1.65 */
+const GrandRoom: React.FC<{c: typeof HALL; back: number[]; pics: [number, number][]}> = ({c, back, pics}) => <>
+  <NightGarden />
+  <Room w={17.4} h={4.55} z0={-1.65} z1={15.5} wall={c.wall} pattern="damask" wainscot={{h: 1.1, col: c.wains, panels: true}} trim="#c9a23a" ceiling="#8a7a68" beams="#5a3a2a" back={{windows: back.map((x) => tall(x, c.curtain))}} left={{windows: [-3.4, 1.4].map((x) => tall(x, c.curtain))}} right={{windows: [-1.4, 3.4].map((x) => tall(x, c.curtain))}} />
+  {pics.map(([x, art]) => <React.Fragment key={x}><Picture p={[x, 2.75, -1.63]} w={0.86} h={1.1} art={art} frame="#c9a23a" /><Sconce p={[x, 1.62, -1.62]} /></React.Fragment>)}
+  {([[-8.68, 1], [8.68, -1]] as const).map(([x, s]) => [4.0, 9].map((z, i) => <React.Fragment key={x + '' + z}><Picture p={[x, 2.75, z]} ry={s * Math.PI / 2} w={0.86} h={1.1} art={1 + i} frame="#c9a23a" /><Sconce p={[x, 1.62, z]} ry={s * Math.PI / 2} /></React.Fragment>))}
+</>;
+const GrandHall: React.FC = () => <><GrandRoom c={HALL} back={[-2.2, 1.9, 7.3]} pics={[[-3.9, 1], [-0.15, 0], [3.4, 1]]} /><Fireplace p={[-6.2, 0, -1.63]} w={2.2} h={1.5} /></>;
 const Dining: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
   <group>
     <mesh geometry={box} material={MAT.floor} position={[0, -0.06, 6]} scale={[26, 0.12, 22]} receiveShadow />
-    <Ring c={[0, 0, 7]} r={11} h={8} y0={-0.02} a0={-1.32} a1={1.32} draw={D.hall} repeat={2} />
-    <Card p={[-6.5, 0, 0.6]} h={2.7} draw={D.hearth} ry={0.55} />
-    <Card p={[-5.7, 0, 2.4]} h={1.75} draw={D.staffA} ry={0.5} sway={0.08} f={f} seed={1} />
-    <Card p={[6.1, 0, 3.2]} h={1.8} draw={D.staffB} ry={-0.55} flip sway={0.08} f={f} seed={3} />
-    <Card p={[-7.4, 0, 3.4]} h={1.55} draw={D.staffB} ry={0.9} sway={0.08} f={f} seed={5} />
+    <GrandHall />
     <Chandelier f={f} sway={m.chandelier ?? 0.4} />
     <DiningTable t={m.table} />
     {m.chairs !== false && [[-2.25, 6.45], [1.25, 6.45], [-2.25, 6.45 + 1.5]].map(([x, z], i) => <Chair key={i} p={[x, 0, z]} ry={0} />)}
@@ -577,17 +569,21 @@ const Dining: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
   </group>
 );
 
+/** copper pans and herbs on a rail */
+const panRail = (b: Build) => { b.bar('#3a3038', [-4.4, 3.25, 0.12], [3.0, 3.25, 0.12], 0.04); for (let i = 0; i < 12; i++) { const x = -4.2 + i * 0.6; if (i % 3 === 2) { b.geo('col', G.lowSph, i % 2 ? '#6f8f45' : '#8aa04a', [x, 2.98, 0.14], [0.2, 0.46, 0.16]); continue; } const r = 0.3 - (i % 4) * 0.03; b.bar('#8a6a3a', [x, 3.23, 0.13], [x, 2.98, 0.13], 0.025); b.geo('gloss', G.cyl, '#c8703a', [x, 2.98 - r / 2, 0.13], [r, 0.07, r], [Math.PI / 2, 0, 0]); } };
+/** piles of plates and bowls */
+const plates = (b: Build) => { for (const [x, z, n, d] of [[-0.55, 0, 9, 0.28], [-0.2, 0.12, 5, 0.34], [0.2, -0.05, 12, 0.24], [0.56, 0.1, 6, 0.3]] as const) for (let i = 0; i < n; i++) b.cyl(i % 3 ? '#efe4cc' : '#9ab4c4', [x, 0.015 + i * 0.026, z], d, 0.02); b.geo('gloss', G.pot, '#c8703a', [0.56, 0.24, 0.1], [0.3, 0.15, 0.3]); };
 const Kitchen: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
   <group>
     <mesh geometry={box} material={MAT.tile} position={[0, -0.06, 6]} scale={[26, 0.12, 22]} receiveShadow />
-    <Ring c={[0, 0, 7]} r={10} h={7} y0={-0.02} a0={-1.35} a1={1.35} draw={D.kitchen} repeat={2} />
+    <NightGarden />
+    <Room w={16} h={4.35} z0={0.4} z1={15} wall="#e2d3b4" pattern="wallTile" wainscot={null} trim="#b98a4a" ceiling="#d8c8a8" beams="#7a5230" back={{windows: [{x: 2.6, y: 2.2, w: 1.5, h: 1.5, frame: '#f4ead6'}]}} left={{windows: [{x: -1, y: 2.2, w: 1.4, h: 1.4, frame: '#f4ead6'}]}} />
+    <Shelf p={[-2.9, 1.25, 0.42]} w={3} h={1.25} levels={2} d={0.3} goods="pots" back={false} /><Shelf p={[0.2, 0, 0.42]} w={2} h={2.3} levels={5} goods="pots" /><Shelf p={[5.6, 0, 0.42]} w={2.4} h={2.2} levels={4} goods="bottles" />
+    <group position={[-0.9, 0, 0.5]}><Merged id="kitchenRail" cast={false} build={panRail} /></group>
     <KitchenTable cheese={m.cheese} f={f} />
     <Range f={f} steam={m.steam ?? 1} />
-    <Card p={[-2.3, 0, 4.3]} h={0.95} draw={D.platesA} ry={0.3} />
-    <Card p={[3.1, 0, 4.6]} h={0.8} draw={D.platesB} ry={-0.4} flip />
-    <Card p={[3.9, 0, 3.6]} h={1.1} draw={D.sacks} ry={-0.5} />
-    <Card p={[-4.6, 0, 3.9]} h={0.9} draw={D.sacks2} ry={0.6} flip />
-    <Card p={[-5.4, 0, 4.6]} h={1.72} draw={D.staffA} ry={0.7} sway={0.05} f={f} seed={2} />
+    <Table p={[2.9, 0, 2.6]} w={1.6} d={0.7} h={0.66} col="#7a5230" /><group position={[2.9, 0.66, 2.6]}><Merged id="kitchenPlates" build={plates} /></group>
+    <Crates p={[4.6, 0, 3.4]} ry={-0.5} goods="cabbage" /><Crates p={[-6.0, 0, 1.6]} ry={0.4} goods="carrot" seed={3} />
     {/* pendant lamp: the practical light the interior rig is centred on */}
     <group position={[0, 4.4, 7.2]}>
       <mesh geometry={cyl} material={MAT.woodDark} position={[0, -0.6, 0]} scale={[0.03, 1.1, 0.03]} />
@@ -608,14 +604,17 @@ const StreetLamp: React.FC<{p: V3}> = ({p}) => (
   </group>
 );
 
-/** night street outside the manor gate: cobbles, the painted street Ring, cypress cards, two lamps */
+/** night street outside the manor: cobbles, old town houses with lit windows, the iron gate with the big house behind it, cypresses, two lamps */
 const Street: React.FC<{f: number}> = ({f}) => (
   <group>
     <mesh geometry={box} material={MAT.cobble} position={[0, -0.06, 6]} scale={[30, 0.12, 24]} receiveShadow />
-    <Ring c={[0, 0, 8]} r={16} h={9} y0={-0.05} a0={-1.25} a1={1.25} draw={D.night} repeat={1} />
-    <Card p={[-5.2, 0, 2.5]} h={3.2} draw={D.treeA} ry={0.3} sway={0.03} f={f} seed={4} />
-    <Card p={[5.6, 0, 3.0]} h={3.0} draw={D.treeB} ry={-0.3} sway={0.03} f={f} seed={6} />
-    <Card p={[-7.8, 0, 4.6]} h={2.6} draw={D.treeB} ry={0.6} sway={0.03} f={f} seed={8} />
+    <SkyDome kind="night" /><FarGround col="#4a4658" pattern="paving" /><mesh geometry={sph} material={MAT.moon} position={[34, 62, -150]} scale={13} />
+    <Merged id="kerbs" build={(b) => { b.box('#6a6678', [0, 0.05, -2.6], [80, 0.14, 3], undefined, 'pat:paving'); }} />
+    <Row p={[0, 0, -4.2]} of="townhouse" x0={-40} x1={40} skip={[-3.1, 3.1]} gap={0.15} night seed={7} cast={false} pal={{walls: ['#5a4a62', '#4a5870', '#64485a', '#465268'], roofs: ['#3a3648']}} />
+    <Row p={[0, 0, 26]} ry={Math.PI} of="townhouse" x0={-36} x1={36} gap={0.15} night seed={9} cast={false} pal={{walls: ['#5a4a62', '#4a5870', '#64485a', '#465268'], roofs: ['#3a3648']}} />
+    <Gate p={[0, 0, -4.0]} w={3.6} h={2.6} /><Merged id="manorHouse" cast={false} build={(b) => b.at([0, 0, -17], 0, () => buildTownHouse(b, {w: 12, d: 7, floors: 3, wall: '#5a5a74', roof: '#343248', night: true, seed: 4}))} />
+    <Grove r0={18} r1={30} n={26} a0={-1.4} a1={1.4} night seed={6} />
+    <Cypress p={[-5.2, 0, -1.8]} h={3.4} leaf="#2f4a3a" /><Cypress p={[5.0, 0, -1.9]} h={3.1} leaf="#36523e" /><Cypress p={[-9.4, 0, -1.8]} h={3.0} leaf="#36523e" /><Cypress p={[9.8, 0, -1.8]} h={3.3} leaf="#2f4a3a" />
     <StreetLamp p={[1.6, 0, 5.6]} />
     <StreetLamp p={[-4.2, 0, 4.0]} />
   </group>
@@ -645,14 +644,15 @@ const GrandClock: React.FC<{c: NonNullable<ManorProps['grandClock']>; f: number}
   );
 };
 
-/** night museum, East Gallery: slate hall Ring, exhibits on cards, teapot vitrine, armour, exhibit board, toilet corridor */
+/** night museum, East Gallery: slate hall, busts and vases behind ropes, teapot vitrine, armour, exhibit board, toilet corridor */
 const Gallery: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
   <group>
     <mesh geometry={box} material={MAT.floor} position={[0, -0.06, 6]} scale={[26, 0.12, 22]} receiveShadow />
-    <Ring c={[0, 0, 7]} r={11} h={8} y0={-0.02} a0={-1.32} a1={1.32} draw={D4.gallery} repeat={2} />
-    <Card p={[-6.2, 0, 1.8]} h={2.0} draw={D4.propsA} ry={0.55} />
-    <Card p={[0.2, 0, -1.2]} h={1.9} draw={D4.propsB} ry={0} />
-    <Card p={[6.6, 0, 4.2]} h={2.0} draw={D4.propsA} ry={-0.7} flip />
+    <GrandRoom c={MUSEUM} back={[-5.2, -1.3, 2.6]} pics={[[-7.4, 1], [-3.25, 0], [0.65, 1]]} />
+    <Pedestal p={[-3.25, 0, -1.0]} h={0.95} /><Pedestal p={[0.65, 0, -1.0]} h={0.95} on="vase" col="#2f6f73" /><Pedestal p={[-7.3, 0, -0.9]} h={1} on="vase" />
+    <Rope p={[-3.25, 0, -0.25]} w={2} posts={2} /><Rope p={[0.65, 0, -0.25]} w={2} posts={2} />
+    {[1.2, 4.0].map((z, i) => <React.Fragment key={z}><Pedestal p={[-8.0, 0, z]} ry={Math.PI / 2} h={1} on={i ? 'bust' : 'vase'} col="#d8b040" /><Rope p={[-7.3, 0, z]} ry={Math.PI / 2} w={2} posts={2} /></React.Fragment>)}
+    <Pedestal p={[7.9, 0, 5.6]} ry={-Math.PI / 2} h={1} /><Rope p={[7.2, 0, 5.6]} ry={Math.PI / 2} w={2} posts={2} />
     <Chandelier f={f} sway={0.1} />
     <Vitrine glow={m.teapot?.glow ?? 1} f={f} teapot />
     <Armour a={m.armour ?? {}} f={f} />
@@ -662,13 +662,15 @@ const Gallery: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
   </group>
 );
 
-/** afternoon café across from the museum: pavement, painted street Ring with the museum facade, the table and chairs */
-const Cafe: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
+/** afternoon café across from the museum: pavement, a street of old houses with the museum in the middle, the table and chairs */
+const Cafe: React.FC<{m: ManorProps; f: number; mood: number}> = ({m, f, mood}) => (
   <group>
     <mesh geometry={box} material={MAT.pave} position={[0, -0.06, 6]} scale={[30, 0.12, 24]} receiveShadow />
-    <Ring c={[0, 0, 8]} r={15} h={9} y0={-0.05} a0={-1.25} a1={1.25} draw={D4.street} repeat={1} />
-    <Card p={[-5.0, 0, 3.0]} h={3.0} draw={D4.treeA} ry={0.3} sway={0.03} f={f} seed={4} />
-    <Card p={[5.4, 0, 3.4]} h={2.6} draw={D4.treeB} ry={-0.3} sway={0.03} f={f} seed={6} />
+    <SkyDome kind={mood > 0.5 ? 'night' : 'golden'} mood={mood} /><FarGround col="#c8b896" pattern="paving" />{mood < 0.5 && <Clouds col="#ffe4cc" belly="#d8a8a8" />}
+    <Merged id="cafeStreet" build={(b) => { b.box('#8a7a74', [0, -0.02, -3.5], [90, 0.08, 2.8], undefined, 'pat:plaster'); for (const z of [-2.0, -5.0]) b.box('#e0d4bc', [0, 0.03, z], [90, 0.16, 0.24]); }} />
+    <Row p={[0, 0, -5.8]} of="townhouse" x0={-44} x1={44} skip={[-7.6, 7.6]} gap={0.12} seed={2} night={mood > 0.5} cast={false} /><Museum p={[0, 0, -8]} w={13} sign="MUSEUM KOTA" cast={false} />
+    <Row p={[0, 0, 26]} ry={Math.PI} of="townhouse" x0={-36} x1={36} gap={0.12} seed={5} night={mood > 0.5} cast={false} />
+    <Grove r0={24} r1={36} n={22} a0={-1.5} a1={1.5} seed={6} /><Cypress p={[-5.4, 0, -0.9]} h={3.2} leaf="#4f7a3a" /><Tree p={[5.8, 0, -1.0]} h={3.4} leaf="#7a9a4a" /><Cypress p={[10.5, 0, -0.9]} h={3} leaf="#4f7a3a" /><Tree p={[-11, 0, -1]} h={3.8} leaf="#7a9a4a" />
     <CafeTable c={m.cafe ?? {}} />
     {/* chairs sit behind the table (the cast stands at it, like the dining table) and at a second table for the regulars */}
     <CafeChair p={[-0.75, 0, 6.3]} ry={0.4} />
@@ -682,24 +684,21 @@ const Cafe: React.FC<{m: ManorProps; f: number}> = ({m, f}) => (
 const Hall: React.FC<{f: number}> = ({f}) => (
   <group>
     <mesh geometry={box} material={MAT.floor} position={[0, -0.06, 6]} scale={[26, 0.12, 22]} receiveShadow />
-    <Ring c={[0, 0, 7]} r={11} h={8} y0={-0.02} a0={-1.32} a1={1.32} draw={D.hall} repeat={2} />
-    <Card p={[-6.5, 0, 0.6]} h={2.7} draw={D.hearth} ry={0.55} />
-    <Card p={[-5.7, 0, 2.4]} h={1.75} draw={D.staffA} ry={0.5} sway={0.08} f={f} seed={1} />
-    <Card p={[6.1, 0, 3.2]} h={1.8} draw={D.staffB} ry={-0.55} flip sway={0.08} f={f} seed={3} />
+    <GrandHall />
     <Chandelier f={f} sway={0.25} />
     <Vitrine glow={1} f={f} />
     <DoubleDoor open={0} />
   </group>
 );
 
-export const ManorSet: React.FC<{m: ManorProps; f: number; tod: Tod; mood: number}> = ({m, f}) => (
+export const ManorSet: React.FC<{m: ManorProps; f: number; tod: Tod; mood: number}> = ({m, f, mood}) => (
   <group>
     {m.scene === 'dining' && <Dining m={m} f={f} />}
     {m.scene === 'kitchen' && <Kitchen m={m} f={f} />}
     {m.scene === 'hall' && <Hall f={f} />}
     {m.scene === 'street' && <Street f={f} />}
     {m.scene === 'gallery' && <Gallery m={m} f={f} />}
-    {m.scene === 'cafe' && <Cafe m={m} f={f} />}
+    {m.scene === 'cafe' && <Cafe m={m} f={f} mood={mood} />}
     {m.torch && <Torch t={m.torch} />}
     {m.thermos && <Thermos t={m.thermos} f={f} />}
     {m.bubbles?.map((b) => <Bubble key={b.text} {...b} />)}

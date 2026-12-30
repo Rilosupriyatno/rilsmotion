@@ -101,6 +101,7 @@ All take `view: 'side' | 'front'`, `dir`, `tempo`, `freeze` (frames held), `reco
   Two names exist in both files (`beamMove`, `stretchPunch`; also `powerUp`): look at the import path.
 - Frame the ground a move covers with a `prop:` box, or the stretched arm and the end of a dash leave the picture (warning `move`).
 - Warning `move` "... goes into": a hand of a posed person is inside a box of `SOLIDS` (solids.ts) for 3 frames or more. Use `target`, or step back.
+  A door that gives way: `during({to: HIT_FRAME}, ...LEAF)` in solids.ts takes the box away from that frame on, and `target: faceOf(LEAF, AT, 1.1)` puts the fists on the same box (both from `check/solid.ts`; gates.md).
 
 ## Pose fields for power moves
 `LabPose` also has `stL` / `stR` (arm length), `fist` / `fistL` (hand size), `front` (right arm over the head, fist drawn with knuckles), `seal` (both hands as one

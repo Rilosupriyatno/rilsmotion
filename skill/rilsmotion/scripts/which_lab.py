@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 BASE_ACTS = ['demo_short', '_template', '_lineup']          # gated after every engine change
-SHOWCASES = ['_cameralab', '_effectlab', '_movelab']
+SHOWCASES = ['_cameralab', '_effectlab', '_movelab', '_assets']
 PLAIN = """labs off = plain engine: the same stills with --props='{"looklab":false,"motionlab":false}' before and after"""
 GOLDEN = 'python3 src/engine/tools/golden.py render, then compare (when golden frames are approved)'
 C, E, S, D = 'src/engine/check/', 'src/engine/', 'skill/rilsmotion/', 'src/engine/tools/'
@@ -22,14 +22,14 @@ LABS = {
                      SHOWCASES, ['stills of _lineup: front 30, side 90, back 150', 'chars/ and chars_full/ are twins: make the same change in both']),
     'motionlab': ([E + 'lab/motion/', E + 'fx/'], SHOWCASES, [PLAIN]),
     'cameralab': ([E + 'camera/', E + 'lab/camera/', C + 'check_camlab'], SHOWCASES, [PLAIN]),
-    'kitlab': ([E + 'kits/'], SHOWCASES, ['stills of every act that uses the kit; flicker.py on a render (z-fighting)']),
+    'kitlab': ([E + 'kits/', D + 'catalogue.py'], SHOWCASES, ['stills of every act that uses the kit; flicker.py on a render (z-fighting)', 'a changed or new asset: python3 src/engine/tools/catalogue.py']),
     'looklab': ([E + 'look/', E + 'lab/look/'], SHOWCASES, [PLAIN, 'look_check.py and flicker.py on a render', GOLDEN]),
     'effectlab': ([E + 'lab/effect/', C + 'check_effect'], ['_effectlab', '_movelab'], []),
     'soundlab': ([E + 'lab/sound/', D + 'tts.py', D + 'sound.py', D + 'sfx_lib.json', D + 'power_cues.ts', D + 'fw_transcribe.py'], ['_effectlab'],
                  ['python3 src/engine/tools/sound.py demo_short out/demo_sound, and _effectlab out/effectlab_sound (power sounds); the user judges by ear']),
     'scriptlab': ([C + 'check_script', C + 'script_words.json', S + 'references/script.md'], [],
                   ['npx tsx src/engine/check/check_script.ts src/videos/demo_short/script_marked.txt']),
-    'qualitylab': ([C, D + 'golden.py', D + 'look_check.py', D + 'flicker.py', D + 'sheet.py', S + 'references/gates.md', 'references/'], SHOWCASES,
+    'qualitylab': ([C, E + 'core/solids', D + 'golden.py', D + 'look_check.py', D + 'flicker.py', D + 'sheet.py', S + 'references/gates.md', 'references/'], SHOWCASES,
                    ['a changed gate: show that it still fails on a bad case', 'a changed render check: run it on a finished render']),
     'engine': ([E, 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'package.json', 'package-lock.json', 'tsconfig.json', 'remotion.config.ts'],
                SHOWCASES, [PLAIN]),

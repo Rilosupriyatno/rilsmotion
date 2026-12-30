@@ -1,9 +1,10 @@
-// The 1930s downtown block: parametric storefronts on both sides, towers, painted sky, street surfaces + furniture.
+// The 1930s downtown block: parametric storefronts on both sides, towers, a city and clouds behind them, street surfaces + furniture.
 // All static geometry is merged into a handful of meshes (one per material) and built once; layout lives in townData.ts.
 import React, {useMemo} from 'react';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import {LOOK_SKY, LOOK_RAMP as ramp, lookColor, lookToon, lookHex, LOOK_PREM, X, lookPal, type Tod} from '../../look/look';   // LOOK
+import {LOOK_RAMP as ramp, lookColor, lookToon, lookHex, LOOK_PREM, lookPal, type Tod} from '../../look/look';   // LOOK
+import {Clouds, SkyDome, Skyline} from '../assets';
 import {drawBrick, drawAsphalt, drawSidewalk} from '../../look/draw';
 import {UNITS, Unit, unitH, GF, FLH, DEPTH, NEAR_Z, FAR_Z, CURB_N, CURB_F, TOWERS, LAMPS_N, LAMPS_F, CLOCK, HYDRANTS, MAILBOX, BINS} from './townData';
 
@@ -77,19 +78,6 @@ function paintTower() {   // one window bay (3 m x 3.4 m) on a light wall; tinte
   g.fillStyle = '#d8d0c4'; g.fillRect(0, 236, 256, 20); const gr = g.createLinearGradient(0, 50, 0, 200); gr.addColorStop(0, '#8fb0d8'); gr.addColorStop(1, '#3a4a68'); g.fillStyle = gr; g.fillRect(70, 50, 116, 150);
   g.fillStyle = '#f4efe6'; g.fillRect(64, 200, 128, 10); g.fillRect(124, 50, 8, 150); g.fillStyle = 'rgba(255,255,255,.25)'; g.fillRect(140, 50, 18, 150); return tex(c, true);
 }
-function paintSky(SK: (typeof LOOK_SKY)['day']) {
-  const c = cv(2048, 512), g = c.getContext('2d')!, rnd = R(5), gr = g.createLinearGradient(0, 0, 0, 512);
-  SK.stops.forEach(([k, c]) => gr.addColorStop(k, c)); g.fillStyle = gr; g.fillRect(0, 0, 2048, 512);   // LOOK sky
-  if (SK.glow) { const gl = g.createLinearGradient(0, 512 * (SK.glow[0] - 0.22), 0, 512 * (SK.glow[0] + 0.06)); gl.addColorStop(0, 'rgba(0,0,0,0)'); gl.addColorStop(0.8, SK.glow[1]); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(0, 0, 2048, 512); }
-  for (let i = 0; i < 22; i++) { const x = rnd() * 2048, y = 40 + rnd() * 200, s = 0.6 + rnd() * 1.2; g.fillStyle = SK.cloud;
-    for (let k = 0; k < 6; k++) { g.beginPath(); g.ellipse(x + k * 34 * s, y - Math.sin(k / 5 * Math.PI) * 18 * s, 44 * s, 26 * s, 0, 0, 7); g.fill(); } g.fillStyle = SK.cloudShade; g.fillRect(x - 40 * s, y + 8 * s, 240 * s, 10 * s); }
-  // distant skyline: two hazy layers (Colour v2: denser blue haze colours, LOOK_SKY.skyline)
-  const layers: [number, number, string][] = [[0.5, 300, SK.skyline[0]], [1, 360, SK.skyline[1]]];
-  for (const [a, top, col] of layers) { let x = 0; g.fillStyle = col;
-    while (x < 2048) { const w = 30 + rnd() * 70, h = (40 + rnd() * 120) * a + (rnd() < 0.12 ? 90 : 0); g.fillRect(x, top + 120 - h, w, 512); if (rnd() < 0.3) g.fillRect(x + w * 0.4, top + 120 - h - 30, w * 0.2, 30); x += w + rnd() * 6; } }
-  return tex(c, true);
-}
-
 // ---------------- geometry builder ----------------
 type Bucket = THREE.BufferGeometry[];
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
@@ -206,16 +194,11 @@ export const Town: React.FC<{tod?: Tod}> = ({tod = 'day'}) => {
     for (const [k, list] of Object.entries(b.B)) { const geo = mergeGeometries(list.map((g) => { g.deleteAttribute('uv1'); return g; }))!; const m = new THREE.Mesh(geo, MATS[k]);
       m.castShadow = !['walk', 'street', 'glassA', 'sign', 'lamp'].concat(['tower']).includes(k);   // COLOUR v2: towers = hazy skyline, cast no shadow (a low golden sun would blanket the street)
       m.receiveShadow = !['glassA', 'lamp'].includes(k); m.frustumCulled = false; out.push(m); }
-    // COLOUR v2: one painted sky per time of day (day blue / golden lavender-peach), swapped per frame; X('skydbg') paints the sky magenta (sky-share measurement)
-    const skyT = {day: paintSky(LOOK_SKY.day), golden: paintSky(LOOK_SKY.golden)}; skyT.day.repeat.set(2, 1); skyT.golden?.repeat.set(2, 1);
-    const sky = new THREE.Mesh(new THREE.CylinderGeometry(190, 190, 150, 48, 1, true), new THREE.MeshBasicMaterial({map: X('skydbg') ? null : skyT.day, color: X('skydbg') ? '#ff00ff' : '#ffffff', side: THREE.BackSide, fog: false}));
-    sky.position.set(0, 55, 10); out.push(sky);
-    const cap = new THREE.Mesh(new THREE.CircleGeometry(190, 32), new THREE.MeshBasicMaterial({color: X('skydbg') ? '#ff00ff' : LOOK_SKY.day.cap, side: THREE.DoubleSide, fog: false})); cap.rotation.x = Math.PI / 2; cap.position.set(0, 130, 10); out.push(cap);
-    return {out, sky, cap, skyT};
+    return {out};
   }, []);
-  if (!X('skydbg')) { const gold = tod === 'golden' && meshes.skyT.golden; const sm = meshes.sky.material as THREE.MeshBasicMaterial, cm = meshes.cap.material as THREE.MeshBasicMaterial;
-    const want = gold ? meshes.skyT.golden! : meshes.skyT.day; if (sm.map !== want) { sm.map = want; sm.needsUpdate = true; } cm.color.set(gold ? LOOK_SKY.golden.cap : LOOK_SKY.day.cap); }
-  return <group>{meshes.out.map((o, i) => <primitive key={i} object={o} />)}</group>;
+  // the sky is air colour only; clouds and the hazy city behind the towers are 3D
+  return <group>{meshes.out.map((o, i) => <primitive key={i} object={o} />)}<SkyDome kind={tod} p={[0, 0, 10]} /><Skyline r0={78} r1={125} n={60} h={[14, 38]} seed={5} />
+    <Clouds r={150} n={20} y={[34, 80]} w={[20, 42]} seed={5} {...(tod === 'golden' ? {col: '#ffdcc4', belly: '#c89aa8'} : {})} /></group>;
 };
 
 // street clock faces + hands (hours as a float, 0..12)

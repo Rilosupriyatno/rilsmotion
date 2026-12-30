@@ -16,7 +16,7 @@ The report starts with `TO FIX` and `TO LOOK AT`: the kinds and shots. Then ever
 | CROP / OCCL / FGBLOCK | the subject's face cut, hidden, or covered by somebody in front |
 | STILL / STIFF | one hold > 20 s; > 30 % of framed time in holds > 8 s |
 | TINY / PROP | subject under 15 % (9:16) / 10 % (16:9) of the frame height for 1 s; a KEY_PROP that never reads |
-| CARD / DEPTH / CROWD | the flat rig seen too steeply; 2D cards near the lens; painted people big enough to read as people (rule below) |
+| CARD / DEPTH / CROWD | the flat rig seen too steeply; painted 2D cards near the lens; painted people big enough to read as people (rule below) |
 | EXTRA | an extra without a story reason; too many for the shot, too big, in front of the cast, in the path of an effect, brighter than the hero, appearing or vanishing inside a take (`extras.md`) |
 | ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names and your own VERBS / NOUNS rows in `cast.ts`); people he speaks of (PEOPLE, DOES) are not there or do something else |
 | FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
@@ -46,16 +46,31 @@ export const KEY_PROPS = [{name: 'score board', shot: 'final', min: 0.25}];
 | `OWN_SUPPORTS` | SEAT, FLOAT, and FLOOR (people on a stage or a step); added to the kit's surfaces, unlike `SUPPORTS`, which replaces them |
 
 **A building or a wall of your own** goes into `SOLIDS` (hides faces, the camera stays out, hands stop at it) and `LOGIC_SOLIDS` (nobody walks through, no extra is placed in it), every one of them, not only the one the story plays at.
-They are boxes along the axes; one that stands at an angle: `turnedBox('shop', [x, z], [width, depth], ry)` from `src/engine/check/solid.ts` (the same `ry` as the mesh; a wall with a door = two). They count for the whole act: a building that is only there in one beat must stay out, look at that beat yourself.
+They are boxes along the axes; one that stands at an angle: `turnedBox('shop', [x, z], [width, depth], ry)` from `src/engine/check/solid.ts` (the same `ry` as the mesh; a wall with a door = two). They count for the whole act, unless you give them a time:
+
+**A solid that is only there for a while** (a door until it opens, a crate that lands, a car of one beat): `during(when, ...boxes)` from the same file. `when` = `{from, to}` in story frames
+(`to` not included), `{shots: ['<shot>']}`, both, or a function `(f) => boolean`.
+```ts
+import {during, surfacesOf, type Solid} from '../../engine/check/solid';
+export const LEAF: Solid[] = [[1.2, 1.3, 0, 2, 4, 6, 'door']], OPEN = S('knock') + 40;   // S from core/clock. Frames and boxes the stage needs too go in a file of their own, not in stage.ts
+export const SOLIDS = [...WALLS, ...during({to: OPEN}, ...LEAF)], LOGIC_SOLIDS = SOLIDS;
+export const OWN_SUPPORTS: OwnSupports = () => surfacesOf(...during({to: OPEN}, ...LEAF));   // only if things hang on it or lie on top (FLOAT)
+```
+LOGIC, OCCL, CAMIN, the hand in a solid (`move`), FLOAT, `plan.ts` and the placing of extras all see it only then. The blow on it: `punchCombo(HERO, AT, f0, {target: faceOf(LEAF, AT, 1.1)})` (`faceOf`: same file).
+Extras stand still for a whole take, so they keep clear of everything that is there at any moment of it. A misspelt shot name stops the gates.
 
 That the narrator's word shows the prop (SCRIPT) is a row in `NOUNS` in `cast.ts`: `{say: 'plate', what: 'the plate', need: (st) => !!st.plate}`.
 Not checked: whether it looks right, or whether a hand really closes round it. Look at a still.
 
 CROWD: other people are rigs (`kotaExtras`), never painted rows. A painted row fails when one of its people stands inside the frame at 7.5 % of the frame
-height or more (9:16; 5 % in 16:9, half the TINY size) for 10 frames of a shot. Smaller is skyline and allowed; so are the figures painted into a `Ring` backdrop.
-Fix: `kota: {scene: 'gang', crowd: 'rig'}`: no painted rows, and nobody else either. If the story needs people, add extras with a reason (`extras.md`). Without `crowd: 'rig'` the town scenes (`pasar`, `stasiun`, `gang`)
-still draw the painted rows, so approved acts keep their pixels: such an act gets one waiver per shot (`{key: '<shot>', kind: 'CROWD', why: 'approved before the
-gate counted'}`) with the user's OK. An act on your own kota kit (it exports `SUPPORTS`) is not measured unless solids.ts exports `CROWDS`, a function like `kotaCrowdCards`.
+height or more (9:16; 5 % in 16:9, half the TINY size) for 10 frames of a shot.
+Fix: take the row out. If the story needs people, add extras with a reason (`extras.md`); in kota with `crowd: 'rig'`. An act approved with painted rows of its own gets one waiver per shot
+(`{key: '<shot>', kind: 'CROWD', why: 'approved before the gate counted'}`) with the user's OK. An act on your own kota kit (it exports `SUPPORTS`) is not measured unless solids.ts exports `CROWDS`, a function like `kotaCrowdCards`.
+
+Sets are 3D. The engine's kits have no painted rows and no painted cards, so CROWD and DEPTH only speak about art of your own (`crowds`, `cards` in its `surfaces.ts`).
+Warning `cast`: a row of `cast.ts` has an id with upper-case letters or signs (older casts). The full look finds faces by the id and leaves that one without its face light: rename the id.
+
+Warning `flat2d`: the act or a kit of yours still imports `Card` or `Ring` from `layer2d`. It works, but it shows: build it from `src/engine/kits/assets` (README of the kits, "Assets").
 
 Warnings (EDGE and others) don't fail, but look at them. PACE warns about words/s, a late first word, long silences and slow camera changes
 (numbers and reasons: craft.md, Pace), and about the script (below). When a review finds a new kind of flaw, add a lexicon row in `cast.ts`; a new gate is an engine change (report it to rilsmotion).

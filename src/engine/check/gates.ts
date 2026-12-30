@@ -24,10 +24,12 @@
 //   EXTRA     extras without a story reason, too many, too big, in front of the cast, in the path of an effect, brighter than the hero (check_extras.ts)
 //   STYLE     locked look/motion code (ink, skeleton, hero, expressions, part painters, poses + acts, look pipeline, 2D layer)
 //             differs from references/style_lock.json
-//   DEPTH     a 2D card (a kit's `cards`, kits/registry.ts) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
+//   DEPTH     a 2D card (a kit's `cards`, kits/registry.ts) on screen within 8 m of the camera for >= 15 frames. The engine's kits have none: sets are 3D
 //   ACTION SCRIPT SAFE MOTION FLICKER PULSE: see check_story.ts (narration <-> picture, collisions, flicker, PULSE)
 // The report: what to fix first, then every flaw once (kind, key, frames), the longest first; more than 5 warnings of a kind are summed up. GATES_ALL=1 = all of them.
-// Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, PACE (check_story.ts), effect (a face covered or washed out by an effect)
+// Soft warnings (printed, never block): EDGE, OFFC, SIZE, HANDS, FEET, HEADROOM, CAPT, PACE (check_story.ts), effect (a face covered or washed out by an effect),
+//   cast (an id with upper-case letters: no face light in the full look),
+//   flat2d (the set is still built with the painted cards of layer2d: check_flat2d.ts)
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
@@ -42,12 +44,13 @@ import {FORMAT} from '@story/format';
 import {bubble} from '../kits/layer2d/paint2d';
 import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
-import {liveLookIssues} from './check_livelook';
+import {castIdIssues, liveLookIssues} from './check_livelook';
 import {camLabIssues} from './check_camlab';
 import {effectIssues, handIssues, silentHits} from './check_effect';
+import {flat2dIssues} from './check_flat2d';
 import {extraIssues} from './check_extras';
 import {kitsOn} from '../kits';
-import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn} from './own';
+import {hasOwnProps, hasOwnSupports, ownProps, ownSupports, standsOn, there} from './own';
 
 const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'CAMLAB', 'EFFECT', 'MOVE', 'MISS'];
 type G = {kind: string; key: string; f: number; msg: string};
@@ -72,11 +75,11 @@ const _r = new THREE.Vector3(), _u = new THREE.Vector3();
 for (let fr = 0; fr < TOTAL; fr++) {
   const rt = fr / 30, f = storyF(rt), st = stage(f), vel = velocities(f, st), c = camAt(rt); applyCam(cam, c);
   cam.updateMatrixWorld(); _r.setFromMatrixColumn(cam.matrixWorld, 0); _u.setFromMatrixColumn(cam.matrixWorld, 1);
-  const kits = kitsOn(st); if (!kits.length) noKit.add(c.shot);
+  const kits = kitsOn(st); if (!kits.some(({kit}) => !kit.partial)) noKit.add(c.shot);
   // DEPTH: 2D cards near the lens
   for (const cd of kits.flatMap(({kit, k}) => kit.cards?.(k) ?? [])) {
     const ctr = new THREE.Vector3(cd.p[0], cd.p[1] + cd.h / 2, cd.p[2]), v = ndc(ctr), d = ctr.distanceTo(c.p);
-    if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && d < 8) push(depthHits, {kind: 'DEPTH', key: c.key, f: fr, msg: `2D card '${cd.draw}' only ${d.toFixed(1)} m from the camera (min 8): make it 3D or move it back`});
+    if (v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1 && d < 8) push(depthHits, {kind: 'DEPTH', key: c.key, f: fr, msg: `2D card '${cd.draw}' only ${d.toFixed(1)} m from the camera (min 8): make it 3D (kits/assets)`});
   }
   // CARD: the camera's elevation over each framed person's head
   if (!c.setup.tinyOk) for (const who of framedWho(c.setup.sub)) {
@@ -120,7 +123,7 @@ for (let fr = 0; fr < TOTAL; fr++) {
   }
   const mine = ownSupports(st, f);
   st.people.forEach((p, i) => {
-    const step = standsOn(mine, p.p) || (!!p.extra && kits.some(({kit, k}) => standsOn(kit.supports?.(k) ?? [], p.p)));   // an extra on the pavement stands on something the kit knows
+    const step = standsOn(mine, p.p) || (!!p.extra && kits.some(({kit, k}) => standsOn(there(kit.supports?.(k, st) ?? [], f), p.p)));   // an extra on the pavement stands on something the kit knows
     if (!p.inCar && !p.sit && !p.lift && !step && Math.abs(p.p[1]) > 0.02) out.push({kind: 'FLOOR', key: c.key, f: fr, msg: `${p.who} ${p.p[1] > 0 ? 'floating' : 'sunk'} y=${p.p[1].toFixed(2)}`});
     if (p.bg && Math.abs(p.p[0] - c.p.x) > 32) return;
     const q = charPts(p, f, c.p, vel[i]);
@@ -146,6 +149,8 @@ for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, backgroun
 for (const i of camLabIssues()) out.push(i);   // CAMLAB: experimental camera options (check_camlab.ts)
 for (const i of [...effectIssues(), ...handIssues(), ...silentHits()]) out.push(i);   // EFFECT: experimental effects (check_effect.ts)
 for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
+for (const i of flat2dIssues()) out.push(i);   // warning: painted 2D cards in the set (check_flat2d.ts)
+for (const i of castIdIssues()) out.push(i);   // warning: ids the face light cannot read (check_livelook.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
 
 // ---- framing (every 2nd real frame) ----
