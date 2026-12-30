@@ -185,12 +185,12 @@ export function storyIssues(): Issue[] {
       if (!rests(sup, p[0], p[2], p[1] - below) && !held(people, p[0], p[1], p[2]) && !tied) hit(floatHits, `${shot}|${name}`, fr);
     }
     for (const p of people) {
-      if (p.sit && (kits.some(({kit}) => kit.supports) || hasOwnSupports)) {
+      if (p.sit && (kits.some(({kit}) => kit.supports && !kit.partial) || hasOwnSupports)) {
         const hip = p.p[1] + SIT_HIP * ((LOOKS as any)[p.who]?.scale ?? 1);
         const ok = sup.some((u) => u.kind === 'seat' && p.p[0] >= u.x[0] && p.p[0] <= u.x[1] && p.p[2] >= u.z[0] && p.p[2] <= u.z[1] + 0.3 && Math.abs(hip - u.y) < 0.06);
         if (!ok) hit(seatHits, `${shot}|${p.who}`, fr);
       }
-      if (kits.length && p.lift === 'air' && !kits.some(({kit, k}) => kit.carries?.(k)) && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
+      if (kits.some(({kit}) => !kit.partial) && p.lift === 'air' && !kits.some(({kit, k}) => kit.carries?.(k)) && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
     }
   }
   // ---- CROWD: painted people big enough to read as people

@@ -71,7 +71,7 @@ const _r = new THREE.Vector3(), _u = new THREE.Vector3();
 for (let fr = 0; fr < TOTAL; fr++) {
   const rt = fr / 30, f = storyF(rt), st = stage(f), vel = velocities(f, st), c = camAt(rt); applyCam(cam, c);
   cam.updateMatrixWorld(); _r.setFromMatrixColumn(cam.matrixWorld, 0); _u.setFromMatrixColumn(cam.matrixWorld, 1);
-  const kits = kitsOn(st); if (!kits.length) noKit.add(c.shot);
+  const kits = kitsOn(st); if (!kits.some(({kit}) => !kit.partial)) noKit.add(c.shot);
   // DEPTH: 2D cards near the lens
   for (const cd of kits.flatMap(({kit, k}) => kit.cards?.(k) ?? [])) {
     const ctr = new THREE.Vector3(cd.p[0], cd.p[1] + cd.h / 2, cd.p[2]), v = ndc(ctr), d = ctr.distanceTo(c.p);

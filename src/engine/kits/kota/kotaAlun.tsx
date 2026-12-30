@@ -1,16 +1,15 @@
 // ENGINE kit "kota": New Year's Eve sets: the town square at night ('alun'), a street-food stall ('warung'), the top of the
-// clock tower ('menara'), and the fireworks themselves (Fireworks, any scene). Near = 3D, far = 2D: every
-// thing the camera gets close to is a mesh; only the city and the far crowd are painted on the Ring.
+// clock tower ('menara'), and the fireworks themselves (Fireworks, any scene). Everything is 3D; the city around comes from the
+// asset library (../assets).
 //   alun:   paving, the committee stage with its banner, the 3D clock tower at the back, lamp posts, string lights, rows of
-//           mortar tubes, a table of shells; the far crowd + city skyline painted on the Ring
+//           mortar tubes, a table of shells; shops and the city around the square
 //   warung: the food cart and bench, a stove whose flame takes a colour (flame: 'plain' | 'yellow' | 'green'), jars
-//   menara: the tower top deck with the big clock face, the bell, three labelled sacks; the square far below (Ring)
+//   menara: the tower top deck with the big clock face, the bell, three labelled sacks; the city far below
 import React from 'react';
 import * as THREE from 'three';
 import {lookToon} from '../../look/look';
 import type {V3} from '../../core/clock';
-import {Ring} from '../layer2d/layer2d';
-import * as P2 from '../layer2d/paint2d';
+import {FarGround, Merged, Row, SkyDome, Skyline, StreetLamp, type Build, rng} from '../assets';
 
 export type AlunScene = 'alun' | 'warung' | 'menara';
 export type FireworkP = {p: V3; t: number; col?: 'white' | 'red' | 'green' | 'gold' | 'blue' | 'mixed'; shape?: 'ball' | 'heart'; s?: number};
@@ -50,13 +49,8 @@ const MAT = (() => {
     spark: {white: new THREE.MeshBasicMaterial({color: '#e8e4dc'}), red: new THREE.MeshBasicMaterial({color: '#ff3a3a'}), green: new THREE.MeshBasicMaterial({color: '#3aff6a'}), gold: new THREE.MeshBasicMaterial({color: '#ffcc3a'}), blue: new THREE.MeshBasicMaterial({color: '#4a8aff'})} as Record<string, THREE.Material>,
   };
 })();
-/** the New Year's Eve night sky: a dome, deep navy at the top to violet at the horizon, with stars (seen above the Ring) */
-const SKY = (() => {
-  const tx = paint(1024, 512, (g) => { const gr = g.createLinearGradient(0, 0, 0, 512); gr.addColorStop(0, '#070a24'); gr.addColorStop(0.55, '#141a4a'); gr.addColorStop(1, '#3a2460'); g.fillStyle = gr; g.fillRect(0, 0, 1024, 512);
-    let s = 9; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,250,230,${0.4 + r() * 0.6})`; g.fillRect(r() * 1024, r() * 330, 2, 2); } });
-  return tx ? new THREE.MeshBasicMaterial({map: tx, side: THREE.BackSide, depthWrite: false}) : null;
-})();
-const NightSky = () => SKY ? <mesh geometry={sph} material={SKY} position={[0, 0, 4]} scale={140} renderOrder={-1} /> : null;
+/** the night sky with stars */
+const NightSky = () => <SkyDome kind="night" p={[0, 0, 4]} />;
 /** flame sprite texture: a teardrop with a white core, the flame colour, a fading tip */
 const flameSprites = new Map<string, THREE.SpriteMaterial>();
 const flameSprite = (kind: string) => {
@@ -69,7 +63,9 @@ const flameSprite = (kind: string) => {
   });
   m = new THREE.SpriteMaterial({map: tx, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending}); flameSprites.set(kind, m); return m;
 };
-const D = typeof document === 'undefined' ? null as any : {cityNight: P2.jakartaSkyline(7, true, ['SALE', 'DISKON', 'PROMO', '2027'])};
+const SIGNS = ['SALE', 'DISKON', 'PROMO', '2027'];
+/** street lamps seen from high up: dots of light along the streets */
+const lampsBelow = (b: Build) => { const r = rng(3); for (let i = -7; i <= 7; i++) for (let j = -7; j <= 7; j++) if (r() < 0.8) b.box('#d8a850', [i * 9 + (j % 2) * 2, -22.6, j * 9], [0.5, 0.5, 0.5], undefined, 'glow'); for (let i = -7; i <= 7; i += 2) { b.box('#3a3e58', [i * 9, -23.9, 0], [3, 0.1, 140]); b.box('#3a3e58', [0, -23.88, i * 9], [140, 0.1, 3]); } };
 
 /** the star grains of an opened shell: 30 grains, packed in three rings round the burst bag, or set in a ring / a heart */
 const GRAINS = 30;
@@ -117,11 +113,14 @@ export const Fireworks: React.FC<{list: FireworkP[]}> = ({list}) => (
   })}</group>
 );
 
-export const AlunSet: React.FC<{scene: AlunScene; a: AlunProps; f: number}> = ({scene, a, f}) => {
+export const AlunSet: React.FC<{scene: AlunScene; a: AlunProps; f: number; mood?: number}> = ({scene, a, f}) => {
   if (scene === 'alun') return <group>
     <NightSky />
     <mesh geometry={box} material={MAT.paving} position={[0, -0.06, 6]} scale={[44, 0.12, 30]} receiveShadow />
-    {D && <Ring c={[0, 0, 8]} r={22} h={13} y0={-0.05} a0={-1.35} a1={1.35} draw={D.cityNight} repeat={2} />}
+    <FarGround col="#4a4658" pattern="paving" />
+    <Row p={[0, 0, -15]} of="shop" x0={-34} x1={34} floors={[2, 3]} night seed={7} signs={['TOKO KAIN', 'KOPI', 'BUKU', 'KUE & ROTI']} cast={false} />
+    {[-1, 1].map((s) => <Row key={'r' + s} p={[s * 19, 0, 0]} ry={-s * Math.PI / 2} of="shop" x0={-14} x1={16} floors={[2, 3]} night seed={9 + s} signs={['ROTI', 'SEPATU', 'BUSANA']} cast={false} />)}
+    <Skyline r0={36} r1={76} n={50} night signs={SIGNS} monument={-0.3} seed={7} />
     <ClockTower p={[5.5, 0, -6]} clock={a.clock ?? 0} />
     {/* the committee stage */}
     <mesh geometry={box} material={MAT.stage} position={[-2.5, 0.4, -1.5]} scale={[6, 0.8, 3]} castShadow receiveShadow />
@@ -150,7 +149,10 @@ export const AlunSet: React.FC<{scene: AlunScene; a: AlunProps; f: number}> = ({
   if (scene === 'warung') return <group>
     <NightSky />
     <mesh geometry={box} material={MAT.paving} position={[0, -0.06, 6]} scale={[30, 0.12, 22]} receiveShadow />
-    {D && <Ring c={[0, 0, 8]} r={14} h={10} y0={-0.05} a0={-1.3} a1={1.3} draw={D.cityNight} repeat={1} />}
+    <FarGround col="#4a4658" pattern="paving" />
+    <Row p={[0, 0, -5.5]} of="shop" x0={-30} x1={30} floors={[2, 3]} night seed={11} signs={['KOPI', 'APOTEK', 'BUKU', 'JAHIT']} cast={false} />
+    <Skyline r0={34} r1={74} n={46} night signs={SIGNS} seed={7} />
+    {[-9, 9].map((x) => <StreetLamp key={x} p={[x, 0, -2.6]} />)}
     {/* the food cart: body, counter, roof, the stove with its flame, jars of salt and coins */}
     <mesh geometry={box} material={MAT.cart} position={[0, 0.5, 1.6]} scale={[2.6, 1.0, 1.0]} castShadow receiveShadow />
     <mesh geometry={box} material={MAT.wood} position={[0, 1.02, 1.6]} scale={[2.7, 0.06, 1.1]} receiveShadow />
@@ -170,11 +172,13 @@ export const AlunSet: React.FC<{scene: AlunScene; a: AlunProps; f: number}> = ({
     {[[-4, 0, 3], [4, 0, 3]].map((p, i) => <Lamp key={i} p={p as V3} />)}
     <StringLights a={[-1.5, 2.45, 2.25]} b={[1.5, 2.45, 2.25]} n={10} />
   </group>;
-  // menara: the tower top deck; the square far below is painted (Ring placed low)
+  // menara: the tower top deck; the city lies 24 m below
   return <group>
     <NightSky />
     <mesh geometry={box} material={MAT.deck} position={[0, -0.06, 3]} scale={[7, 0.12, 6]} receiveShadow />
-    {D && <Ring c={[0, -10, 4]} r={24} h={22} y0={-10} a0={-Math.PI} a1={Math.PI} draw={D.cityNight} repeat={3} />}
+    <FarGround col="#2a2c48" y={-24} /><Merged id="lampsBelow" build={lampsBelow} cast={false} />
+    <mesh geometry={box} material={MAT.tower} position={[0, -12.2, 3]} scale={[6.6, 24, 5.6]} />
+    <Skyline r0={24} r1={74} n={60} h={[12, 27]} y={-24} night signs={SIGNS} monument={0.35} seed={7} />
     {[[-3.5, 3], [3.5, 3]].map(([x, z], i) => <mesh key={i} geometry={box} material={MAT.rail} position={[x, 0.5, z]} scale={[0.1, 1.0, 6]} />)}
     {/* no rail on the camera side: the deck is open towards the lens (a cut-away), so nothing stands between the lens and the cast */}
     {/* low parapet at the back (the night city and sky stay in view), the clock face on its own pillar, the bell hung in a wooden yoke */}

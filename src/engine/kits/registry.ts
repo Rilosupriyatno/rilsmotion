@@ -21,6 +21,7 @@ export type Kit<K = any> = {
   cards?: (k: K) => SetCard[];            // DEPTH
   props?: (k: K) => KitProp[];            // FLOAT
   carries?: (k: K) => boolean;            // HANG: something in the set holds up people who are in the air (a balloon)
+  partial?: boolean;                      // it describes some pieces, not the set (the asset list): without another kit the shot still counts as NOT CHECKED
 };
 
 const KITS = new Map<string, Kit>();
