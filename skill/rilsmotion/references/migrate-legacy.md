@@ -45,7 +45,7 @@ New acts leave out both lines.
    engine: words go into `VERBS` / `NOUNS` in `cast.ts`, the rest you check by eye.
 4. Prove the rest of the STYLE lock (below), then ⏸ show the user the stills. `--approve` only for what is still listed as open, and only after their OK.
 5. Missing `AGENTS.md` rules or `video-profile.md`: take them from `scripts/AGENTS.template.md` and `profiles/TEMPLATE.md`. Both go in the project root
-   (the folder that holds `src/engine`), not at the top of the repo. An old profile: `fill_brief.py` lists the required keys it lacks.
+   (the folder that holds `src/engine`), not at the top of the repo. An old profile: `fill_brief.py` lists the required keys it lacks, and stops until it says where full renders run (ask the user).
 6. The run also brings the engine's showcase acts, when it has any (`src/videos/_*` besides `_template` and `_lineup`); they play with your cast.
 7. `SFX: public/sfx has N of M`: the engine's sound files are not in git. `python3 src/engine/tools/sound.py --sfx-lib` makes them (pipeline.md, Sound library).
 

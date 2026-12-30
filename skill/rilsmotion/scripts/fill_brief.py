@@ -9,7 +9,7 @@ subfolder that is the subfolder, not the top of the repo; a profile anywhere els
 `{{key}}` placeholders come from the profile (`key: value` lines, between `---` lines when present) and from KEY=VALUE arguments (arguments win);
 `{{skill_dir}}` is filled in automatically. `{{profile_notes}}` = a `profile_notes:` line plus the prose.
 Which keys a profile must have is defined by profiles/TEMPLATE.md: a missing REQUIRED key is an error, a missing OPTIONAL one gets the template's
-value (render_host and pc_root: local / none, with a warning, because a full render on the wrong machine is expensive), a key the template does not know is a warning (it still works as a placeholder). Exits 1 and lists the keys when a required key or a placeholder
+value, a key the template does not know is a warning (it still works as a placeholder). Exits 1 and lists the keys when a required key or a placeholder
 is left unfilled, so a half-filled brief is never sent to a subagent. Warnings go to stderr.
 """
 import difflib
@@ -23,7 +23,7 @@ import update_engine as ue
 PROFILE = 'video-profile.md'
 SKILL = Path(__file__).resolve().parents[1]
 TEMPLATE = SKILL / 'profiles/TEMPLATE.md'
-ASKED = {'render_host': 'local', 'pc_root': 'none'}      # the template asks for them; what an older profile without the line counts as
+WHERE = ('render_host', 'pc_root')      # where full renders run: no default, ask_where() has the question
 
 
 def same(a, b):
@@ -57,7 +57,24 @@ def template_keys():
     required, optional = TEMPLATE.read_text(encoding='utf-8').split('\n# OPTIONAL', 1)
     keys = lambda text: {m.group(1): m.group(2).strip() for m in map(key_line, text.split('\n---')[0].splitlines()) if m}
     req = keys(required.split('---', 1)[1])
-    return {k: v for k, v in req.items() if k not in ASKED}, {**keys(optional), **ASKED}
+    return {k: v for k, v in req.items() if k not in WHERE}, keys(optional)
+
+
+def ask_where(vals):
+    """the question to put to the user while the profile does not say where full renders run, or None. pc_root counts as none on this machine"""
+    unset = lambda k: vals.get(k, '').strip('"\'').lower() in ('', 'none', '-', '?') or vals[k].startswith('<')
+    host = vals.get('render_host', '')
+    if unset('render_host'):
+        return (f'ASK THE USER, then run this again: "Where do the full renders run: on this machine, or on another one? If another: what is its name, and which folder there is the render workspace?"\n'
+                f'  Write the answer into {PROFILE}. This machine:  render_host: local   and   pc_root: none\n'
+                '  Another one:  render_host: <its name>   and   pc_root: <absolute path of the workspace there>   (and describe it in AGENTS.md)\n'
+                '  Do not guess: a full render on the wrong machine is expensive.')
+    if host.strip('"\'').lower() == 'local':
+        vals.update(render_host='local', pc_root='none' if unset('pc_root') else vals['pc_root'])
+    elif unset('pc_root'):
+        return (f'ASK THE USER, then run this again: "Full renders run on {host}. Which folder there is the render workspace (absolute path)?"\n'
+                f'  Write the answer into {PROFILE}:  pc_root: <that path>')
+    return None
 
 
 def find_profile(arg):
@@ -80,25 +97,21 @@ def find_profile(arg):
 def check(vals, args, root):
     """everything wrong with the filled-in values, as lines"""
     required, optional = template_keys()
-    bad = []
+    bad = [q for q in [ask_where(vals)] if q]
     missing = [k for k in required if not vals.get(k)]
     if missing:
         bad.append(f'{PROFILE} lacks required keys (add the lines; `none` is a valid value):\n' + '\n'.join(f'  {k}: {required[k]}' for k in missing))
-    known = {*required, *optional, 'profile_notes'}
+    known = {*required, *optional, *WHERE, 'profile_notes'}
     for k in [k for k in vals if k not in known and k not in args and k != 'skill_dir']:
         near = difflib.get_close_matches(k, known - set(vals) | set(missing), 1, 0.75)
         print(f'warning: {PROFILE} has a key the template does not know: {k}' + (f' (did you mean {near[0]}?)' if near else ''), file=sys.stderr)
-    if not vals.get('render_host'):
-        print(f'warning: {PROFILE} does not say where full renders run; taken as local. Ask the user, then add `render_host: local`, or the host\'s name and `pc_root: <its workspace>`', file=sys.stderr)
-    elif vals['render_host'] != 'local' and vals.get('pc_root', 'none') in ('', 'none'):
-        print(f'warning: render_host is {vals["render_host"]}, but {PROFILE} has no pc_root (the render workspace on that host): ask the user', file=sys.stderr)
-    templ = [k for k, v in vals.items() if v.startswith('<') and v.endswith('>')]
+    templ = [k for k, v in vals.items() if k not in WHERE and v.startswith('<') and v.endswith('>')]
     if templ:
         bad.append('profile still has template values: ' + ', '.join(templ))
     own = vals.get('project_root', '')
     if own and 'project_root' not in args and 'project_root' not in templ and not same(Path(own).expanduser(), root):
         bad.append(f'project_root is {own}, but the project root (the folder that holds src/engine and this profile) is {root}: correct the line (in a git worktree: pass project_root={root})')
-    gone = [a for a in dict.fromkeys(re.findall(r'src/videos/\w[\w-]*', vals.get('quality_bar', ''))) if not (root / a).is_dir()]
+    gone = [a for a in dict.fromkeys('src/videos/' + a for a in re.findall(r'(?:src/videos/|(?<![\w./-])(?=_))(\w[\w-]*)', vals.get('quality_bar', ''))) if not (root / a).is_dir()]
     if gone:
         bad.append(f'quality_bar names an act this project does not have: {", ".join(gone)}. Name an approved act of yours, or until you have one {ue.first_bar(root)}')
     bar, best = vals.get('quality_bar', '').rstrip('/'), ue.first_bar(root)

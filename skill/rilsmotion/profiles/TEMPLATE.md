@@ -27,7 +27,7 @@ quality_bar: <path of an approved act to match>
 # the folder this file is in, as an absolute path
 project_root: <absolute path of the project>
 
-# WHERE IT RENDERS: ask the user, don't guess. (An older profile without these lines counts as local / none, with a warning.)
+# WHERE IT RENDERS: ask the user, don't guess. fill_brief.py stops with the question while this is open.
 # local = full renders run on this machine; or the name of the render host as AGENTS.md describes it
 render_host: <"local", or the name of another machine that does the full renders>
 # the render workspace on that host, as an absolute path there; none when render_host is local

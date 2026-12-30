@@ -48,7 +48,7 @@ git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmot
   machine that made the references, or compare there). If STYLE or GOLDEN fails, the engine changed the look: ⏸ show stills, don't approve it yourself.
 
 ## Step 5: checks and render
-First read `render_host` in `video-profile.md`. Missing: ask the user, don't assume. `local`: everything below runs here. A host name: the full render runs there, in `pc_root`
+First read `render_host` in `video-profile.md`. Missing (`fill_brief.py` stops on it too): ask the user, don't assume. `local`: everything below runs here. A host name: the full render runs there, in `pc_root`
 ("A remote render host" below); types, gates, stills, mix and mux stay here unless `AGENTS.md` says otherwise.
 ```bash
 VIDEO=<id> npm run types && VIDEO=<id> npm run gates
