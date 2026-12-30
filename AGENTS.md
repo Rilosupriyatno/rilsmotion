@@ -24,7 +24,7 @@ Paths are under `src/engine/` unless they start with `skill/`. "May use" is the 
 | effectlab | `lab/effect/`, `check/check_effect.ts` | motion, character | `_effectlab`, `_movelab` | gates EFFECT, MOVE |
 | soundlab | `lab/sound/`, `tools/tts.py`, `sound.py`, `sfx_lib.json`, `power_cues.ts`, `fw_transcribe.py` | effect (cues), the camera's clock | `demo_short`; power sounds: `_effectlab` | `sound.py` on `demo_short` and `_effectlab`; the user judges by ear |
 | scriptlab | `check/check_script.ts`, `check/script_words.json`, `skill/rilsmotion/references/script.md` | nothing else | `demo_short` | `check_script.ts` on the demo's `script_marked.txt` |
-| qualitylab | `check/gates.ts` and the checks across areas (`check_story`, `check_framing`, `check_logic`, `check_life`, `check_style`, `check_livelook`, `own`, `lexicon`), `tools/golden.py`, `look_check.py`, `flicker.py`, `sheet.py`, `skill/rilsmotion/references/gates.md` | every lab | all | a changed gate still fails on a bad case |
+| qualitylab | `check/gates.ts` and the checks across areas (`check_story`, `check_framing`, `check_logic`, `check_life`, `check_style`, `check_livelook`, `own`, `solid`, `lexicon`), `tools/golden.py`, `look_check.py`, `flicker.py`, `sheet.py`, `skill/rilsmotion/references/gates.md` | every lab | all | a changed gate still fails on a bad case |
 | engine (assembler) | `render/`, `core/clock.ts`, `core/staging.ts`, `core/showcase.ts`, `tools/episode.py`, `timeline.py`, `src/index.ts`, `src/Root.tsx` | every lab | all | labs off = plain engine |
 
 Couplings that are there today. Known, not to be fixed in passing; don't add more:
