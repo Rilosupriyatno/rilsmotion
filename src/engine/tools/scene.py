@@ -71,6 +71,11 @@ def loud(x, r):
     if not len(on): return 0, 0, -90.0
     return max(0, on[0] * .02 - .03), min(len(x) / r, (on[-1] + 1) * .02 + .06), 10 * np.log10(p[p > p.max() * 10 ** -2.5].mean() + 1e-12)
 
+def even(y, r, over=11.0):
+    """the peaks at most `over` dB above the level of the line, so the limiter at the end treats a crisp voice and a soft one alike and the levels between lines stay"""
+    top = 10 ** ((loud(y, r)[2] + over) / 20); n = int(.004 * r); m = -(-len(y) // n); pk = np.abs(np.pad(y, (0, m * n - len(y)))).reshape(m, n).max(1); g = np.minimum(1, top / np.maximum(pk, 1e-9))
+    g = np.min([np.roll(np.pad(g, 2, mode='edge'), k)[2:-2] for k in (-2, -1, 0, 1, 2)], axis=0); return y * np.interp(np.arange(len(y)), (np.arange(m) + .5) * n, np.convolve(np.pad(g, 1, mode='edge'), [.25, .5, .25], 'valid'))
+
 def build(work):
     """lines/*.wav + the silences -> voice_raw.wav; fills in from (where the line begins in its recording), s and e (in voice_raw.wav)"""
     J = json.load(open(f'{work}/lines.json')); r = 24000; out = [np.zeros(int(LEAD_IN * r))]; t = LEAD_IN
@@ -80,7 +85,7 @@ def build(work):
         if rate != r: sys.exit(f"{x['file']}: {rate} Hz, expected {r}")
         a, b, _ = loud(y[int(x.get('cut', 0) * r):], r); a, b = a + x.get('cut', 0), b + x.get('cut', 0); y = y[int(a * r):int(b * r)]
         if not len(y): sys.exit(f"line {x['n']} is silent: scene.py voice ... --redo {x['n']}")
-        y = y * 10 ** ((-20 + x['db'] - loud(y, r)[2]) / 20); pk = np.abs(y).max(); y = y * min(1, .89 / pk)
+        y = even(y, r); y = y * 10 ** ((-27 + x['db'] - loud(y, r)[2]) / 20); pk = np.abs(y).max(); y = y * min(1, .89 / pk)
         f = min(int(.008 * r), len(y) // 2); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f)
         x.update({'from': round(a, 3), 's': round(t, 3), 'e': round(t + len(y) / r, 3)}); out.append(y); t += len(y) / r
     out.append(np.zeros(int(LAST * r))); write(f'{work}/voice_raw.wav', np.concatenate(out), r); json.dump(J, open(f'{work}/lines.json', 'w'), ensure_ascii=False, indent=1); return J
@@ -142,21 +147,34 @@ def heard_in(J, H):
     return out
 
 def judge(x, H):
-    """(seconds to cut from the start or None, complaint or None) for one line. A misheard word is no complaint: short lines are hard to hear"""
+    """((middle of the last word before the line, middle of its first word) when something is said before it, or None; complaint or None) for one line. A misheard word is no complaint: short lines are hard to hear"""
     a, b, st = [norm(t) for t in x['text'].split()], [norm(h[0]) for h in H], {norm(t) for t in x['style'].split()}
     if not H: return None, None
+    between = lambda k: ((H[k - 1][1] + H[k - 1][2]) / 2, (H[k][1] + H[k][2]) / 2)
     M = [m for m in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks() if m.size]
     direction = sum(w in st and w not in a for w in b)
     if not M and direction >= 3:   # the direction, then a line whisper misheard ("mist" for "Missed."): the line begins after the last word of the direction
         D = [m for m in difflib.SequenceMatcher(a=[norm(t) for t in x['style'].split()], b=b, autojunk=False).get_matching_blocks() if m.size]; head = D[-1].b + D[-1].size
-        if D[0].b == 0 and 0 < len(b) - head <= len(a) + 2: return max(0, H[head][1] - .12, min(H[head - 1][2] + .02, H[head][1] - .04)), None
+        if D[0].b == 0 and 0 < len(b) - head <= len(a) + 2: return between(head), None
     if not M:   # nothing recognised: whisper's ears, unless it is far too much, or the direction itself
         return None, f'heard "{" ".join(h[0] for h in H[:14])}"' if len(b) > 2 * len(a) + 3 or direction >= 3 else None
     head = max(0, M[0].b - M[0].a); tail = len(b) - (M[-1].b + M[-1].size) - (len(a) - (M[-1].a + M[-1].size)); lead = b[:head]
-    if head >= 3 or head and sum(w in st for w in lead) * 2 >= head and len(H) > len(a): return max(0, H[head][1] - .12, min(H[head - 1][2] + .02, H[head][1] - .04)), None
+    if head >= 3 or head and sum(w in st for w in lead) * 2 >= head and len(H) > len(a): return between(head), None
     if tail >= 3: return None, f'says more than the script: "{" ".join(h[0] for h in H[-tail:])}"'
     if len(a) >= 4 and sum(m.size for m in M) < len(a) * .4: return None, f'heard "{" ".join(h[0] for h in H[:14])}"'
     return None, None
+
+def quietest(path, lo, hi):
+    """the middle of the last real pause (0.08 s; none: the longest) between two moments of a recording: whisper's word times are too rough to cut on"""
+    y, r = read(path); n = int(r * .01); y = y[int(lo * r):int(hi * r)]; m = len(y) // n
+    if m < 2: return (lo + hi) / 2
+    p = (y[:m * n].reshape(m, n) ** 2).mean(1); low = p <= max(p.max() * 10 ** -3.5, p.min() * 2); best, i = (0, int(p.argmin())), 0
+    while i < m:
+        j = i
+        while j < m and low[j]: j += 1
+        if j - i > min(best[0], 7): best = (j - i, (i + j) // 2)
+        i = j + 1
+    return lo + best[1] * .01
 
 def times(x, H):
     """a time for every word of the script in this line: the heard ones where they match, the others spread between them. Start and end are those of the recording"""
@@ -180,7 +198,7 @@ def align(work, heard, wav=None):
     for x in J['items']:
         if 'text' not in x: continue
         cut, why = judge(x, got.get(x['n'], []))
-        if cut: x['cut'] = round(cut, 3); cuts += 1; got[x['n']] = [h for h in got[x['n']] if h[1] >= cut - .15]; print(f"line {x['n']}: the voice read its direction aloud first, {cut - x['from']:.1f} s cut out")
+        if cut: cut = quietest(f"{work}/{x['file']}", *cut); x['cut'] = round(cut, 3); cuts += 1; got[x['n']] = [h for h in got[x['n']] if (h[1] + h[2]) / 2 >= cut]; print(f"line {x['n']}: the voice read its direction aloud first, {cut - x['from']:.1f} s cut out")
         if why: bad.append(x['n']); print(f"line {x['n']} ({x['who'] or 'narrator'}) should be \"{x['text']}\": {why}")
         if not got.get(x['n']): print(f"note: line {x['n']} \"{x['text']}\": whisper heard nothing there; its words get the times of the recording. Listen to it")
     if cuts: json.dump(J, open(f'{work}/lines.json', 'w'), ensure_ascii=False); J = build(work)

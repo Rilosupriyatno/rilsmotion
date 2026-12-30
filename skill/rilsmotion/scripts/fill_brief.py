@@ -83,7 +83,7 @@ def ask_voices(vals, root, brief):
     val, scene = vals.get('voices', '').strip(), vals.get('mode', '').strip().upper() == 'SCENE'
     if '{{voices}}' not in brief and not scene:
         return None, False
-    has = {} if val.lower() in ('', 'none', '-') else {k.strip().lower() for k in re.findall(r'([^,;={}:]+)[=:]', val)}
+    has = set() if val.lower() in ('', 'none', '-') else {k.strip().lower() for k in re.findall(r'([^,;={}:]+)[=:]', val)}
     cast = root / 'src/cast/cast.ts'
     m = re.search(r'export const NAMES[^=]*=\s*\[(.*?)\];', cast.read_text(encoding='utf-8'), re.S) if cast.is_file() else None
     ids = {}
