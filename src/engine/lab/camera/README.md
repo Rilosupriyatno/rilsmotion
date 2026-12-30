@@ -1,7 +1,7 @@
 # Camera lab (experimental)
 
 Opt-in camera options, written on a key in `takes.ts`. A key without them runs exactly as before.
-Showcase: `VIDEO=_cameralab`. Same act without the lab: `--props='{"camlab":false}'`.
+Showcase: `VIDEO=_cameralab`, in every project, played by its own cast. Same act without the lab: `--props='{"camlab":false}'`.
 
 ```ts
 K(R.hit, 'nara', 'MS', 8, 3, 40, {shake: {t: T('hit', 'bang'), amp: 40}})                  // a hit

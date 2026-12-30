@@ -10,10 +10,12 @@ One method, any channel. What changes per project is the **profile** (hero, voic
 engine docs stay in English. `<skill>` below = this folder; the engine is two levels up from it when the skill is a symlink.
 
 ## Step 0: project, profile, hero
-1. **Project.** Ready when the root has `src/engine/`, `src/cast/cast.ts` and `AGENTS.md`. `src/engine/` without `cast.ts`: an old project, `references/migrate-legacy.md`. Nothing there:
+**Project root** = the folder that holds `src/engine/` (the same root as for `update_engine.py`). In a repo it is often a subfolder: then everything called "root" here is
+that subfolder, never the top of the repo. Run every command from it.
+1. **Project.** Ready when the project root has `src/engine/`, `src/cast/cast.ts` and `AGENTS.md`. `src/engine/` without `cast.ts`: an old project, `references/migrate-legacy.md`. Nothing there:
    `bash <skill>/scripts/new_project.sh <dir>` (engine + placeholder cast + rules file; `--with-demo` adds the demo act and its cast).
-2. **Profile.** Look for `video-profile.md` in the root. Missing or still full of `<…>`: ask the user and fill it
-   (`profiles/TEMPLATE.md`), then get their OK. Never invent a hero for them and never borrow the demo cast.
+2. **Profile.** `video-profile.md` in the project root, next to `src/`. One at the top of the repo instead: move it. Missing or still full of `<…>`: ask the user and fill it
+   from `profiles/TEMPLATE.md`, which says which keys are required and which are optional (with their defaults), then get their OK. Never invent a hero for them and never borrow the demo cast.
 3. **Own hero?** If `cast.ts` still holds the placeholder or the demo cast, the first job is the user's character, rig and style:
    `references/new-hero.md`, up to the approved lineup, the style lock and the first golden frames. A script may be written before
    the rig exists; no act is built before it.
@@ -25,7 +27,8 @@ Yours: `src/cast/` (also lexicon rows), `src/style/`, `src/videos/`, new kits in
 a bug, tell the user and report the gap (what, where, a proposed diff) to rilsmotion; then update.
 **Before every full render** update the engine, so nothing is rendered twice: `python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py <project>`
 (from the rilsmotion checkout, not the project's copy). `<project>` = the folder that holds `src/engine`, often a subfolder of the repo. Commit or stash first: it
-needs a clean git tree; `--check` does not, and prints what would happen to every file. It never touches the project's files, and stops with a diff if an engine
+needs a clean git tree; `--check` does not, and prints what would happen to every file. It also brings the showcase acts `src/videos/_effectlab` and `_cameralab` (they play with
+the project's cast; don't edit them, copy them). It never touches the project's files, and stops with a diff if an engine
 file was edited. Details: `references/pipeline.md`.
 **Project from before rilsmotion** (`src/engine/` but no `src/cast/cast.ts`; its cast sits in `src/engine/chars*/charparts.ts`): never force the update, it would wipe the
 cast. Move it over once with `migrate_legacy.py` (`npm install`, then a dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.
@@ -47,8 +50,9 @@ The *director* is a strong subagent (Opus) that writes and builds; the *producer
 
 Commands: `references/pipeline.md`. Rules of the craft: `references/craft.md`. Gates: `references/gates.md`.
 
-**Filling a brief:** `python3 <skill>/scripts/fill_brief.py <brief> video-profile.md KEY=VALUE ... > briefs/<code>_<brief>.md`. It fails on
-any key left open, so a half-filled brief is never sent. Start the subagent with "Read and carry out your full brief at <path>
+**Filling a brief:** `python3 <skill>/scripts/fill_brief.py <brief> video-profile.md KEY=VALUE ... > briefs/<code>_<brief>.md`. Run it in the
+project root. It fails on a missing required profile key, a key left open, a profile outside the project root or a `quality_bar` act that is not there, so a half-filled brief is never
+sent; a key the template does not know is only a warning (typo?). Start the subagent with "Read and carry out your full brief at <path>
 exactly as written, then return its report." Keys on top of the profile:
 - `short_01`: `user_words` (verbatim), `video_folder`, `short_code`, `air_date`, `not_repeat`, `avoid_paths`
 - `short_02`: `act_id`, `video_folder`, `short_code`, `voice_secs`, `shot_count`

@@ -1,10 +1,12 @@
 ---
-# video-profile.md: one `key: value` per line (scripts/fill_brief.py reads them). Fill every line with the user; `none` is a valid value.
+# video-profile.md: it belongs in the project root = the folder that holds src/engine (often a subfolder of the repo), next to AGENTS.md.
+# One `key: value` per line; comments on their own line. scripts/fill_brief.py reads this file and checks it against the template.
 # No secrets here: name the env var or the file that holds a key, never the key.
+
+# REQUIRED: fill every line with the user; `none` is a valid value.
 channel: <channel name>
 language: <language of the scripts>
 report_language: <language of reports to the user>
-subtitle_languages: <e.g. English + Spanish>
 narrator: <e.g. third person, never "I">
 voice: <TTS voice name; the default tool uses Gemini TTS voices>
 hero_id: <id in src/cast/cast.ts, or "new" until the rig exists>
@@ -17,14 +19,32 @@ support_cast: <ids + names of recurring characters>
 tone: <genre, humour, what draws people in>
 banned_topics: <topics never used>
 safety_line_rule: <when a video needs a safety line>
-canon_reference: <path of an approved script that sets the voice, or none>
-quality_bar: <path of an approved act to match, e.g. src/videos/demo_short>
-hashtags: <fixed hashtags, without #Shorts>
+# an approved script that sets the voice, or none
+canon_reference: <path of an approved script, or none>
+# the act builders copy: your best approved act. Before you have one: src/videos/_effectlab (showcase, ships with the engine; it has no voice or sound)
+quality_bar: <path of an approved act to match>
+# the folder this file is in, as an absolute path
 project_root: <absolute path of the project>
-stills_how: <how a builder renders a still, e.g. VIDEO=<act> npm run still -- --frame=N, on this machine>
-render_host: <local, or the name of the remote host described in AGENTS.md>
-sfx_source: <none (built-in synthesis), or a tool / folder of sounds you may use>
-publishing: <by hand, or the tool and account described in AGENTS.md>
+
+# OPTIONAL: a line you delete counts as the value written here. Change what differs for you.
+subtitle_languages: none
+# fixed hashtags, without #Shorts (the brief adds it)
+hashtags: none
+# how a builder renders a still
+stills_how: VIDEO=<act> npm run still -- --frame=<n> (writes out/still.png), on this machine
+# local, or the name of the remote host described in AGENTS.md
+render_host: local
+# on that host: the render workspace, and where finished videos are kept
+pc_root: none
+pc_storage: none
+# none = the built-in synthesis, or a tool / folder of sounds you may use
+sfx_source: none (built-in synthesis)
+# by hand, or the tool described in AGENTS.md, and the accounts it uses (names or ids, never a password or token)
+publishing: by hand
+youtube_account: none
+postiz_integration: none
+# short name of this profile, when you keep several
+profile: none
 ---
 
 House rules in prose: running gags, recurring places, what the audience data says, how titles are written.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Start a new project from rilsmotion: engine, style defaults, placeholder cast, template + lineup acts, skill, rules file, profile.
+# Start a new project from rilsmotion: engine, style defaults, placeholder cast, template + lineup + showcase acts, skill, rules file, profile.
 # usage: new_project.sh <new-dir> [--with-demo]      (--with-demo keeps the demo Short and its cast as a worked example)
 # Refuses a folder that is not empty. Does not install packages, does not touch anything outside <new-dir>.
 set -euo pipefail
@@ -14,7 +14,7 @@ mkdir -p "$DEST/public" "$DEST/src/videos" "$DEST/references/golden_frames" "$DE
 DEST=$(cd "$DEST" && pwd)
 cp "$SRC"/{package.json,package-lock.json,tsconfig.json,remotion.config.ts,.gitignore} "$DEST/"
 cp -R "$SRC"/src/{engine,style,cast,index.ts,Root.tsx,types.d.ts} "$DEST/src/"
-cp -R "$SRC"/src/videos/{_template,_lineup} "$DEST/src/videos/"
+cp -R "$SRC"/src/videos/{_template,_lineup,_effectlab,_cameralab} "$DEST/src/videos/"
 cp -R "$SKILL" "$DEST/skill/rilsmotion"
 touch "$DEST/public/.gitkeep" "$DEST/references/golden_frames/.gitkeep"
 echo '{"frames": []}' > "$DEST/references/golden_frames.json"          # your approvals, not the source project's
@@ -30,4 +30,5 @@ DEST_SED=$(printf '%s' "$DEST" | sed 's/[\\&#]/\\&/g')   # a path may hold & # o
 sed "s#^project_root: .*#project_root: $DEST_SED#" "$SKILL/profiles/TEMPLATE.md" > "$DEST/video-profile.md"
 python3 "$SKILL/scripts/update_engine.py" "$DEST" --init          # what the engine shipped: update_engine.py tells your edits from old versions by it
 echo "created $DEST"
-echo "next: cd \"$DEST\" && git init && npm install && npm run gates; then fill video-profile.md and AGENTS.md, and make your character (skill/rilsmotion/references/new-hero.md)"
+INIT="git init && "; git -C "$DEST" rev-parse --git-dir >/dev/null 2>&1 && INIT=""          # already inside a repo: the project is a subfolder of it
+echo "next: cd \"$DEST\" && ${INIT}npm install && npm run gates; then fill video-profile.md and AGENTS.md (both stay in this folder, the project root), and make your character (skill/rilsmotion/references/new-hero.md)"

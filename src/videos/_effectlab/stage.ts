@@ -1,7 +1,9 @@
+// Ships with the engine: update_engine.py keeps it current. Don't edit it in a project; copy it under another name.
 // EFFECT LAB showcase staging: one beat per effect (engine/lab/effect/README.md), then all nine in one power move, then seven power moves with their own bodies (moves.ts), first from the side,
 // then turned to the camera by somebody else.
 import {TOTAL, shotAt} from '../../engine/core/clock';
 import {autoGaze} from '../../engine/core/staging';
+import {CHILD, LEAD, PARTNER} from '../../engine/core/showcase';
 import {type PersonP, seq} from '../../engine/chars/rig';
 import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
@@ -21,7 +23,7 @@ export const GO = {antic: S.antic + 76, shock: S.shock + 24, flip: S.flip + 14, 
   beam: S.beam + 52, slash: S.slash + 30, power: S.power + 58, spell: S.spell + 66, punch: S.punch + 32, flash: S.flash + 32,
   beam2: S.beam2 + 46, slash2: S.slash2 + 30, power2: S.power2 + 50, spell2: S.spell2 + 56, punch2: S.punch2 + 32, flash2: S.flash2 + 32, seals: S.seals + 92, seals2: S.seals2 + 78};
 // the power moves: one call gives the body of the person and the light round him. First view, then the other view with the other person
-const B = 'nara', A = 'tomo';
+const B = LEAD, A = PARTNER;
 const M = {
   beam: beamMove({who: B, p: [-0.75, 0, 5], f0: S.beam + 8, go: GO.beam, color: BLUE}), slash: slashMove({who: B, p: [-0.5, 0, 5], f0: S.slash + 6, go: GO.slash, color: VIOLET}),
   power: powerMove({who: B, p: [0, 0, 5], f0: S.power + 8, go: GO.power, end: S.spell - 20, color: FIRE}), spell: spellMove({who: B, p: [-0.6, 0, 5], f0: S.spell + 6, go: GO.spell, color: ICE}),
@@ -38,7 +40,7 @@ const SEEN: Extras = {why: 'witnesses: their fright shows how strong the move is
 const WITNESS: Partial<Record<MoveName, Extras>> = {
   beam2: {why: 'witnesses: this one is too much for them, they run for it', count: 3, mood: [[S.beam2, 'curious'], [S.beam2 + 30, 'tense'], [GO.beam2 + 3, 'flee']]},
   seals2: {why: 'the neighbours who hoped he could do it: he can', count: 3, mood: [[S.seals2, 'curious'], [GO.seals2 + 44, 'cheer']]},
-  punch: {why: 'witnesses, and a boy who saw it coming', count: 2, named: [{role: 'boy', who: 'townc'}]},
+  punch: {why: 'witnesses, and a boy who saw it coming', count: 2, named: [{role: 'boy', who: CHILD}]},
 };
 const orb = (f: number): V => { const a = (f - S.light) / 105 * Math.PI * 2.2 - 0.6; return [Math.sin(a) * 0.72, 1.0 + 0.45 * Math.sin(a * 1.7), 5 + Math.cos(a) * 0.7]; };
 export const EFFECTS: Cue[] = [
@@ -90,16 +92,16 @@ export function stage(f: number): Stage {
   const move = M[s.name as MoveName] as (typeof M)[MoveName] | undefined, side = !/2$/.test(s.name);
   if (move) P.push({who: side ? B : A, p: PLACE[s.name as MoveName] ?? C, act: 'idle', ...(/^(power|seals)/.test(s.name) ? {view: side ? 'front' : 'side'} : {view: side ? 'side' : 'front'}), dir: 1, ...move.body(f)} as PersonP);
   else switch (s.name) {
-    case 'antic': P.push(power('nara', GO.antic, 12)); break;
-    case 'shock': P.push(power('nara', GO.shock, 2)); break;
-    case 'flip': P.push({who: 'nara', p: [-0.75, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [16, 'lookSide', 'worried']])}); break;
-    case 'light': P.push({who: 'nara', p: [-0.42, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [40, 'idle', 'happy']])}, {who: 'tomo', p: [0.42, 0, 4.9], ...seq(lf, [[0, 'idle', 'neutral'], [55, 'lookSide', 'happy']])}); break;
-    case 'burn': P.push({who: 'nara', p: [-0.7, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [18, 'lookSide', 'worried'], [70, 'shrug', 'worried']])}); break;
-    case 'bolt': P.push({who: 'nara', p: [-0.55, 0, 5.2], ...seq(lf, [[0, 'idle', 'neutral'], [17, 'lookSide', 'worried']])}); break;
-    case 'curl': P.push({who: 'nara', p: C, ...seq(lf, [[0, 'idle', 'neutral'], [12, 'flex', 'neutral'], [60, 'proud', 'happy']]), gaze: 'cam'}); break;
-    case 'haze': P.push({who: 'nara', p: C, ...seq(lf, [[0, 'idle', 'neutral'], [45, 'tired', 'worried']]), gaze: 'cam'}); break;
-    case 'frost': P.push({who: 'nara', p: [-0.4, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [30, 'lookSide', 'worried'], [80, 'shrug', 'worried']])}); break;
-    default: P.push(power('nara', GO.all, 8));
+    case 'antic': P.push(power(LEAD, GO.antic, 12)); break;
+    case 'shock': P.push(power(LEAD, GO.shock, 2)); break;
+    case 'flip': P.push({who: LEAD, p: [-0.75, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [16, 'lookSide', 'worried']])}); break;
+    case 'light': P.push({who: LEAD, p: [-0.42, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [40, 'idle', 'happy']])}, {who: PARTNER, p: [0.42, 0, 4.9], ...seq(lf, [[0, 'idle', 'neutral'], [55, 'lookSide', 'happy']])}); break;
+    case 'burn': P.push({who: LEAD, p: [-0.7, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [18, 'lookSide', 'worried'], [70, 'shrug', 'worried']])}); break;
+    case 'bolt': P.push({who: LEAD, p: [-0.55, 0, 5.2], ...seq(lf, [[0, 'idle', 'neutral'], [17, 'lookSide', 'worried']])}); break;
+    case 'curl': P.push({who: LEAD, p: C, ...seq(lf, [[0, 'idle', 'neutral'], [12, 'flex', 'neutral'], [60, 'proud', 'happy']]), gaze: 'cam'}); break;
+    case 'haze': P.push({who: LEAD, p: C, ...seq(lf, [[0, 'idle', 'neutral'], [45, 'tired', 'worried']]), gaze: 'cam'}); break;
+    case 'frost': P.push({who: LEAD, p: [-0.4, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [30, 'lookSide', 'worried'], [80, 'shrug', 'worried']])}); break;
+    default: P.push(power(LEAD, GO.all, 8));
   }
   autoGaze(P, []);
   if (move) P.push(...reactTo(kotaExtras(kota, f, P.map((p) => p.who), WITNESS[s.name as MoveName] ?? SEEN), EFFECTS, f));   // the power moves have witnesses; the single effects need nobody
