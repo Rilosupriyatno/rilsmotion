@@ -15,6 +15,7 @@ export const ASPECT = FRAME.w / FRAME.h;
 const D2R = Math.PI / 180;
 import {shotAt, cl, type V3, TOTAL, oldF, realOf, span, shotEndReal, T, SHOT_REAL, END_REAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
+import {crowdCamera} from '../core/crowd';
 import {computePose, PersonP} from '../chars/rig';
 import {SK, LOOKS, CART_K} from '../chars/charparts';
 import {hatSize} from '../chars/hats';
@@ -305,5 +306,6 @@ export function applyCam(camera: THREE.PerspectiveCamera, c: Cam) {
   camera.fov = c.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(true);
 }
 export {TOTAL};
+crowdCamera({camAt, applyCam, charPts, oldF, setupAt, propBox, ASPECT});   // background people are placed through this camera (core/crowd.ts)
 /** legacy view (tools): take name -> keys */
 export const SETUPS: Record<string, Setup[]> = Object.fromEntries(TAKES.map((t) => [t.name, t.keys]));

@@ -11,6 +11,7 @@ import type {LabPerson} from '../lab/motion/clips';
 import type {HudP} from '../render/hud';
 import type {ShortsUIP} from '../render/shortsui';
 import {stage as storyStage} from '@story/stage';
+import {placing} from './crowd';
 
 /** car path: list of [frame, x, z] keys, smooth-stepped between keys; yaw follows the path tangent (front = (cos ry, -sin ry)) */
 export type Key = [number, number, number];
@@ -52,7 +53,13 @@ export type StageExtras = {movers?: Mover[]; floaters?: Floater[]; hud?: HudP; u
 /** a person with the poses of the motion lab: `over` (windUp, flight.ts) and `lab` (clips.ts, the body of a power move) */
 export type StagePerson = PersonP & {over?: Over; lab?: LabPerson['lab']};
 export type Stage = ReturnType<typeof storyStage> & StageExtras;
-export function stage(f: number): Stage { return storyStage(f); }
+const MEMO = new Map<number, Stage>(), CAST_ONLY = new Map<number, Stage>();
+/** the staging of a story frame. Kept: the camera and the gates ask for the same frame hundreds of times. Read it, never change it */
+export function stage(f: number): Stage {
+  const M = placing() ? CAST_ONLY : MEMO; let s = M.get(f); if (s) return s;   // while the crowd is being placed only the cast is on stage
+  if (M.size > 9000) M.clear();
+  s = storyStage(f) as Stage; M.set(f, s); return s;
+}
 /** per-person velocity (m/frame) from the neighbouring frame of the same shot -> walk direction / view choice */
 export function velocities(f: number, st: Stage) {
   // velocity over a +-3 frame window inside the beat (per frame): a one-frame difference stutters near the end of an ease

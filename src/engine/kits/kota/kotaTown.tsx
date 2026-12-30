@@ -281,6 +281,10 @@ export const TOWN_CROWDS: Partial<Record<TownScene, CrowdCard[]>> = {
   stasiun: [{p: [2.6, 0, 2.8], h: 1.7, draw: 'commuters', n: 8, sway: 0.4}, {p: [-6.6, 0, 2.6], h: 1.7, draw: 'commuters', n: 8, flip: true, ry: 0.4, sway: 0.4, seed: 3}],
   gang: [{p: [-4.0, 0, -1.8], h: 1.4, draw: 'kids', n: 6, sway: 0.5}, {p: [4.4, 0, -2.2], h: 1.7, draw: 'shoppers', n: 10, flip: true, sway: 0.5, seed: 3}],
 };
+/** `crowd: 'rig'`: three wide steps behind the street, so that the people at the back are seen over the ones in front. Heights: CROWD_AT in kota.tsx */
+const Steps: React.FC = () => <group>{[[-0.2, 0.25], [-1.7, 0.5], [-3.2, 0.75]].map(([z, y]) => <group key={y}>
+  <mesh geometry={box} material={MAT.paveWalk} position={[0, y / 2, z / 2 - 4.5]} scale={[60, y, 9 + z]} receiveShadow />
+  <mesh geometry={box} material={MAT.curb} position={[0, y - 0.03, z + 0.03]} scale={[60, 0.06, 0.08]} /></group>)}</group>;
 const painted = (k: TownProps, f: number) => (k.crowd === 'rig' ? null : TOWN_CROWDS[k.scene]?.map((c, i) => <Card key={'crowd' + i} p={c.p} h={c.h} draw={D[c.draw]} ry={c.ry} flip={c.flip} sway={c.sway} f={f} seed={c.seed} />));
 
 export type TownScene = 'pasar' | 'stasiun' | 'kereta' | 'gang';
@@ -297,6 +301,7 @@ export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
       {ground(MAT.paveMarket, 60, 40)}
       <Ring c={[0, 0, 6]} r={26} h={11} y0={-0.05} a0={-1.35} a1={1.35} draw={D.pasar} repeat={2} />
       <Gapura p={[0, 0, -4.5]} />
+      {k.crowd === 'rig' && <Steps />}
       <FruitStall p={[-3.6, 0, 2.6]} ry={0.25} />
       <FruitStall p={[-7.4, 0, 1.4]} ry={0.45} />
       <Kiosk p={[3.4, 0, 2.8]} ry={-0.3} empty={k.kioskEmpty} />
@@ -334,6 +339,7 @@ export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
       <mesh geometry={box} material={MAT.lane} position={[0, 0.005, 7.4]} scale={[60, 0.02, 0.12]} />
       <Ring c={[0, 0, 6]} r={24} h={10} y0={-0.05} a0={-1.35} a1={1.35} draw={k.dusk ? D.gangDusk : D.gang} repeat={2} />
       <Gapura p={[0, 0, -6]} />
+      {k.crowd === 'rig' && <Steps />}
       <Fence p={[-4.6, 0, 0.6]} w={4} /> <Fence p={[4.8, 0, 0.6]} w={4} />
       <PotPlant p={[-2.2, 0.12, 1.2]} /> <PotPlant p={[2.4, 0.12, 1.3]} s={1.1} /> <PotPlant p={[-7.0, 0.12, 1.4]} s={0.9} />
       <Pole p={[-6.2, 0, 2.0]} /> <Pole p={[6.4, 0, 2.0]} />
