@@ -1,5 +1,6 @@
 // ENGINE core/staging: generic staging helpers (paths, cars on paths, seats, auto gaze, velocities).
 // The story's stage(f) lives in '@story/stage' and uses these.
+import {same} from '../chars/costume';
 import * as THREE from 'three';
 import {shotAt, TOTAL, sm01, type V3} from './clock';
 import type {PersonP} from '../chars/rig';
@@ -68,7 +69,7 @@ export function velocities(f: number, st: Stage) {
   let a = f, b = f; for (let k = 1; k <= 3; k++) { if (inBeat(f - k)) a = f - k; if (inBeat(f + k)) b = f + k; }
   if (a === b) return st.people.map(() => null);
   const A = a === f ? st : stage(a), Bs = b === f ? st : stage(b), n = b - a;
-  return st.people.map((p) => { const q0 = A.people.find((x) => x.who === p.who), q1 = Bs.people.find((x) => x.who === p.who); if (!q0 || !q1) return null;
+  return st.people.map((p) => { const q0 = A.people.find((x) => same(x.who, p.who)), q1 = Bs.people.find((x) => same(x.who, p.who)); if (!q0 || !q1) return null;
     const v = new THREE.Vector3((q1.p[0] - q0.p[0]) / n, 0, (q1.p[2] - q0.p[2]) / n); return v.length() > 1 ? new THREE.Vector3() : v; });
 }
 export {SIT_HIP, sitY} from './seat';

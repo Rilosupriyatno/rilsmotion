@@ -30,7 +30,7 @@
 import * as THREE from 'three';
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
-import {camAt, applyCam, storyF, charPts, framedWho, ASPECT} from '../camera/camera';
+import {camAt, applyCam, storyF, charPts, findPerson, framedWho, ASPECT} from '../camera/camera';
 import {check} from './check_framing';
 import {logic} from './check_logic';
 import {life} from './check_life';
@@ -79,13 +79,13 @@ for (let fr = 0; fr < TOTAL; fr++) {
   }
   // CARD: the camera's elevation over each framed person's head
   if (!c.setup.tinyOk) for (const who of framedWho(c.setup.sub)) {
-    const p = st.people.find((q) => q.who === who); if (!p) continue;
+    const p = st.people[findPerson(st, who)]; if (!p) continue;
     const q = charPts(p, f, c.p, vel[st.people.indexOf(p)]), d = c.p.clone().sub(q.head), el = Math.atan2(d.y, Math.hypot(d.x, d.z)) * 180 / Math.PI;
     if (el > 28 || el < -26) push(cardHits, {kind: 'CARD', key: c.key, f: fr, msg: `${who} seen from ${el > 0 ? 'above' : 'below'} at ${Math.round(el)} deg (max +28 / -26): the flat rig shows`});
   }
   // TINY: every framed person in this setup's sub
   if (!c.setup.tinyOk) for (const who of framedWho(c.setup.sub)) {
-    const p = st.people.find((q) => q.who === who); if (!p) continue;
+    const p = st.people[findPerson(st, who)]; if (!p) continue;
     const i = st.people.indexOf(p), q = charPts(p, f, c.p, vel[i]), a = ndc(q.top), b = ndc(q.feet);
     if (a.z > 1 || Math.abs(a.x) > 1.1) continue;
     const frac = (a.y - b.y) / 2;

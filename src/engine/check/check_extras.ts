@@ -5,6 +5,7 @@
 //   extra (soft)  a row like an audience; a reaction that goes on too long; staged but never seen; background people without a reason in an older act
 //   SCRIPT / ACTION for what the narrator says about people: check_story.ts (PEOPLE, DOES in lexicon.ts)
 import * as THREE from 'three';
+import {SOLIDS} from '@story/solids';
 import * as STAGE from '@story/stage';
 import {applyCam, ASPECT, camAt, charPts, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
@@ -15,6 +16,9 @@ import {beamAt, type Cue, lightsAt, live, pos, slashAt} from '../lab/effect/cues
 import type {LabPerson} from '../lab/motion/clips';
 import type {PersonP} from '../chars/rig';
 
+import {segHits} from './check_framing';
+
+type Box6 = [number, number, number, number, number, number, string];
 type Issue = {kind: string; key: string; f: number; msg: string};
 export const SIZE_MAX = 0.85, SHARE_MAX = 0.15, REACT_MAX = 75;   // face height against the biggest face of the cast; share of the frame they cover together; frames of one reaction
 type Box = [number, number, number, number];
@@ -23,7 +27,7 @@ export const extraStats: Record<string, number> = {people: 0, size: 0, share: 0,
 export function extraIssues(): Issue[] {
   const out: Issue[] = [], runs = new Map<string, Issue[]>(), once = new Set<string>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), wide = ASPECT > 1, E = effectOn() ? (STAGE as {EFFECTS?: Cue[]}).EFFECTS ?? [] : [];
   const run = (kind: string, key: string, f: number, id: string, msg: string) => { const k = `${kind}|${key}|${id}`; if (!runs.has(k)) runs.set(k, []); runs.get(k)!.push({kind, key, f, msg}); };
-  const lit = new Map<string, {hero: number; extras: Map<string, {i: number; f: number}>}>(), staged = new Map<string, {n: number; seen: number; f: number}>();
+  const lit = new Map<string, {hero: number; extras: Map<string, {i: number; f: number}>}>(), staged = new Map<string, {n: number; seen: number; f: number; wall?: string}>();
   let last: {shot: string; at: Map<string, {x: number; z: number; mood: string}>} | null = null; const busy = new Map<string, number>();
   for (let fr = 0; fr < TOTAL; fr += 2) {
     const rt = fr / 30, f = storyF(rt), st = stage(f), all = st.people as PersonP[], X = all.filter((p) => p.extra), S = setupAt(rt) as ReturnType<typeof setupAt> & {moving?: boolean};
@@ -33,7 +37,7 @@ export function extraIssues(): Issue[] {
     const see = (p: PersonP) => { const q = charPts(p, f, c.p), P = (v: THREE.Vector3) => v.clone().project(cam), h = P(q.head), l = P(q.cheekL).x, r = P(q.cheekR).x, z = q.head.clone().sub(c.p).dot(fw), hw = Math.abs(r - l) / 2, t = P(q.top).y, ch = P(q.chin).y, ft = P(q.feet).y;
       return {p, z, eye: q.eyes, face: [h.x - hw, h.x + hw, ch, t] as Box, body: [h.x - hw * 0.75, h.x + hw * 0.75, ft, ch] as Box, on: z > 0.2 && Math.abs(h.x) < 1 && Math.abs(h.y) < 1}; };
     const cast = all.filter((p) => !p.extra && !p.bg && !p.inCar && !(p as LabPerson).lab?.hide).map(see), ex = X.map(see), on = ex.filter((e) => e.on), seen = cast.filter((e) => e.on);
-    for (const e of ex) { const k = `${shot}|${e.p.extra!.role ?? e.p.who}`, s = staged.get(k) ?? {n: 0, seen: 0, f: fr}; s.n++; if (e.on) s.seen++; staged.set(k, s); }
+    for (const e of ex) { const k = `${shot}|${e.p.extra!.role ?? e.p.who}`, s = staged.get(k) ?? {n: 0, seen: 0, f: fr}; s.n++; const wall = e.on && (SOLIDS as Box6[]).find((b) => segHits(c.p, e.eye, b)); if (e.on && !wall) s.seen++; else if (wall) s.wall = wall[6]; staged.set(k, s); }
     // one crowd per take: nobody appears, vanishes or changes his place inside it
     const now = new Map(X.map((p) => [p.who as string, {x: p.p[0], z: p.p[2], mood: p.extra!.mood}]));
     if (last && last.shot === shot) for (const [who, a] of last.at) { const b = now.get(who); if (!(b ? Math.hypot(a.x - b.x, a.z - b.z) > 0.8 : a.mood !== 'flee')) continue; const v = new THREE.Vector3(a.x, 1, a.z).project(cam);
@@ -59,7 +63,7 @@ export function extraIssues(): Issue[] {
     if (on.length > 3) for (const a of on) { const row = on.filter((b) => Math.abs(b.p.p[2] - a.p.p[2]) < 0.25).length; if (row > 3) { run('extra', c.key, fr, 'row', `${row} extras in one row: that reads as an audience, spread them in depth`); break; } }
   }
   for (const [shot, T] of lit) for (const [who, o] of T.extras) { if (T.hero > 0) extraStats.light = Math.max(extraStats.light, o.i / T.hero); if (o.i > T.hero * 1.02 + 0.05) out.push({kind: 'EXTRA', key: shot, f: o.f, msg: `${who} gets more light on his face (${o.i.toFixed(1)}) than the hero in this take (${T.hero.toFixed(1)}): move him away from the light`}); }
-  for (const [k, s] of staged) if (!s.seen && s.n > 5) { const [shot, who] = k.split('|'); out.push({kind: 'extra', key: shot, f: s.f, msg: `${who} is staged but never in the picture`}); }
+  for (const [k, s] of staged) if (!s.seen && s.n > 5) { const [shot, who] = k.split('|'); out.push({kind: 'extra', key: shot, f: s.f, msg: `${who} is staged but never in the picture${s.wall ? ` (hidden behind '${s.wall}')` : ''}: check/plan.ts ${shot} shows the beat from above`}); }
   for (const l of runs.values()) if (l.length >= 5) out.push(...l);
   return out;
 }

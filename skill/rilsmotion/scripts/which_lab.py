@@ -18,7 +18,7 @@ C, E, S, D = 'src/engine/check/', 'src/engine/', 'skill/rilsmotion/', 'src/engin
 
 # lab: (paths, acts to gate on top of BASE_ACTS, other checks). The longest matching path wins.
 LABS = {
-    'characterlab': ([E + 'chars/', E + 'chars_full/', E + 'core/crowd', E + 'core/seat', C + 'check_extras', S + 'references/extras.md', S + 'references/new-hero.md'],
+    'characterlab': ([E + 'chars/', E + 'chars_full/', E + 'core/crowd', E + 'core/seat', C + 'check_extras', C + 'plan', S + 'references/extras.md', S + 'references/new-hero.md'],
                      SHOWCASES, ['stills of _lineup: front 30, side 90, back 150', 'chars/ and chars_full/ are twins: make the same change in both']),
     'motionlab': ([E + 'lab/motion/', E + 'fx/'], SHOWCASES, [PLAIN]),
     'cameralab': ([E + 'camera/', E + 'lab/camera/', C + 'check_camlab'], SHOWCASES, [PLAIN]),

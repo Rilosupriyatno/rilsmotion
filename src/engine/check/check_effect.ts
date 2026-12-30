@@ -13,12 +13,13 @@ import {existsSync, readFileSync} from 'fs';
 import * as THREE from 'three';
 import * as SOL from '@story/solids';
 import * as STAGE from '@story/stage';
-import {applyCam, ASPECT, camAt, charPts, framedWho, setupAt, storyF} from '../camera/camera';
+import {applyCam, ASPECT, camAt, charPts, findPerson, framedWho, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
 import {stage} from '../core/staging';
 import {effectOn} from '../lab/effect/flag';
 import {type Cue, env, lightsAt, live, MAX, pos} from '../lab/effect/cues';
 import {LOOKS} from '../chars/charparts';
+import {same} from '../chars/costume';
 import {viewOf} from '../camera/camera';
 import type {LabPerson} from '../lab/motion/clips';
 import {labOn} from '../lab/motion/flag';
@@ -37,9 +38,9 @@ function brokenByCuts(E: Cue[]): Issue[] {
     const A = setupAt((fr - 1) / 30), B = setupAt(fr / 30); if (B.moving || A.shot === B.shot && (A.k === B.k || B.s.smooth !== 0)) continue;   // hard cuts only
     const a = Math.round(storyF((fr - 1) / 30)), b = Math.round(storyF(fr / 30)), where = A.shot === B.shot ? `the cut inside '${B.shot}'` : `the cut to '${B.shot}'`, gone = new Map<string, string[]>(), left = new Map<string, string[]>();
     for (const c of E) { if (c.cut === 'ok' || !live(c, a) && !(c.kind === 'aura' && c.f1 <= a && c.f1 > a - 12)) continue; const own = near(c, Math.min(a, Math.ceil(c.f1) - 1));   // a flame that fades out in the last moments before the cut is the same mistake
-      if (!own) continue; const who = own.p.who, then = stage(b).people.find((p) => p.who === who), put = (m: Map<string, string[]>) => m.set(who, [...new Set([...(m.get(who) ?? []), c.kind])]);
+      if (!own) continue; const who = own.p.who, then = stage(b).people.find((p) => same(p.who, who)), put = (m: Map<string, string[]>) => m.set(who, [...new Set([...(m.get(who) ?? []), c.kind])]);
       if (live(c, b) && (c.f1 - b > 8 || !HIS.includes(c.kind))) { if (GOES.includes(c.kind) && c.f1 - b > 2 && (!then || gap(then.p, own.p.p) > 0.6) && !(then && Math.abs(gap(then.p, pos(c.at, b)) - own.d) < 0.5)) put(left); }   // he is somewhere else now, the effect is not
-      else if (HIS.includes(c.kind) && then && (c.kind !== 'aura' || (c.power ?? 1) > 0.5) && c.f1 - c.f0 > 6 && !E.some((d) => d !== c && live(d, b) && d.f1 - b > 8 && (d.kind === c.kind || c.kind === 'charge') && near(d, b)?.p.who === who)) put(gone); }
+      else if (HIS.includes(c.kind) && then && (c.kind !== 'aura' || (c.power ?? 1) > 0.5) && c.f1 - c.f0 > 6 && !E.some((d) => d !== c && live(d, b) && d.f1 - b > 8 && (d.kind === c.kind || c.kind === 'charge') && same(near(d, b)?.p.who ?? '', who))) put(gone); }
     const fix = 'Better no cut here: one take, and the camera moves (a key with move: dolly / arc, truck, pushIn; leave the next beat out of TAKES)';
     for (const [who, k] of gone) out.push({kind: 'effect', key: B.shot, f: fr, msg: `${where} puts out the ${k.join(' + ')} of ${who}, who is still in the picture. ${fix}; or let it run on: powerMove / sealMove {keep: <frame>}, own cues at: onWho('${who}')`});
     for (const [who, k] of left) if (!gone.has(who)) out.push({kind: 'effect', key: B.shot, f: fr, msg: `after ${where} the ${k.join(' + ')} of ${who} stay${k.length > 1 ? '' : 's'} behind at the old place. ${fix}; or let it go with him (keep, onWho), or end it before the cut`});
@@ -62,7 +63,7 @@ export function handIssues(): Issue[] {
   const done = (k: string) => { const r = runs.get(k)!; if (r.n >= 3) out.push({...r.i, msg: `${r.i.msg} (${r.deep.toFixed(2)} m, ${r.n} frames): stop it there (target: on punchCombo), or let him stand further back`}); runs.delete(k); };
   for (let fr = 0; fr < TOTAL; fr++) { const f = Math.round(storyF(fr / 30)), now = new Set<string>();
     for (const p of stage(f).people) { const l = (p as LabPerson).lab; if (p.extra || !l || l.k < 0.5 || l.hide) continue; const c = camAt(fr / 30), v = viewOf(p, c.p), q = labPts(p.who, l, p.p, v.view, v.dir, v.yaw);
-      if (!c.key.endsWith('~') && !c.setup.ecu && framedWho(c.setup.sub).includes(p.who) && !fx.some((e) => live(e, f))) { applyCam(cam, c); cam.updateMatrixWorld(); const far = (['top', 'chin', 'cheekL', 'cheekR'] as const).some((k) => { const n = new THREE.Vector3(...q[k]).project(cam); return Math.abs(n.x) > 1 || Math.abs(n.y) > 1; });
+      if (!c.key.endsWith('~') && !c.setup.ecu && framedWho(c.setup.sub).some((w) => same(w, p.who)) && !fx.some((e) => live(e, f))) { applyCam(cam, c); cam.updateMatrixWorld(); const far = (['top', 'chin', 'cheekL', 'cheekR'] as const).some((k) => { const n = new THREE.Vector3(...q[k]).project(cam); return Math.abs(n.x) > 1 || Math.abs(n.y) > 1; });
         if (far) { const k = c.key + p.who; if (!heads.has(k)) heads.set(k, []); heads.get(k)!.push({kind: 'move', key: c.key, f: fr, msg: `the head of ${p.who} leaves the picture in a lab pose (the camera and gate CROP see an upright person): ${c.setup.posed ? 'frame wider, or raise the distance to the fast part of the move' : 'posed: true on the camera key (lab/camera/README.md), or frame wider'}`}); } }
       for (const [name, h] of [['right', q.handR], ['left', q.handL]] as const) for (const b of S) { const d = Math.min(h[0] - b[0], b[1] - h[0], h[1] - b[2], b[3] - h[1], h[2] - b[4], b[5] - h[2]); if (d < 0.02) continue;
         const k = `${p.who}|${name}|${b[6]}`, r = runs.get(k); now.add(k); if (r) { r.n++; r.deep = Math.max(r.deep, d); } else runs.set(k, {n: 1, deep: d, i: {kind: 'move', key: c.key, f: fr, msg: `the ${name} hand of ${p.who} goes into '${b[6]}'`}}); } }
@@ -89,7 +90,7 @@ export function effectIssues(): Issue[] {
     // people in a lab pose: the points of the pose they are drawn in
     const posed = labOn() ? st.people.filter((p) => { const l = (p as LabPerson).lab; return !!l && l.k > 0.5 && !l.hide; }).map((p) => { const v = viewOf(p, c.p); return {who: p.who, S: LOOKS[p.who].scale ?? 1, pts: labPts(p.who, (p as LabPerson).lab, p.p, v.view, v.dir, v.yaw)}; }) : [];
     const movers = posed.filter((m) => !st.people.some((p) => p.who === m.who && p.extra));   // an extra who throws his hands up is not the one who makes the move
-    for (const m of movers) if (framedWho(c.setup.sub).includes(m.who) || st.people.filter((p) => !p.extra).length === 1) for (const [name, ks] of [['head', ['top', 'chin', 'cheekL', 'cheekR']], ['right hand', ['handR']], ['left hand', ['handL']]] as [string, (keyof typeof m.pts)[]][])
+    for (const m of movers) if (framedWho(c.setup.sub).some((w) => same(w, m.who)) || st.people.filter((p) => !p.extra).length === 1) for (const [name, ks] of [['head', ['top', 'chin', 'cheekL', 'cheekR']], ['right hand', ['handR']], ['left hand', ['handL']]] as [string, (keyof typeof m.pts)[]][])
       if (ks.some((k) => { const n = eye.set(...m.pts[k]).project(cam); return Math.abs(n.x) > 1 || Math.abs(n.y) > 1; })) soft(c.key, fr, 'move' + m.who + name, `${name} of ${m.who} outside the picture in a power move: ${c.setup.posed ? 'frame wider, or the ground it covers' : 'posed: true on the camera key frames the body as it is drawn (lab/camera/README.md); or frame the ground it covers'}`, 'move');
     if (movers.length) for (const e of on) if (e.body && (e.kind === 'charge' || (e.kind === 'beam' && f < e.f0 + 4))) {
       const a = new THREE.Vector3(...pos(e.at, f)), near = Math.min(...movers.flatMap((m) => [m.pts.handR, m.pts.handL].map((h) => a.distanceTo(new THREE.Vector3(...h)) / m.S)));
@@ -98,8 +99,8 @@ export function effectIssues(): Issue[] {
     for (const e of on) if (e.kind === 'aura' && (e.power ?? 1) > 1.2 && !(e.clear && e.clear >= 0.6)) { const q = pos(e.at, f), W = (e.w ?? 1.7) * 0.42, H = (e.h ?? 2.3) * 0.8, L = eye.set(...q).project(cam).z, k = env(e, f); if (L > 1 || k < 0.6) continue;
       const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), P = (v: THREE.Vector3) => v.project(cam), lo = P(new THREE.Vector3(...q).addScaledVector(right, -W)), hi = P(new THREE.Vector3(...q).addScaledVector(right, W)), top = P(new THREE.Vector3(q[0], q[1] + H, q[2])).y, z = new THREE.Vector3(...q).distanceTo(c.p);
       for (const p of st.people) { if (!p.extra) continue; const h = charPts(p, f, c.p); if (h.head.distanceTo(c.p) < z) continue; const v = P(h.head.clone()); if (v.z < 1 && Math.abs(v.x) < 1 && v.x > lo.x && v.x < hi.x && v.y < top && v.y > lo.y) soft(c.key, fr, 'behind' + p.who, `${p.who} stands behind the flame of a thick aura: move him beside it (at: / named p), frame wider, or let him show through (clear: 0.7 on the move)`); } }
-    for (const who of framedWho(c.setup.sub)) { const p = st.people.find((q) => q.who === who); if (!p) continue;
-      const q = charPts(p, f, c.p), m = posed.find((x) => x.who === who); if (m) for (const k of ['eyes', 'cheekL', 'cheekR'] as const) q[k].set(...m.pts[k]);
+    for (const who of framedWho(c.setup.sub)) { const p = st.people[findPerson(st, who)]; if (!p) continue;
+      const q = charPts(p, f, c.p), m = posed.find((x) => x.who === p.who); if (m) for (const k of ['eyes', 'cheekL', 'cheekR'] as const) q[k].set(...m.pts[k]);
       const z = q.eyes.distanceTo(c.p), r = q.cheekL.distanceTo(q.cheekR) / 2, ray = eye.copy(q.eyes).sub(c.p).normalize();
       for (const e of on) { const R = e.kind === 'sheet' ? (e.size ?? 2) * 0.3 : e.kind === 'charge' ? (e.core ?? 0.09) * 1.9 : e.kind === 'beam' ? (e.width ?? 0.2) * 1.3 : 0; if (!R) continue;
         const v = new THREE.Vector3(...pos(e.at, f)).sub(c.p), d = v.dot(ray); if (d < z && d > 0 && v.addScaledVector(ray, -d).length() * z / d < R * z / d + r * 0.5) soft(c.key, fr, who + e.kind, `${e.kind} in front of the face of ${who}`); }

@@ -19,6 +19,7 @@ import {crowdCamera} from '../core/crowd';
 import {computePose, PersonP} from '../chars/rig';
 import {SK, LOOKS, CART_K} from '../chars/charparts';
 import {hatSize} from '../chars/hats';
+import {same} from '../chars/costume';
 import {TAKES, PROPS, KICKS, WHIPS, FLASHES} from '@story/takes';
 import type {Size, Setup, Move, Take} from './takes_api';
 import {camLab} from '../lab/camera/flag';
@@ -99,7 +100,8 @@ type Sample = {pts: THREE.Vector3[]; anchor: THREE.Vector3; head?: CharPts; nCha
 const cartBox = (c: {p: V3; ry?: number; sc?: number}) => { const r = c.ry ?? 0, o: THREE.Vector3[] = [], k = (c.sc ?? 1) * CART_K;
   for (const x of [-0.33 * k, 0.33 * k]) for (const z of [-0.24 * k, 0.24 * k]) for (const y of [0, 1.05 * k]) o.push(V(c.p[0] + x * Math.cos(r) + z * Math.sin(r), y, c.p[2] - x * Math.sin(r) + z * Math.cos(r)));
   return o; };
-export function findPerson(st: ReturnType<typeof stage>, who: string) { return st.people.findIndex((p) => p.who === who); }
+/** who a take means: that id, else the same person in another costume (chars/costume.ts) */
+export function findPerson(st: ReturnType<typeof stage>, who: string) { const i = st.people.findIndex((p) => p.who === who); return i < 0 ? st.people.findIndex((p) => same(p.who, who)) : i; }
 /** key points of the subject list at one instant (old frame f) seen from roughly `cam` */
 function sampleAt(sub: string[], size: Size, f: number, cam: THREE.Vector3, posed = false): Sample {
   const st = stage(f), vel = velocities(f, st), pts: THREE.Vector3[] = []; let anchor = V(0, 0, 0), na = 0, head: CharPts | undefined, nChar = 0;

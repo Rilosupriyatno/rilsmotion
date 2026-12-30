@@ -16,7 +16,7 @@ Paths are under `src/engine/` unless they start with `skill/`. "May use" is the 
 
 | Lab | Owns | May use | Look at (test acts) | Checks on top of types + gates |
 |---|---|---|---|---|
-| characterlab | `chars/`, `chars_full/`, `core/crowd.ts`, `core/seat.ts`, `check/check_extras.ts`, `skill/rilsmotion/references/extras.md`, `new-hero.md`. Extras are characters too | look, motion (clips) | `_lineup`; extras: `_effectlab` | gate EXTRA; `_lineup` stills front, side, back |
+| characterlab | `chars/`, `chars_full/`, `core/crowd.ts`, `core/seat.ts`, `check/check_extras.ts`, `check/plan.ts`, `skill/rilsmotion/references/extras.md`, `new-hero.md`. Extras are characters too | look, motion (clips) | `_lineup`; extras: `_effectlab` | gate EXTRA; `_lineup` stills front, side, back |
 | motionlab | `lab/motion/`, `fx/` | character, look | `_movelab` | labs off = plain engine |
 | cameralab | `camera/`, `lab/camera/`, `check/check_camlab.ts` | character, staging, motion (joints, flag) | `_cameralab` | gate CAMLAB; labs off = plain engine |
 | kitlab | `kits/*` (sets, props, 2D layer) | look, character | `_template`, `demo_short`, plus an act that uses the kit | stills; `flicker.py` on a render |
