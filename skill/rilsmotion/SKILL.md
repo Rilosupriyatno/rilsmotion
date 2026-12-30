@@ -15,7 +15,8 @@ that subfolder, never the top of the repo. Run every command from it.
 1. **Project.** Ready when the project root has `src/engine/`, `src/cast/cast.ts` and `AGENTS.md`. `src/engine/` without `cast.ts`: an old project, `references/migrate-legacy.md`. Nothing there:
    `bash <skill>/scripts/new_project.sh <dir>` (engine + placeholder cast + rules file; `--with-demo` adds the demo act and its cast).
 2. **Profile.** `video-profile.md` in the project root, next to `src/`. One at the top of the repo instead: move it. Missing or still full of `<…>`: ask the user and fill it
-   from `profiles/TEMPLATE.md`, which says which keys are required and which are optional (with their defaults), then get their OK. Never invent a hero for them and never borrow the demo cast.
+   from `profiles/TEMPLATE.md`, which says which keys are required and which are optional (with their defaults), then get their OK. Always ask where full renders run
+   (`render_host`: this machine or another one; then also `pc_root`, its workspace, and the host's description in `AGENTS.md`). Never invent a hero for them and never borrow the demo cast.
 3. **Own hero?** If `cast.ts` still holds the placeholder or the demo cast, the first job is the user's character, rig and style:
    `references/new-hero.md`, up to the approved lineup, the style lock and the first golden frames. A script may be written before
    the rig exists; no act is built before it.

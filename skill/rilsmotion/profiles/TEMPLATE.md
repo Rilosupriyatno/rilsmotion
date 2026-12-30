@@ -27,16 +27,19 @@ quality_bar: <path of an approved act to match>
 # the folder this file is in, as an absolute path
 project_root: <absolute path of the project>
 
+# WHERE IT RENDERS: ask the user, don't guess. (An older profile without these lines counts as local / none, with a warning.)
+# local = full renders run on this machine; or the name of the render host as AGENTS.md describes it
+render_host: <"local", or the name of another machine that does the full renders>
+# the render workspace on that host, as an absolute path there; none when render_host is local
+pc_root: <workspace folder on the render host, or none>
+
 # OPTIONAL: a line you delete counts as the value written here. Change what differs for you.
 subtitle_languages: none
 # fixed hashtags, without #Shorts (the brief adds it)
 hashtags: none
 # how a builder renders a still
 stills_how: VIDEO=<act> npm run still -- --frame=<n> (writes out/still.png), on this machine
-# local, or the name of the remote host described in AGENTS.md
-render_host: local
-# on that host: the render workspace, and where finished videos are kept
-pc_root: none
+# on the render host: where finished videos are kept
 pc_storage: none
 # none = the built-in synthesis, or a tool / folder of sounds you may use
 sfx_source: none (built-in synthesis)

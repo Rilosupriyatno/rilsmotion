@@ -27,6 +27,6 @@ Read this before working here; it holds for every model and tool. Order of truth
 | `references/` | style lock, golden frames, engine version |
 
 ## Machines and publishing
-<fill in: "render locally, publish by hand", or the render host and publishing tool>
+<fill in: "render locally, publish by hand", or the render host (render_host and pc_root in the profile, how to start a job) and publishing tool>
 
 ## Lessons (add one after every review)

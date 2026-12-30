@@ -46,7 +46,9 @@ python3 <rilsmotion>/skill/rilsmotion/scripts/update_engine.py .                
 - Afterwards, before the next full render: types, gates, `npm run style` and `golden.py compare` (required after every engine update; render the goldens on the
   machine that made the references, or compare there). If STYLE or GOLDEN fails, the engine changed the look: ⏸ show stills, don't approve it yourself.
 
-## Step 5: checks and render (local, the default)
+## Step 5: checks and render
+First read `render_host` in `video-profile.md`. Missing: ask the user, don't assume. `local`: everything below runs here. A host name: the full render runs there, in `pc_root`
+("A remote render host" below); types, gates, stills, mix and mux stay here unless `AGENTS.md` says otherwise.
 ```bash
 VIDEO=<id> npm run types && VIDEO=<id> npm run gates
 python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py compare out/golden references/golden_frames   # after engine / kit / style changes
@@ -68,8 +70,8 @@ a migration nor an update carries them; the update and the migration print `SFX:
 `python3 src/engine/tools/sound.py --sfx-lib` (list: `src/engine/tools/sfx_lib.json`). It needs the program `earshot` (MIT; `uv tool install git+https://github.com/Leonxlnx/earshot`; works offline once installed), makes only what is missing or outdated and leaves files it did not
 make alone (`--force` = all anew). No earshot: copy `public/sfx` from a project that has it, or add your own `<name>.wav`. Your own sounds may use any other name.
 
-## Optional: a remote render host
-Describe the host in AGENTS.md (its name in your ssh config, the workspace path, how to start a job). Generic pattern:
+## A remote render host (`render_host` is not `local`)
+`<host>` = `render_host`, `<workspace>` = `pc_root`; both must be in the profile before the first full render. Describe the host in AGENTS.md (its name in your ssh config, the workspace path, how to start a job). Generic pattern:
 1. Sync (`public/sfx` is only needed where `sound.py` runs): `tar czf - src public/<id> package.json remotion.config.ts tsconfig.json | ssh <host> "tar xzf - -C <workspace>"`.
 2. On Windows a render started over ssh does not reach the GPU. Write a batch file and start it from a scheduled task in the desktop session:
    ```

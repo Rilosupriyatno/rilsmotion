@@ -70,5 +70,5 @@ A strong model writes and builds from the briefs; the main session produces and 
 ln -s "$(pwd)/skill/rilsmotion" ~/.claude/skills/rilsmotion
 ```
 
-Rendering is local by default; a remote render host and publishing tools are optional profile entries. Keys are read from the environment, never from the repo.
+The profile says where full renders run (`render_host`: `local` or another machine, with its workspace in `pc_root`); publishing tools are optional entries. Keys are read from the environment, never from the repo.
 Remotion has its own licence terms for companies: check them before commercial use.
