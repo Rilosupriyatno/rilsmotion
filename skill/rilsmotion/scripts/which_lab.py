@@ -29,7 +29,7 @@ LABS = {
                  ['python3 src/engine/tools/sound.py demo_short out/demo_sound, and _effectlab out/effectlab_sound (power sounds); the user judges by ear']),
     'scriptlab': ([C + 'check_script', C + 'script_words.json', S + 'references/script.md'], [],
                   ['npx tsx src/engine/check/check_script.ts src/videos/demo_short/script_marked.txt']),
-    'qualitylab': ([C, D + 'golden.py', D + 'look_check.py', D + 'flicker.py', D + 'sheet.py', S + 'references/gates.md', 'references/'], SHOWCASES,
+    'qualitylab': ([C, E + 'core/solids', D + 'golden.py', D + 'look_check.py', D + 'flicker.py', D + 'sheet.py', S + 'references/gates.md', 'references/'], SHOWCASES,
                    ['a changed gate: show that it still fails on a bad case', 'a changed render check: run it on a finished render']),
     'engine': ([E, 'src/index.ts', 'src/Root.tsx', 'src/types.d.ts', 'package.json', 'package-lock.json', 'tsconfig.json', 'remotion.config.ts'],
                SHOWCASES, [PLAIN]),
