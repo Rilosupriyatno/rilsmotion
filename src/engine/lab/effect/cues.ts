@@ -11,6 +11,7 @@ export type At = V3 | ((f: number) => V3);
 type Base = {f0: number; f1: number; at: At; color?: string; seed?: number;
   on?: number;              // a new drawing every `on` frames (2 = on twos, 3 = on threes)
   cut?: 'ok';               // this effect may be broken by a camera cut on purpose (the gate says nothing)
+  sound?: string | false;   // what it is heard as when the act plays power sounds (lab/sound/README.md): left out = by its kind, false = silent, or a kind: 'seal'
   body?: boolean};          // the light half of a power move (moves.ts): not drawn when the motion lab is off and nobody makes the move
 export type Charge = Base & {kind: 'charge'; radius?: number; core?: number; still?: number};   // energy pulled into a point; the last `still` frames hold their breath
 export type Shock = Base & {kind: 'shock'; radius?: number; amp?: number; ground?: boolean; n?: V3; impact?: boolean};   // amp = px on the 1920-high frame; impact = 2 two-tone frames; n = the ring stands in the air at `at`, facing this way (a fist on a door), instead of lying on the ground
