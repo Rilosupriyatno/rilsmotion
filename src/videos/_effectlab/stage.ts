@@ -8,6 +8,7 @@ import type {CartP} from '../../engine/kits/grocery/store';
 import {kotaExtras, type KotaProps} from '../../engine/kits/kota/kota';
 import {type Cue, windUp} from '../../engine/lab/effect/cues';
 import {beamMove, flashMove, powerMove, punchMove, sealMove, slashMove, spellMove} from '../../engine/lab/effect/moves';
+import type {Extras} from '../../engine/core/crowd';
 import {reactTo} from '../../engine/lab/effect/react';
 import {SHOT_START as S} from './timeline';
 import {SLAB} from './solids';
@@ -32,6 +33,13 @@ const M = {
 };
 type MoveName = keyof typeof M;
 const PLACE: Partial<Record<MoveName, V>> = {beam: [-0.75, 0, 5], slash: [-0.5, 0, 5], spell: [-0.6, 0, 5], punch: [-0.6, 0, 5], beam2: [-0.3, 0, 5], slash2: [-0.2, 0, 5], spell2: [-0.2, 0, 5], punch2: [-0.15, 0, 5]};
+/** why anybody else is here: a move is as strong as the people who see it think it is */
+const SEEN: Extras = {why: 'witnesses: their fright shows how strong the move is', count: 3};
+const WITNESS: Partial<Record<MoveName, Extras>> = {
+  beam2: {why: 'witnesses: this one is too much for them, they run for it', count: 3, mood: [[S.beam2, 'curious'], [S.beam2 + 30, 'tense'], [GO.beam2 + 3, 'flee']]},
+  seals2: {why: 'the neighbours who hoped he could do it: he can', count: 3, mood: [[S.seals2, 'curious'], [GO.seals2 + 44, 'cheer']]},
+  punch: {why: 'witnesses, and a boy who saw it coming', count: 2, named: [{role: 'boy', who: 'townc'}]},
+};
 const orb = (f: number): V => { const a = (f - S.light) / 105 * Math.PI * 2.2 - 0.6; return [Math.sin(a) * 0.72, 1.0 + 0.45 * Math.sin(a * 1.7), 5 + Math.cos(a) * 0.7]; };
 export const EFFECTS: Cue[] = [
   // 1 anticipation
@@ -94,6 +102,6 @@ export function stage(f: number): Stage {
     default: P.push(power('nara', GO.all, 8));
   }
   autoGaze(P, []);
-  P.push(...reactTo(kotaExtras(kota, f, P.map((p) => p.who)), EFFECTS, f));   // after autoGaze: the cast does not look round at them
+  if (move) P.push(...reactTo(kotaExtras(kota, f, P.map((p) => p.who), WITNESS[s.name as MoveName] ?? SEEN), EFFECTS, f));   // the power moves have witnesses; the single effects need nobody
   return {people: P, carts: [], extra: [], cars: [], meters: [], things: {}, kota, clock: 9, nStoryCars: 0};
 }
