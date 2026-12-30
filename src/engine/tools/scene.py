@@ -71,10 +71,13 @@ def loud(x, r):
     if not len(on): return 0, 0, -90.0
     return max(0, on[0] * .02 - .03), min(len(x) / r, (on[-1] + 1) * .02 + .06), 10 * np.log10(p[p > p.max() * 10 ** -2.5].mean() + 1e-12)
 
-def even(y, r, over=11.0):
+def even(y, r, over):
     """the peaks at most `over` dB above the level of the line, so the limiter at the end treats a crisp voice and a soft one alike and the levels between lines stay"""
-    top = 10 ** ((loud(y, r)[2] + over) / 20); n = int(.004 * r); m = -(-len(y) // n); pk = np.abs(np.pad(y, (0, m * n - len(y)))).reshape(m, n).max(1); g = np.minimum(1, top / np.maximum(pk, 1e-9))
-    g = np.min([np.roll(np.pad(g, 2, mode='edge'), k)[2:-2] for k in (-2, -1, 0, 1, 2)], axis=0); return y * np.interp(np.arange(len(y)), (np.arange(m) + .5) * n, np.convolve(np.pad(g, 1, mode='edge'), [.25, .5, .25], 'valid'))
+    n = int(.004 * r); m = -(-len(y) // n)
+    for _ in range(4):   # the level sinks with the peaks: again
+        top = 10 ** ((loud(y, r)[2] + over) / 20); pk = np.abs(np.pad(y, (0, m * n - len(y)))).reshape(m, n).max(1); g = np.minimum(1, top / np.maximum(pk, 1e-9))
+        g = np.min([np.pad(g, 2, mode='edge')[2 + k:2 + k + m] for k in (-2, -1, 0, 1, 2)], axis=0); y = y * np.interp(np.arange(len(y)), (np.arange(m) + .5) * n, np.convolve(np.pad(g, 1, mode='edge'), [.25, .5, .25], 'valid'))
+    return y
 
 def build(work):
     """lines/*.wav + the silences -> voice_raw.wav; fills in from (where the line begins in its recording), s and e (in voice_raw.wav)"""
@@ -85,7 +88,7 @@ def build(work):
         if rate != r: sys.exit(f"{x['file']}: {rate} Hz, expected {r}")
         a, b, _ = loud(y[int(x.get('cut', 0) * r):], r); a, b = a + x.get('cut', 0), b + x.get('cut', 0); y = y[int(a * r):int(b * r)]
         if not len(y): sys.exit(f"line {x['n']} is silent: scene.py voice ... --redo {x['n']}")
-        y = even(y, r); y = y * 10 ** ((-27 + x['db'] - loud(y, r)[2]) / 20); pk = np.abs(y).max(); y = y * min(1, .89 / pk)
+        y = even(y, r, 11 - max(0, x['db'])); y = y * 10 ** ((-27 + x['db'] - loud(y, r)[2]) / 20); pk = np.abs(y).max(); y = y * min(1, .89 / pk)
         f = min(int(.008 * r), len(y) // 2); y[:f] *= np.linspace(0, 1, f); y[-f:] *= np.linspace(1, 0, f)
         x.update({'from': round(a, 3), 's': round(t, 3), 'e': round(t + len(y) / r, 3)}); out.append(y); t += len(y) / r
     out.append(np.zeros(int(LAST * r))); write(f'{work}/voice_raw.wav', np.concatenate(out), r); json.dump(J, open(f'{work}/lines.json', 'w'), ensure_ascii=False, indent=1); return J
@@ -147,10 +150,10 @@ def heard_in(J, H):
     return out
 
 def judge(x, H):
-    """((middle of the last word before the line, middle of its first word) when something is said before it, or None; complaint or None) for one line. A misheard word is no complaint: short lines are hard to hear"""
+    """((middle of the last word before the line, end of its first word) when something is said before it, or None; complaint or None) for one line. A misheard word is no complaint: short lines are hard to hear"""
     a, b, st = [norm(t) for t in x['text'].split()], [norm(h[0]) for h in H], {norm(t) for t in x['style'].split()}
     if not H: return None, None
-    between = lambda k: ((H[k - 1][1] + H[k - 1][2]) / 2, (H[k][1] + H[k][2]) / 2)
+    between = lambda k: ((H[k - 1][1] + H[k - 1][2]) / 2, H[k][2] if k + 1 < len(H) else 1e9)   # whisper's times may lie half a second early
     M = [m for m in difflib.SequenceMatcher(a=a, b=b, autojunk=False).get_matching_blocks() if m.size]
     direction = sum(w in st and w not in a for w in b)
     if not M and direction >= 3:   # the direction, then a line whisper misheard ("mist" for "Missed."): the line begins after the last word of the direction
@@ -166,7 +169,7 @@ def judge(x, H):
 
 def quietest(path, lo, hi):
     """the middle of the last real pause (0.08 s; none: the longest) between two moments of a recording: whisper's word times are too rough to cut on"""
-    y, r = read(path); n = int(r * .01); y = y[int(lo * r):int(hi * r)]; m = len(y) // n
+    y, r = read(path); n = int(r * .01); hi = min(hi, len(y) / r - .15); y = y[int(lo * r):int(hi * r)]; m = len(y) // n
     if m < 2: return (lo + hi) / 2
     p = (y[:m * n].reshape(m, n) ** 2).mean(1); low = p <= max(p.max() * 10 ** -3.5, p.min() * 2); best, i = (0, int(p.argmin())), 0
     while i < m:
@@ -206,6 +209,7 @@ def align(work, heard, wav=None):
     json.dump(W, open(f'{work}/words.json', 'w'), ensure_ascii=False); print(f'{len(W)} words, {len({w["line"] for w in W})} lines -> {work}/words.json')
     if bad: sys.exit(f'FAIL: {len(bad)} line(s) are not the script: scene.py voice <marked.txt> {q(work)} --redo {",".join(map(str, bad))}, then whisper and align again')
     if wav: master(f'{work}/voice_raw.wav', wav)
+    if cuts: print('a direction was cut out: whisper on voice_raw.wav and align once more, to hear that nothing of it is left')
 
 def lufs(path, af='anull'):
     err = subprocess.run([FFMPEG, '-hide_banner', '-i', path, '-af', f'{af},ebur128=peak=true', '-f', 'null', '-'], capture_output=True, text=True).stderr.rsplit('Summary:', 1)[-1]
