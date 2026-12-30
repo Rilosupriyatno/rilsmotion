@@ -29,7 +29,7 @@ SRC = ue.SRC
 CP = 'src/engine/{}/charparts.ts'
 SUPPORTS = "export {kotaSupports as SUPPORTS} from '../../engine/kits_legacy/kota/kota';   // what props may stand on and people sit on in this act's kit (gates FLOAT, SEAT)\n"
 LABS_OFF = ('export const LOOK_LAB = false;     // made before the look lab existed: keeps the approved look. Remove this line to turn it on for this act\n'
-            'export const MOTION_LAB = false;   // made before the motion lab existed. Remove only this line to use its gaits\n')
+            'export const MOTION_LAB = false;   // made before the motion lab existed. Remove only this line to use its gaits and the power moves (*Move)\n')
 STAGE = ('export type Stage = {', "export type Stage = import('../../engine/core/staging').StageExtras & {")
 EXTRAS = ('movers', 'floaters', 'hud', 'ui')          # StageExtras in src/engine/core/staging.ts
 # old look.ts export -> src/style/style.ts export

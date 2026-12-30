@@ -8,12 +8,13 @@
 | FLOOR / FLOAT / SEAT / HANG | feet off the floor, a prop on nothing (also your own, see below), hips not on a seat, somebody in the air with nothing holding them |
 | CAMIN / CAMFACE | camera inside geometry or < 0.5 m from a face |
 | CAMLAB | experimental camera options: a focus pull (to a person or a prop) that cannot read, a ramp off a whip, a shake that loses the head |
+| EFFECT | experimental effects: a cue that cannot run, more at once than can be drawn, strobing impact frames. Soft `effect`: a face covered or washed out |
 | MISS | a camera setup names somebody who is not in the staging |
 | CROP / OCCL / FGBLOCK | the subject's face cut, hidden, or covered by somebody in front |
 | STILL / STIFF | one hold > 20 s; > 30 % of framed time in holds > 8 s |
 | TINY / PROP | subject under 15 % (9:16) / 10 % (16:9) of the frame height for 1 s; a KEY_PROP that never reads |
 | CARD / DEPTH / CROWD | the flat rig seen too steeply; 2D cards near the lens; painted people big enough to read as people (rule below) |
-| EXTRA | an extra without a story reason; too many for the shot, too big, in front of the cast, appearing or vanishing inside a take (`extras.md`) |
+| EXTRA | an extra without a story reason; too many for the shot, too big, in front of the cast, in the path of an effect, brighter than the hero, appearing or vanishing inside a take (`extras.md`) |
 | ACTION / SCRIPT | the narrator says it, the picture doesn't show it (`check/lexicon.ts` VERBS, NOUNS; names and your own VERBS / NOUNS rows in `cast.ts`); people he speaks of (PEOPLE, DOES) are not there or do something else |
 | FLICKER | somebody jumps > 0.4 m in one frame, acts flip-flop |
 | PULSE | no change for 12 s, hook > 6 s, no pause before the reveal, reveal outside 60-88 %, no echo at the end; no `PULSE` in solids.ts (a 16:9 act without the reveal says `PULSE = false`) |

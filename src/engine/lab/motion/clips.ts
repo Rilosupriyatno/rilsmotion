@@ -9,6 +9,7 @@
 import type {PersonP} from '../../chars/rig';
 import {realOf, type V3} from '../../core/clock';
 import {labOn} from './flag';
+import type {Seal} from './hands';
 
 export type Foot = [number, number, number];   // x ahead of the hip (side view), ankle lift, foot rotation (+ = toe up)
 export type Arm2 = [number, number, number];   // shoulder, elbow, wrist (+ = forward in side view, outward/up in front view)
@@ -19,6 +20,11 @@ export type LabPose = {
   lean: number; hd: number; hy: number;
   sq: number;             // whole-body squash (< 1) / stretch (> 1), volume kept
   roll: number;           // whole-body roll around the belly
+  stL?: number; stR?: number;   // arm length (1 = the rig's own): a punch that stretches
+  fist?: number;          // size of the right hand, the arm thickens with it (1 = the rig's own; keep the elbow straight)
+  seal?: Seal | '';       // both hands drawn as one sign between them (hands.ts) instead of two balls
+  fistL?: number; front?: boolean;   // the left hand; front = the right arm is drawn over the head (a fist at the camera)
+  hide?: boolean;         // not drawn at all (between two places of a flash step)
   turn: number; look: number;   // face: 1.15 = side profile, 0 = to the camera, < 0 = back over the shoulder
 };
 export type LabPerson = PersonP & {lab: LabPose & {ground: number; vy: number}};
@@ -45,11 +51,11 @@ const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const mix3 = <T extends number[]>(a: T, b: T, k: number) => a.map((v, i) => mix(v, b[i], k)) as T;
 export const STAND = 0.385;   // hip height of a standing rig (leg length 0.395 minus a soft knee)
 const REST: LabPose = {k: 1, hip: STAND, fL: [0.05, 0, 0], fR: [-0.05, 0, 0], aL: [-0.08, 0.15, 0], aR: [0.06, 0.18, 0], lean: 0, hd: 0, hy: 0, sq: 1, roll: 0, turn: 1.15, look: 0};
-const P = (o: Partial<LabPose>): LabPose => ({...REST, ...o});
+export const P = (o: Partial<LabPose>): LabPose => ({...REST, ...o});
 export function mixPose(a: LabPose, b: LabPose, k: number): LabPose {
   if (k <= 0) return a; if (k >= 1) return b;
   const o = {...a} as any;
-  for (const n of Object.keys(a) as (keyof LabPose)[]) o[n] = Array.isArray(a[n]) ? mix3(a[n] as number[], b[n] as number[], k) : mix(a[n] as number, b[n] as number, k);
+  for (const n of Object.keys(a) as (keyof LabPose)[]) o[n] = typeof a[n] === 'boolean' || typeof a[n] === 'string' ? a[n] : Array.isArray(a[n]) ? mix3(a[n] as number[], b[n] as number[], k) : mix(a[n] as number, b[n] as number, k);
   return o;
 }
 

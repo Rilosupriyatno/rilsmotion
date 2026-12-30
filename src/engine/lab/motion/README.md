@@ -60,3 +60,7 @@ The clips above replace the whole body, so anything held through `reach` would c
 - Blur: `labShutter` shortens the shutter on the fastest frames so a face does not show double lines.
 - `caption_check.ts` lists captions that sit on a face; `SHORTS_UI.top(f)` moves them.
 - Dust must stay near white: the AO pass darkens any other colour in patches.
+
+## Pose fields for power moves
+`LabPose` also has `stL` / `stR` (arm length), `fist` / `fistL` (hand size), `front` (right arm over the head, fist drawn with knuckles), `seal` (both hands as one
+sign, `hands.ts`) and `hide`. `joints.ts` tells where head and hands of a pose are (`labPts`); the picture, the cues and the gates share it.

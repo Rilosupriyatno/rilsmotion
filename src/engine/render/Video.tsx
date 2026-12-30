@@ -35,12 +35,18 @@ const LAB: MotionLab | undefined = ML === false || !labOn() ? undefined : ML ?? 
 /** LOOK LAB (engine/lab/look): ON by default with the config in src/style/style.ts. An act may export its own LOOK_LAB, or `false`; --props='{"looklab":false}' = off for one render */
 const LL = (STORY_SET as {LOOK_LAB?: LookLabConf | false}).LOOK_LAB;
 const LK = resolveLookLab(LL === false ? undefined : LL ?? LOOK_LAB_DEFAULT);
+/** EFFECT LAB (engine/lab/effect): only for an act whose stage.ts exports EFFECTS; --props='{"effectlab":false}' = off for one render */
+const EF = effectOn() ? (STORY_STAGE as {EFFECTS?: Cue[]}).EFFECTS : undefined;
 const groundAt = (x: number, z: number) => SX.GROUND_AT ? SX.GROUND_AT(x, z) : 0;
 import {FORMAT} from '@story/format';
 import {LookLab, labPostDispose, labPostFrame, labPostInit, labTone, resolveLookLab, type LookLabConf} from '../lab/look';
 import {motionLab} from '../lab/motion/LabCharacter';
 import {labOn} from '../lab/motion/flag';
 import {rampShutter} from '../lab/camera/shutter';
+import {EffectLabPass} from '../lab/effect/pass';
+import {effectOn} from '../lab/effect/flag';
+import type {Cue} from '../lab/effect/cues';
+import * as STORY_STAGE from '@story/stage';
 import {glMeter, glMeterLog} from './glmeter';
 import {LOOK_LAB as LOOK_LAB_DEFAULT} from '@style/style';
 import {MOOD as moodAt} from '@story/look';
@@ -130,7 +136,7 @@ const FX: React.FC<{f: number; people: {p: V3; lift?: string; float?: unknown}[]
   const ry = (p: V3) => Math.atan2(cam.x - p[0], cam.z - p[2]);
   return (<>
     {carts.map((c, i) => <mesh key={'c' + i} geometry={plane} material={mats.contact} rotation={[-Math.PI / 2, 0, 0]} position={[c.p[0], 0.008, c.p[2]]} scale={[1.0, 0.7, 1]} renderOrder={1} />)}
-    {people.map((p, i) => <group key={'p' + i}>
+    {people.map((p, i) => (p as {lab?: {hide?: boolean}}).lab?.hide ? null : <group key={'p' + i}>
       {(() => {   // on the surface under the feet (a person standing on a prop keeps it at the feet); in the air it shrinks with height
         const g = groundAt(p.p[0], p.p[2]), surf = p.lift === 'air' ? g : Math.max(g, p.p[1]), sh = 1 / (1 + Math.max(0, p.p[1] - surf) * 1.2);
         return <mesh geometry={plane} material={mats.contact} rotation={[-Math.PI / 2, 0, 0]} position={[p.p[0], surf + 0.009, p.p[2]]} scale={[0.95 * sh, 0.55 * sh, 1]} renderOrder={1} />;
@@ -168,7 +174,7 @@ const LeanShadows: React.FC = () => { const scene = useThree((s) => s.scene);
     const {x: w, y: h} = sh.mapSize, d = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); d.format = THREE.DepthFormat; d.compareFunction = THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter;   // = WebGLShadowMap, PCF
     sh.map = new THREE.WebGLRenderTarget(w, h, {format: THREE.RedFormat, depthTexture: d}); sh.camera.updateProjectionMatrix(); }); });   // three applies shadow-camera-left/right/.. only when it makes the map itself
   return null; };
-const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<typeof todAt>; anchor: THREE.Vector3; rt: number}> = ({k, focus, cInf, tod, anchor, rt}) => {
+const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<typeof todAt>; anchor: THREE.Vector3; rt: number; f: number}> = ({k, focus, cInf, tod, anchor, rt, f}) => {
   const {camera, scene} = useThree();
   const fx = useMemo(() => {
     const b = new BloomEffect({blendFunction: BlendFunction.ADD, intensity: LOOK_BLOOM.intensity, luminanceThreshold: LOOK_BLOOM.threshold, luminanceSmoothing: LOOK_BLOOM.smoothing, mipmapBlur: true, levels: 6, radius: LOOK_BLOOM.radius});   // LOOK
@@ -177,7 +183,7 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
     const tm = X('agx') ? ToneMappingMode.AGX : X('aces') ? ToneMappingMode.ACES_FILMIC : X('reinhard') ? ToneMappingMode.REINHARD2 : ToneMappingMode.NEUTRAL;
     const A = LOOK_PREM.ao, ao = new AOPass(camera as THREE.PerspectiveCamera, {radius: XV('aor', A.radius), strength: XV('ao', A.strength), bias: 0.004, color: A.color, scale: A.scale, gain: XV('aog', A.gain)});
     const cv = LOOK_COLOUR ? new ColourEffect(LOOK_COLOUR.day) : null;   // COLOUR v2 hue-aware vibrance (null = v5)
-    return {ao, ink: new InkPass(scene, camera as THREE.PerspectiveCamera), bloom: b, tone: (LK && labTone(LK)) ?? new ToneMappingEffect({mode: tm}), grade: g, noise: n, lens: new LensBlur({maxCoC: 18, nearScale: 1.1}), cv, lab: LK ? labPostInit(LK, camera as THREE.PerspectiveCamera) : null};
+    return {ao, ink: new InkPass(scene, camera as THREE.PerspectiveCamera), bloom: b, tone: (LK && labTone(LK)) ?? new ToneMappingEffect({mode: tm}), grade: g, noise: n, lens: new LensBlur({maxCoC: 18, nearScale: 1.1}), cv, lab: LK ? labPostInit(LK, camera as THREE.PerspectiveCamera) : null, magic: EF?.length ? new EffectLabPass(camera as THREE.PerspectiveCamera, EF) : null};
   }, [camera, scene]);
   fx.noise.rt = rt;
   fx.lens.focus = Math.max(0.3, focus); fx.lens.cInf = cInf * LOOK_DOF.cInfScale; fx.lens.farDim = 0.08;
@@ -192,6 +198,7 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
   fx.ink.set(P.ink);
   if (fx.cv && LOOK_COLOUR) fx.cv.set(LOOK_COLOUR[tod]);
   if (LK && fx.lab) labPostFrame(LK, fx, tod);
+  fx.magic?.set(f);
   if (X('nograde')) fx.grade.amount = 0; if (X('nolens')) fx.lens.cInf = 0; if (X('nonoise')) fx.noise.blendMode.opacity.value = 0; if (X('nobloom')) fx.bloom.intensity = 0;
   // unmount frees the GPU: @react-three/postprocessing never disposes its composer, and R3F's dispose={null} on a primitive
   // nulls the object's dispose(), so every pass here would leak (~440 MB per remount at 1080x1920)
@@ -200,11 +207,11 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
   // it needs no depth planes (~41 MB at 1080x1920, same pixels). Runs before the first draw: nothing was allocated yet.
   // Its MSAA stays: without it (-66 MB) a stray pixel moves by 1/255 in one frame out of four
   useLayoutEffect(() => { const o = comp.current?.outputBuffer as THREE.WebGLRenderTarget | undefined; if (!o) return; o.depthTexture?.dispose(); o.depthTexture = null; o.depthBuffer = false; o.dispose(); }, [fx]);
-  useEffect(() => { const c = comp.current; return () => { for (const o of [fx.ao, fx.ink, fx.bloom, fx.tone, fx.grade, fx.noise, fx.lens, fx.cv, c] as any[]) o?.dispose(); labPostDispose(fx.lab); }; }, [fx]);   // ref is null by cleanup time
+  useEffect(() => { const c = comp.current; return () => { for (const o of [fx.ao, fx.ink, fx.bloom, fx.tone, fx.grade, fx.noise, fx.lens, fx.cv, fx.magic, c] as any[]) o?.dispose(); labPostDispose(fx.lab); }; }, [fx]);   // ref is null by cleanup time
   return useMemo(() => (
     <EffectComposer ref={comp} multisampling={4}>
       <primitive object={fx.ao} />{fx.lab?.ao && <primitive object={fx.lab.ao} />}<primitive object={fx.bloom} />{!X('noink') && <primitive object={fx.ink} />}
-      <primitive object={fx.lens.pre} /><primitive object={fx.lens.main} />
+      <primitive object={fx.lens.pre} /><primitive object={fx.lens.main} />{fx.magic && <primitive object={fx.magic} />}
       {!X('notone') && <primitive object={fx.tone} />}{fx.cv && !X('nocolour') && <primitive object={fx.cv} />}<primitive object={fx.grade} /><primitive object={fx.noise} />
     </EffectComposer>), [fx]);
 };
@@ -267,7 +274,7 @@ const Scene: React.FC<{f: number; rt: number; width: number; height: number; vel
         <SetAfter d={d} f={f} st={st} cam={cam} vel={vel} tod={tod} />
         <FX f={f} people={st.people} carts={st.carts} cam={cam} />
         {LK && <LookLab c={LK} f={f} tod={tod} k={k} width={width} height={height} />}
-        <Post key={GLM_REMOUNT ? Math.round(f * 100) : 0} k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} rt={rt} />
+        <Post key={GLM_REMOUNT ? Math.round(f * 100) : 0} k={k} focus={cc.focus} cInf={Math.max(cc.cInf, SX.DOF_MIN ?? 0)} tod={tod} anchor={cc.anchor} rt={rt} f={velAt ?? f} />
         <LeanShadows />
         {velAt !== undefined && <Shutter i={i} n={n} visit={visit} next={() => setAt({visit, i: i + 1})} />}
       </ThreeCanvas>
