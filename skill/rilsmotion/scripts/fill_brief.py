@@ -111,7 +111,7 @@ def check(vals, args, root):
     own = vals.get('project_root', '')
     if own and 'project_root' not in args and 'project_root' not in templ and not same(Path(own).expanduser(), root):
         bad.append(f'project_root is {own}, but the project root (the folder that holds src/engine and this profile) is {root}: correct the line (in a git worktree: pass project_root={root})')
-    gone = [a for a in dict.fromkeys('src/videos/' + a for a in re.findall(r'(?:src/videos/|(?<![\w./-])(?=_))(\w[\w-]*)', vals.get('quality_bar', ''))) if not (root / a).is_dir()]
+    gone = [a for a in ue.named_acts(vals.get('quality_bar', '')) if not (root / a).is_dir()]
     if gone:
         bad.append(f'quality_bar names an act this project does not have: {", ".join(gone)}. Name an approved act of yours, or until you have one {ue.first_bar(root)}')
     bar, best = vals.get('quality_bar', '').rstrip('/'), ue.first_bar(root)

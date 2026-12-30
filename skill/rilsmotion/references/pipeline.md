@@ -40,7 +40,7 @@ git -C <rilsmotion> show main:skill/rilsmotion/scripts/run.sh | bash -s <rilsmot
 - The plan: `new`, `overwrite` (an engine file you never edited), `removed` (gone from the engine), `keep` (yours), `conflict` (you edited an engine file: this stops the update).
 - "from before rilsmotion": `references/migrate-legacy.md`.
 - Showcase acts (`src/videos/_*` besides `_template` and `_lineup`) belong to the engine. Not every version has them (`ls src/videos`); a project that lacks one gets it. An act of your own under the same name is left alone (the run says so).
-  One the engine no longer has is removed: it was a copy. If you changed it, it stays with a WARNING. If `quality_bar` named it, the run says so: choose another act with the user.
+  One the engine no longer has is removed: it was a copy. If you changed it, it stays with a WARNING. If `quality_bar`, `AGENTS.md` or the golden list names an act that went, the run ends with a WARNING: file, line and fix. Do it before the next brief (choose the new `quality_bar` with the user).
 - Your cast, style, all other videos, locks, profile and own kits are never touched. `references/engine_version.json` records the version: commit it.
 - `STOPPED` = somebody edited an engine file. Nothing was written; the diff is printed. Report it to rilsmotion; `--replace-edits` takes the engine's
   version and keeps a copy of the edited files in `engine-edits-<time>/`.

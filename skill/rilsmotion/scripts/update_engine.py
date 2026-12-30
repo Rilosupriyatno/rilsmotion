@@ -174,10 +174,32 @@ def old_showcase(root, base):
     return [a for a in sorted(acts - set(SHOWCASE)) if (root / a).is_dir()]
 
 
-def mentions(root, act):
-    """the project's own files that still name an act"""
-    return [f for f in ('video-profile.md', 'AGENTS.md', 'references/golden_frames.json')
-            if (root / f).is_file() and re.search(rf'\b{act.split("/")[-1]}\b', (root / f).read_text(encoding='utf-8'))]
+def named_acts(value):
+    """the acts a quality_bar value names, as src/videos/<id>"""
+    return list(dict.fromkeys('src/videos/' + a for a in re.findall(r'(?:src/videos/|(?<![\w./-])(?=_))(\w[\w-]*)', value)))
+
+
+def dangling(root, gone):
+    """the WARNING that closes a run while the project's own files name an act that is not there (gone: the acts this update removes), or None.
+    A quality_bar without its act is reported on every run, whoever removed the act"""
+    there = sorted({f'src/videos/{d.name}' for d in (root / 'src/videos').glob('*') if d.is_dir()} - set(gone) | set(SHOWCASE))
+    starters = [a for a in ('src/videos/_template', 'src/videos/_lineup') if a in there]
+    own = [a for a in there if a not in starters and a not in SHOWCASE]
+    out = []
+    for f in ('video-profile.md', 'AGENTS.md', 'references/golden_frames.json'):
+        if not (root / f).is_file(): continue
+        for n, line in enumerate((root / f).read_text(encoding='utf-8').splitlines(), 1):
+            if f == 'video-profile.md' and line.lstrip().startswith('#'): continue
+            bar = re.match(r'\s*quality_bar\s*:(.*)', line) if f == 'video-profile.md' else None
+            acts = [a for a in named_acts(bar[1]) if a not in there] if bar else [a for a in gone if re.search(rf'\b{a.split("/")[-1]}\b', line)]
+            if not acts: continue
+            fix = ('fill_brief.py stops on it. Set it to an act that is there (choose with the user):\n'
+                   + ''.join(f'        {what}: {", ".join(x[-12:])}{" (the last 12)" if len(x) > 12 else ""}\n' for what, x in
+                             [('your own acts, if approved', own), ('showcase acts of the engine', SHOWCASE), ('starter acts', starters)] if x)
+                   + f'      e.g.  quality_bar: {next(iter([*SHOWCASE, *starters, *own]), "none")}' if bar
+                   else 'take that frame out of the list (ask the user: it was approved)' if f.endswith('.json') else 'take the name out of that line')
+            out.append(f'  {f}, line {n}{" (quality_bar)" if bar else ""} names {", ".join(acts)}: {fix}')
+    return '\nWARNING: this project names acts that are not there' + (' after this update' if gone else '') + '. The update does not write in these files; change them yourself:\n' + '\n'.join(out) if out else None
 
 
 def not_checkout(root):
@@ -324,7 +346,6 @@ def main(argv=None, migrating=False):
               'It may stop working. Yours? Move it to src/videos/<your id>/. Not needed? Delete the folder')
     for d in gone_acts:
         print(f'note: {d} is a showcase act this engine version does not have; it goes (an engine copy, no work of yours in it)')
-        if mentions(root, d): print(f'      still named in {", ".join(mentions(root, d))}: change that yourself; an act that is there for quality_bar: {first_bar(SRC)}')
     if ver.endswith('-dirty'): print('note: the rilsmotion checkout has uncommitted changes; they are part of this update')
     if old not in ('not recorded', 'unknown') and has_git() and subprocess.run(
             ['git', '-C', str(CHECKOUT), 'merge-base', '--is-ancestor', old.replace('-dirty', ''), REF or 'HEAD'], stderr=subprocess.DEVNULL).returncode:
@@ -362,8 +383,10 @@ def main(argv=None, migrating=False):
     done = {'added': add, 'updated': [f for f in update + edited if f in new], 'removed': remove + [f for f in edited if f not in new]}
     changes = any(done.values())
     if sfx_note(root) and not migrating: print(sfx_note(root))
+    warning = None if migrating else dangling(root, gone_acts)      # printed last: above the plan nobody sees it
     if a.check:
         print('BEHIND: commit or stash your work, then run the update before the next full render' if changes else 'UP TO DATE')
+        if warning: print(warning)
         return 1 if changes else 0
     if dirty and changes: halt('STOPPED: nothing was changed. ' + dirty)
 
@@ -387,11 +410,15 @@ def main(argv=None, migrating=False):
             d.rmdir()
     for d in gone_acts: shutil.rmtree(root / d, ignore_errors=True)      # what is left there is junk (.DS_Store)
     write_version(root, new)                          # last: an interrupted update can simply be run again
-    if not changes: print('UP TO DATE'); return 0
     if migrating: return 0
+    if not changes:
+        print('UP TO DATE')
+        if warning: print(warning)
+        return 0
     print('UPDATED. Next:' + (' npm install;' if {'package.json', 'package-lock.json'} & set(done['added'] + done['updated']) else '')
           + ' types, gates and npm run style of the act you are working on, then golden.py compare: required before the next full render (references/pipeline.md).\n'
           'A STYLE failure now means the engine changed a locked part of the look: show the user stills before any --approve.')
+    if warning: print(warning)
     return 0
 
 
