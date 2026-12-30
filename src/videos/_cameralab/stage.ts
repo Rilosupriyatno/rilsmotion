@@ -4,7 +4,7 @@ import {autoGaze} from '../../engine/core/staging';
 import {type PersonP, seq} from '../../engine/chars/rig';
 import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
-import type {KotaProps} from '../../engine/kits/kota/kota';
+import {kotaExtras, type KotaProps} from '../../engine/kits/kota/kota';
 import {gait} from '../../engine/lab/motion/clips';
 import {SHOT_START} from './timeline';
 export {TOTAL, shotAt};
@@ -13,7 +13,7 @@ export type Stage = {people: PersonP[]; carts: CartP[]; extra: string[]; cars: C
 export const RUN = gait('nara', 'run', [-4.6, 0, 5], [-1.0, 0, 5], SHOT_START.whip, SHOT_START.whip + 66, {expr: 'worried'});
 export function stage(f: number): Stage {
   const s = shotAt(f), lf = s.lf, P: PersonP[] = [];
-  const kota: KotaProps = {scene: 'gang'};
+  const kota: KotaProps = {scene: 'gang', crowd: 'rig'};
   switch (s.name) {
     case 'shake': P.push({who: 'nara', p: [0, 0, 5], ...seq(lf, [[0, 'idle', 'neutral'], [18, 'lookSide', 'worried'], [54, 'shrug', 'worried']]), gaze: 'cam'}); break;
     case 'handheld': P.push({who: 'nara', p: [0, 0, 5], ...seq(lf, [[0, 'idle', 'worried'], [35, 'lookSide', 'worried'], [75, 'idle', 'neutral']])}); break;
@@ -25,5 +25,6 @@ export function stage(f: number): Stage {
       {who: 'tomo', p: [0.6, 0, 3.2], ...seq(lf, [[0, 'idle', 'neutral'], [36, 'wave', 'happy']])}); break;
   }
   autoGaze(P, []);
+  P.push(...kotaExtras(kota, f, P.map((p) => p.who)));   // the people in the background: rigs, never painted crowds
   return {people: P, carts: [], extra: [], cars: [], meters: [], things: {}, kota, clock: 9, nStoryCars: 0};
 }

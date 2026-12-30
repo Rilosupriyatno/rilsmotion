@@ -14,5 +14,5 @@ const FACES: Expr[] = ['neutral', 'happy', 'worried', 'angry', 'surprised', 'smu
 export function stage(f: number): Stage {
   const view = shotAt(f).name as 'front' | 'side' | 'back', n = CAST.length;
   const people = CAST.map((who, i): PersonP => ({who, p: [(i - (n - 1) / 2) * 1.25, 0, 5], act: 'idle', expr: FACES[i % FACES.length], view}));
-  return {people, carts: [], extra: [], cars: [], meters: [], things: {}, kota: {scene: 'gang'}, clock: 9, nStoryCars: 0};
+  return {people, carts: [], extra: [], cars: [], meters: [], things: {}, kota: {scene: 'gang', crowd: 'rig'}, clock: 9, nStoryCars: 0};
 }

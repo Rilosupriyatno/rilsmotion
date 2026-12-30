@@ -20,7 +20,7 @@ export const RUN = gait('nara', 'run', [-3.6, 0, 4.8], NARA, 0, 44, {expr: 'worr
 export function stage(f: number): Stage {
   const s = shotAt(f), lf = s.lf, n = s.name, P: StagePerson[] = [];
   const w = (word: string, k = 1) => Math.round((T(n, word, k) - SHOT_REAL[n]) * 30);
-  const k: KotaProps = {scene: 'gang', cats: [{p: CAT, ry: -0.3, col: 'oyen', s: 1.5, pose: 'sit', look: Math.sin(f * 0.04) * 0.3}]};
+  const k: KotaProps = {scene: 'gang', crowd: 'rig', cats: [{p: CAT, ry: -0.3, col: 'oyen', s: 1.5, pose: 'sit', look: Math.sin(f * 0.04) * 0.3}]};
   const hand: V3 = [NARA[0] + 0.36, 0.76, NARA[2] + 0.24];   // where she holds the letter
   const hold = {reach: {R: [0.31, 0.27, 1] as V3}};             // her hand goes to the letter's edge ([outward, above the hips, weight])
   switch (n) {
