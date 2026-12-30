@@ -21,11 +21,12 @@
 | LIVELOOK | set.tsx lacks `GROUND_AT`, `DOF_MIN` >= 15 or `MOTION_BLUR` |
 | STYLE | a region you locked has changed (empty lock = passes), or can no longer be found. Your own files (a kit, a finished act) join the lock through `"files"` in `style_lock.json` (check_style.ts) |
 
-FLOAT, SEAT, HANG, CROWD, DEPTH and the SCRIPT nouns only know the kota kit. (An act on your own version of that kit exports its supports in solids.ts: `export {kotaSupports as SUPPORTS} from '<your kit>'`.) In other sets the run prints `NOT CHECKED for this kit` with the shots:
-check those by eye.
+FLOAT, SEAT, HANG, CROWD and DEPTH know a set through its kit's `surfaces.ts` (`src/engine/kits/registry.ts`). The kota kit has one; a kit of your own gets one too, and the act that uses it says `import '../../kits/<name>/surfaces';` in solids.ts.
+A shot without a registered kit is printed as `NOT CHECKED, no registered kit on stage`: check it by eye. The SCRIPT nouns of the engine only know the kota kit; words for yours are `NOUNS` rows in `cast.ts`.
+(An act on your own version of the kota kit exports its supports in solids.ts: `export {kotaSupports as SUPPORTS} from '<your kit>'`.)
 
 ### Your own props
-A prop or surface the act draws itself (a score board, a plate, a bench of your own kit) is invisible to the gates until `solids.ts` declares it. It works in every set, with or without the kota kit:
+A prop or surface the act draws itself (a score board, a plate, a bench of your own kit) is invisible to the gates until `solids.ts` declares it. It works in every set, with or without a registered kit:
 ```ts
 import type {OwnProps, OwnSupports} from '../../engine/check/own';
 export const OWN_PROPS: OwnProps = (st, f) => [

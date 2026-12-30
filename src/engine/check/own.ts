@@ -6,7 +6,7 @@
 import * as SOL from '@story/solids';
 import {LOOKS} from '../chars/charparts';
 import type {V3} from '../core/clock';
-import type {Support} from '../kits/kota/kota';
+import type {Support} from '../kits/registry';
 
 export type OwnProp = {
   name: string;
