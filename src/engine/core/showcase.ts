@@ -1,4 +1,4 @@
-// Who plays in the engine's showcase acts (src/videos/_effectlab, _cameralab). They ship to every project, so they name nobody: the project's
+// Who plays in the engine's showcase acts (src/videos/_*, when there are any: importing this file is what marks an act as one). They ship to every project, so they name nobody: the project's
 // hero leads, somebody else of the cast plays opposite, and a townsperson (chars/folk.ts) stands in for whoever the cast does not have yet.
 // To see a move on another body: REMOTION_SHOWCASE=<lead>,<partner> (ids of the cast or folk0..folk27), for gates, stills and renders alike.
 import {EXTRAS, HERO, LOOKS as CAST, type Who} from '@cast/cast';
