@@ -29,7 +29,7 @@ needs a clean git tree; `--check` does not, and prints what would happen to ever
 file was edited. Details: `references/pipeline.md`.
 **Project from before rilsmotion** (`src/engine/` but no `src/cast/cast.ts`; its cast sits in `src/engine/chars*/charparts.ts`): never force the update, it would wipe the
 cast. Move it over once with `migrate_legacy.py` (`npm install`, then a dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.
-**Background people** are rig extras (`kotaExtras`, `crowd: 'rig'` on the kota props: a few people as atmosphere, fewer the closer the camera: 1-2 in a 9:16 medium shot), never painted crowds near the camera (gate CROWD).
+**Extras** (other people in the picture) are characters and part of the story: none unless a beat needs them, each with a reason (`kotaExtras(..., {why, ...})`, gate EXTRA), never painted crowds. Read `references/extras.md` before you write one in.
 
 ## The pipeline
 The *director* is a strong subagent (Opus) that writes and builds; the *producer* is you: briefs, voice, renders, checks, delivery.

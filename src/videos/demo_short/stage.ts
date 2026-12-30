@@ -5,7 +5,7 @@ import {autoGaze, type StageExtras, type StagePerson} from '../../engine/core/st
 import {seq} from '../../engine/chars/rig';
 import type {CarP, MeterP, Things} from '../../engine/kits/downtown/street';
 import type {CartP} from '../../engine/kits/grocery/store';
-import {kotaExtras, type KotaProps} from '../../engine/kits/kota/kota';
+import type {KotaProps} from '../../engine/kits/kota/kota';
 import {gait} from '../../engine/lab/motion/clips';
 export {TOTAL, shotAt};
 /** StageExtras: the optional fields the engine reads (movers, floaters, hud, ui). Fields of your own go in the braces */
@@ -49,7 +49,6 @@ export function stage(f: number): Stage {
       break;
     }
   }
-  P.push(...kotaExtras(k, f, P.map((p) => p.who)));
   autoGaze(P, []);
   return {people: P, carts: [], extra: [], cars: [], meters: [], things: {}, kota: k, clock: 9 + f / 3600, nStoryCars: 0};
 }

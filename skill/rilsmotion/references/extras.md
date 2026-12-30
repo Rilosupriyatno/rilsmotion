@@ -1,0 +1,93 @@
+# Extras: the other people in the picture
+
+## 1. Purpose: only when the story needs them, otherwise none
+A scene has no extras until somebody writes them in. Ask one question per beat: **what does the story lose if this person is not here?** No answer, no extra.
+The answer goes into `why`, and the gate fails without it.
+
+| They are here because | For example |
+|---|---|
+| their reaction tells how big something is | witnesses of a power move, a street that falls silent |
+| the narrator speaks of them | "warga berlarian", "the villagers cheer" |
+| the hero wants something from people | a crowd that will not listen, an empty shop with one customer |
+| one of them does a small thing that matters | the vendor drops his fruit, a kid points at what nobody saw |
+| the place is the point and would be a lie without them | a market rush, a festival, a station at eight |
+
+Not a reason: "the street looks empty", "it adds life", "the last act had some". An empty street is a choice too. Leave them out of intimate and sad beats, of
+inserts, and of close-ups, unless being watched is what the beat is about.
+
+**Extras are characters.** Same rig, same `people` list, same floor, light and shadow, their own breath, blink and thoughts. Every gate checks them like the
+cast (FLOOR, OCCL, EDGE, FLICKER, STILL, STIFF ...). Only their part differs: they are secondary in the framing. Never painted rows (gate CROWD).
+The test for every still: *does the eye go straight to the main action, and does the place still feel alive?* The first half wins.
+
+## 2. Part of the story
+Their mood follows the beat. Set `mood` when the story says how they feel.
+
+| Beat | `mood` | What they do |
+|---|---|---|
+| nothing has happened yet | `calm` | stand, chat, look about |
+| something is coming | `curious`, then `tense` | look at it, stop talking, arms crossed |
+| real danger | `afraid`, `flee` | a step back and stay; or run off to their own side and be gone |
+| a wonder | `awe` | wide eyes, one word to the neighbour |
+| the win | `cheer` | one big gesture of about a second, then smiles |
+| a loss in public | `sad` | heads down, quiet |
+| a sad or intimate beat | no extras | the cut takes them away |
+
+Moods change on story frames: `mood: [[S.duel, 'curious'], [GO + 4, 'flee']]`. Each person turns with his own delay. After `flee` nobody is back before a cut.
+**A part** (`named`): one extra the story uses, with a `role` that is the word the narrator says ('vendor', 'pedagang', 'boy'). He may do one small action, cued on its
+word like the cast's. One such person in a scene is plenty; if he needs a second beat, he is cast: write him in `cast.ts`.
+**What is said must be seen.** If the narrator says people are there or do something, they are and they do: gates SCRIPT and ACTION, section 7.
+
+## 3. How many: a maximum, never a target
+Counted in the picture, from how tall the biggest cast member stands in the frame (the size labels of the takes are unreliable: an `FS` of one person is closer than an `MS`).
+
+| cast height in the frame | 9:16 | 16:9 |
+|---|---|---|
+| over 95 % (CU) | 0 | 1 |
+| 70-95 % (MCU) | 1 | 3 |
+| 50-70 % (MS) | 2 | 3 (5 under 60 %) |
+| 42-50 % (FS, two people) | 3 | 5 |
+| 25-42 % (WS) | 5 | 8 |
+| under 25 % (EWS) | 7 | 11 |
+
+- One or two is the normal answer, `count` starts at 2. Ask for what the beat needs, not for what the table allows. Where nobody fits well, nobody stands.
+- More: only when the number itself is the story (a festival, a market rush, a protest). `times: 2` doubles the maximum; the `why` says so. More than that reads as a concert.
+- Zero: emotional close beats, inserts, a hero who is alone.
+
+## 4. Where they stand
+`kotaExtras` does this through the real camera of the take; with `at` or `p` it is your job. (The kit scenes `pasar`, `stasiun` and `gang` have areas to stand in; elsewhere they take the kit's few fixed places.)
+- **Depth**: behind the action, at least 1.3 times as far from the lens as the subject, spread over middle and back. Never between the lens and the cast.
+- **Sides**: beside the action, with air round every face of the cast. Whole faces: not cut by the edge, not half behind somebody.
+- **Empty space stays empty** round the action and where it is going.
+- **No line-up**: not on one depth, not one head above the other, not evenly spaced, no steps or stands.
+- **Out of the way**: 1.25 m from the path of a beam, a shot or a slash. People who will flee need a free way out.
+- **One take, one crowd**: they keep their places while the take runs, also across two story beats, and nobody appears or vanishes in it. A cut may move or change
+  them; people the story knows keep their side of the hero.
+
+## 5. Acting: small, then a short reaction
+- They live there, they do not perform: breath, blink, a glance, a word to the neighbour (mouth and head, no waving arms). Nobody in step with anybody.
+- They do not look into the camera, and the cast does not look round at them unless the story says so.
+
+## 7. The gates
+| Gate | Fails when |
+|---|---|
+| EXTRA | no `why`; more people in the picture than section 3; a face over 85 % of the size of the cast's biggest; together over 15 % of the frame; one in front of the cast; one who appears, vanishes or jumps inside a take |
+| SCRIPT | the narrator speaks of people (warga, penonton, orang-orang, villagers, onlookers ...) and no extra is in the picture |
+| ACTION | he says what they do (berlarian, bersorak, ketakutan, watch, cheer ...) and their mood is another; a named part does not do its action |
+| `extra` (a warning) | four in one row; one who is never seen; loose words ("people say", "everyone") with nobody there |
+
+Older acts (no `crowd: 'rig'`, no extras) only get warnings from the script rules. Your own words: `PEOPLE` and `DOES` rows in `cast.ts` (shape: `check/lexicon.ts`).
+The gate cannot see whether a reason is a good one. Look at the stills.
+
+## 8. In the code
+```ts
+import {kotaExtras} from '../../engine/kits/kota/kota';
+const kota: KotaProps = {scene: 'gang', crowd: 'rig'};          // no painted rows; stages nobody by itself
+autoGaze(P, []);                                                // first, or the cast looks round at them
+const taken = P.map((p) => p.who);
+if (n === 'duel') P.push(...kotaExtras(kota, f, taken, {
+  why: 'witnesses: their fright shows how strong she is', count: 2,
+  named: [{role: 'vendor', ...seq(lf, [[0, 'idle', 'neutral'], [w('drops'), 'cling', 'shock']])}],
+}));
+```
+`why` · `count` (2; 0 when somebody is named) · `mood` · `named` · `at` (exact places instead of `count`) · `times`. The project's `EXTRAS` in cast.ts come first, then 28 generated
+townsfolk (`chars/folk.ts`); a row `folk3` in cast.ts replaces one. `crowd.ts` holds the numbers of sections 3-5, `check_extras.ts` those of section 7: change them together with this page.

@@ -20,14 +20,13 @@ import {RumahSet, rumahSupports, type RumahProps} from './kotaRumah';
 import {AlunSet, Fireworks, type AlunScene, type AlunProps} from './kotaAlun';
 import type {PersonP} from '../../chars/rig';
 import {EXTRAS} from '@cast/cast';
-import {FORMAT} from '@story/format';
 import {FOLK} from '../../chars/folk';
-import {crowdLife, crowdSince, placeCrowd, type Zone} from '../../core/crowd';
+import {extrasFor, type Extras, type Zone} from '../../core/crowd';
 
 export type KotaScene = 'mall' | 'office' | 'home' | 'terrace' | 'roof' | 'harbor' | 'sky' | 'field' | TownScene | AlunScene;   // TownScene: kotaTown.tsx; AlunScene: kotaAlun.tsx
 export type KotaProps = {
   scene: KotaScene;
-  crowd?: 'painted' | 'rig';                           // town scenes: 'rig' = no painted people, stage kotaExtras instead (new work: always). Absent = painted rows, as old acts have them
+  crowd?: 'painted' | 'rig';                           // town scenes: 'rig' = no painted people; the story's own extras come from kotaExtras (new work: always 'rig'). Absent = painted rows, as old acts have them
   dusk?: boolean;                                      // town scenes: evening sky
   kioskEmpty?: boolean;                                // pasar: the perfume kiosk stripped bare
   motor?: {p: V3; ry?: number; lean?: number; wheel?: number};   // the ojek motorbike
@@ -231,17 +230,10 @@ const CROWD_AT: Partial<Record<KotaScene, {zones: Zone[]; avoid: [number, number
   pasar: {zones: [{x: [-5, 5], z: [2.4, 3.6], share: 3}, {x: [-6, 6], z: [0.2, 2.0], share: 4}, {x: [-7, 7], z: [-3.8, -0.2], share: 3}], avoid: [[-3.6, 2.6, 1.1], [-7.4, 1.4, 1.1], [3.4, 2.8, 1.1], [7.6, 1.6, 1.1], [-5.6, 4.4, 0.5], [5.6, 4.6, 0.5], [-1.4, 0.6, 0.5]]},
   stasiun: {zones: [{x: [-5, 5], z: [2.8, 3.6], share: 3}, {x: [-6, 6], z: [1.9, 2.7], share: 4}], avoid: [[-3.6, 3.4, 0.95], [4.2, 3.4, 0.95], [-5.6, 4.2, 0.3], [6, 4.4, 0.3], [-6, 2.6, 0.1], [-2, 2.6, 0.1], [2, 2.6, 0.1], [6, 2.6, 0.1]]},
 };
-/** extras are atmosphere: a few, behind the cast and smaller. How many follows from how close the camera is (core/crowd.ts `few`), 9:16 / 16:9:
- *  close 0-1 / 1, medium 1-2 / 3, full 3 / 5, wide 5 / 8, very wide 7 / 11. density = times that (2: a festival); count = the number for a very
- *  wide shot, closer shots follow; at = your own spots, exactly those */
-export type ExtrasO = {count?: number; density?: number; at?: V3[]};
-/** Background people as real rig characters, for every gate to check: P.push(...kotaExtras(k, f, P.map((p) => p.who))).
- *  Town scenes with `crowd: 'rig'`: a few people placed through the camera of the take (core/crowd.ts), the cast's EXTRAS first, then the generated
- *  townsfolk (chars/folk.ts). Everywhere else: a few of EXTRAS at the edges of the set, as before. They react to power moves through reactTo. */
-export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o: ExtrasO = {}): PersonP[] {   // taken: cast already on stage (no duplicates)
-  const C = k.crowd === 'rig' ? CROWD_AT[k.scene] : undefined, ids = [...EXTRAS, ...FOLK] as string[];
-  if (k.crowd === 'rig' && o.at) return crowdLife({spots: ids.filter((w) => !taken.includes(w)).slice(0, o.at.length).map((who, i) => ({who, p: o.at![i]})), focus: [0, 1, 5], start: crowdSince(f)}, f);
-  if (C) return crowdLife(placeCrowd(f, k.scene, ids, (o.count === undefined ? 1 : o.count / (FORMAT === '16x9' ? 11 : 7)) * (o.density ?? 1), C.zones, C.avoid), f).filter((p) => !taken.includes(p.who));
+/** The extras of a beat: P.push(...kotaExtras(k, f, P.map((p) => p.who), {why: 'witnesses: ...', count: 3})). Only when the story needs them, and it
+ *  says why (`Extras` in core/crowd.ts; rules: extras.md in the skill). With `crowd: 'rig'` and no `o` there is nobody. The project's EXTRAS come first,
+ *  then the generated townsfolk (chars/folk.ts). Acts from before `crowd: 'rig'` keep their few people at the edges of the set. */
+export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o?: Extras): PersonP[] {   // taken: cast already on stage (no duplicates)
   const spots: Record<string, V3[]> = {
     mall: [[-5.4, 0, 3.6], [-4.6, 0, 3.1], [-3.9, 0, 3.8], [5.2, 0, 3.4], [5.9, 0, 2.9], [4.5, 0, 3.0]],
     terrace: [[5.4, 0, 3.8], [6.0, 0, 3.3]],
@@ -251,6 +243,8 @@ export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o: Ext
     alun: [[-6.0, 0, 6.5], [-5.2, 0, 7.4], [-4.4, 0, 6.8], [5.4, 0, 6.6], [6.1, 0, 7.5], [4.6, 0, 7.8], [5.0, 0, 5.8]],
     field: [[-4.8, 0, 3.6], [-5.4, 0, 3.2], [4.6, 0, 3.4], [5.3, 0, 3.0]],
   };
+  if (k.crowd === 'rig') { if (!o) return []; const C = CROWD_AT[k.scene], here = spots[k.scene] ?? [];
+    return extrasFor(f, k.scene, [...EXTRAS, ...FOLK] as string[], taken, C || o.at ? o : {...o, at: here.slice(0, o.count ?? (o.named ? 0 : 2))}, C?.zones ?? here.map((p) => ({x: [p[0], p[0]], z: [p[2], p[2]]})), C?.avoid ?? []); }
   const acts: [string, string][] = [['idle', 'neutral'], ['lookSide', 'happy'], ['wave', 'happy'], ['talk', 'smirk'], ['idle', 'happy'], ['shrug', 'neutral']];
   return EXTRAS.filter((who) => !taken.includes(who)).slice(0, (spots[k.scene] ?? []).length).map((who, i) => {
     const p = spots[k.scene][i];
@@ -269,6 +263,7 @@ export const kotaCrowdCards = (k: KotaProps): CrowdCard[] => (k.crowd === 'rig' 
 export function kotaSupports(k: KotaProps): Support[] {
   if (k.rumah) { const {rumah, ...rest} = k; return [...rumahSupports(rumah), ...(rumah.ruang ? [] : kotaSupports(rest))]; }
   switch (k.scene) {
+    case 'gang': return [{kind: 'top', x: [-30, 30], z: [0.2, 2.2], y: 0.12}];          // the pavement
     case 'home': return [
       {kind: 'seat', x: [-1.05, 1.05], z: [2.6, 3.45], y: 0.5},          // Sofa p [0,0,3.0]
       {kind: 'top', x: [-0.75, 0.75], z: [4.2, 5.0], y: 0.485},          // Table p [0,0,4.6] w 1.5 d 0.8 h 0.45

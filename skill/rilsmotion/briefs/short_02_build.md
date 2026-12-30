@@ -4,7 +4,7 @@ You are the animation director and engineer for {{channel}} ({{hero_name}}). Pro
 
 TASK: build {{short_code}} as ONE act `src/videos/{{act_id}}/` (start from src/videos/_template, FORMAT '9x16') until `GATES: PASS hard=0` and the stills look good. The script is APPROVED, don't change it: {{video_folder}}/script/{{short_code}}_marked.txt. Design: {{video_folder}}/DESIGN.md. ALREADY THERE, don't regenerate: public/{{act_id}}/voice.wav ({{voice_secs}} s including the 4 s tail) and src/videos/{{act_id}}/timeline.ts ({{shot_count}} shots).
 
-READ FIRST: AGENTS.md; {{skill_dir}}/references/craft.md, gates.md, fix-up-front.md; src/engine/lab/motion/README.md. COPY the structure of an approved act: {{quality_bar}}.
+READ FIRST: AGENTS.md; {{skill_dir}}/references/craft.md, gates.md, fix-up-front.md; extras.md if DESIGN.md has extras (never add any yourself); src/engine/lab/motion/README.md. COPY the structure of an approved act: {{quality_bar}}.
 
 FROM THE START
 - LIVELOOK exports (GROUND_AT, DOF_MIN 20, MOTION_BLUR); the motion and look labs stay on. SHORTS_UI captions, `PULSE = {reveal: '<shot>'}`, `PACE = {design: '<path of DESIGN.md from the project root>'}`, KEY_PROPS (signature: {{hero_signature}}, plus the key prop), `breaks` before the reveal in sound.json, an effect on every gag (source: {{sfx_source}}).

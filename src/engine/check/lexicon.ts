@@ -56,6 +56,24 @@ export const NOUNS: {say: string; need: Pred; what: string; at?: At; kit?: 'kota
   ...((CAST as any).NOUNS ?? []),
 ];
 
+/** words for people nobody named: while they are said, extras (or somebody of the cast besides the one it is about) must be in the picture. `loose`: also used for nobody
+ *  in particular ('people say'), only a warning. Your own: `export const PEOPLE = [{say: 'para tamu'}]` in cast.ts */
+export const PEOPLE: {say: string; loose?: boolean}[] = [
+  ...['crowd', 'townspeople', 'townsfolk', 'villagers', 'onlookers', 'bystanders', 'passers-by', 'spectators', 'audience', 'witnesses', 'neighbors', 'neighbours', 'shoppers', 'vendors'].map((say) => ({say})),
+  ...['warga', 'penonton', 'kerumunan', 'penduduk', 'pejalan kaki', 'orang-orang', 'para pedagang', 'para tetangga', 'para pembeli', 'saksi mata'].map((say) => ({say})),
+  ...['people', 'everyone', 'everybody', 'semua orang', 'orang banyak'].map((say) => ({say, loose: true})), ...((CAST as any).PEOPLE ?? []),
+];
+/** what is said of them in the same sentence -> how they must feel (extra.mood) or act. Your own rows: DOES in cast.ts */
+export const DOES: {say: string[]; moods: string[]; acts?: string[]}[] = [
+  {say: ['berlarian', 'berlari*', 'lari', 'kabur', 'melarikan diri', 'bubar', 'flee*', 'run', 'runs', 'ran', 'running', 'scatter*'], moods: ['flee']},
+  {say: ['bersorak*', 'sorak*', 'bertepuk tangan', 'cheer*', 'applaud*', 'clap*', 'celebrate*', 'merayakan'], moods: ['cheer'], acts: ['cheer', 'bounce', 'wave']},
+  {say: ['ketakutan', 'takut', 'panik', 'berteriak', 'menjerit', 'afraid', 'scared', 'terrified', 'panic*', 'scream*'], moods: ['afraid', 'flee']},
+  {say: ['terpana', 'tercengang', 'takjub', 'melongo', 'kagum', 'gasp*', 'amazed', 'stunned', 'awe'], moods: ['awe']},
+  {say: ['menonton', 'menatap', 'menyaksikan', 'penasaran', 'berkumpul', 'watch*', 'stare*', 'gather*', 'curious'], moods: ['curious', 'awe', 'tense'], acts: ['lookSide', 'think']},
+  {say: ['tegang', 'cemas', 'khawatir', 'menahan napas', 'nervous*', 'worried', 'hold their breath'], moods: ['tense', 'afraid']},
+  {say: ['sedih', 'menangis', 'berduka', 'sad', 'cry', 'cries', 'mourn*'], moods: ['sad'], acts: ['slump']}, ...((CAST as any).DOES ?? []),
+];
+
 /** does a narration phrase match words starting at i? ('*' at a word's end = any ending) */
 export function phraseAt(words: string[], i: number, say: string): number {
   const ps = say.split(' ');

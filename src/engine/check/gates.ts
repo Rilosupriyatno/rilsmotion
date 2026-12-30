@@ -18,6 +18,7 @@
 //             (default 20 %) of the frame height for >= 15 frames (in its shot, if given): the signature element unseen
 //   CARD      a framed person seen from > 28 deg above or > 26 deg below their head (>= 15 frames): the flat 2D rig shows
 //; a deliberate far reveal sets tinyOk on the setup
+//   EXTRA     extras without a story reason, too many, too big, in front of the cast (check_extras.ts)
 //   STYLE     locked look/motion code (ink, skeleton, hero, expressions, part painters, poses + acts, look pipeline, 2D layer)
 //             differs from references/style_lock.json
 //   DEPTH     a 2D card (kit KOTA_CARDS) on screen within 8 m of the camera for >= 15 frames: near = 3D, far = 2D
@@ -38,9 +39,10 @@ import {bubble} from '../kits/layer2d/paint2d';
 import {storyIssues} from './check_story';
 import {styleIssues} from './check_style';
 import {liveLookIssues} from './check_livelook';
-import {KOTA_CARDS} from '../kits/kota/kota';
+import {extraIssues} from './check_extras';
+import {KOTA_CARDS, kotaSupports} from '../kits/kota/kota';
 
-const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'DEPTH', 'STYLE', 'LIVELOOK', 'MISS'];
+const HARD = ['LOGIC', 'FLOOR', 'CAMIN', 'CAMFACE', 'CROP', 'OCCL', 'FGBLOCK', 'STILL', 'STIFF', 'BUBBLE', 'TINY', 'PROP', 'ACTION', 'SCRIPT', 'SAFE', 'MOTION', 'FLICKER', 'PULSE', 'FLOAT', 'SEAT', 'HANG', 'CARD', 'CROWD', 'EXTRA', 'DEPTH', 'STYLE', 'LIVELOOK', 'MISS'];
 type G = {kind: string; key: string; f: number; msg: string};
 const out: G[] = [];
 
@@ -110,7 +112,8 @@ for (let fr = 0; fr < TOTAL; fr++) {
     if (frac >= (kp.min ?? 0.2)) propSeen.set(kp.name, (propSeen.get(kp.name) ?? 0) + 1);
   }
   st.people.forEach((p, i) => {
-    if (!p.inCar && !p.sit && !p.lift && Math.abs(p.p[1]) > 0.02) out.push({kind: 'FLOOR', key: c.key, f: fr, msg: `${p.who} ${p.p[1] > 0 ? 'floating' : 'sunk'} y=${p.p[1].toFixed(2)}`});
+    const step = !!p.extra && !!(st as any).kota && kotaSupports((st as any).kota).some((u) => u.kind === 'top' && Math.abs(p.p[1] - u.y) < 0.02 && p.p[0] >= u.x[0] && p.p[0] <= u.x[1] && p.p[2] >= u.z[0] && p.p[2] <= u.z[1]);   // an extra on the pavement stands on something the kit knows
+    if (!p.inCar && !p.sit && !p.lift && !step && Math.abs(p.p[1]) > 0.02) out.push({kind: 'FLOOR', key: c.key, f: fr, msg: `${p.who} ${p.p[1] > 0 ? 'floating' : 'sunk'} y=${p.p[1].toFixed(2)}`});
     if (p.bg && Math.abs(p.p[0] - c.p.x) > 32) return;
     const q = charPts(p, f, c.p, vel[i]);
     if (q.basket && q.basket.y < -0.04) out.push({kind: 'FLOOR', key: c.key, f: fr, msg: `${p.who} basket sinks into the floor (bottom y=${q.basket.y.toFixed(2)})`});   // q.basket = basket bottom; <= 4 cm graze is invisible
@@ -132,6 +135,7 @@ for (const kp of KEY_PROPS) if ((propSeen.get(kp.name) ?? 0) < 15)
 // ---- story gates: ACTION SCRIPT SAFE MOTION FLICKER PULSE (check_story.ts) ----
 for (const i of storyIssues()) out.push(i);
 for (const i of liveLookIssues()) out.push(i);   // LIVELOOK: shadows, background blur, motion blur (check_livelook.ts)
+for (const i of extraIssues()) out.push(i);   // EXTRA: the extras of the story (check_extras.ts)
 for (const i of styleIssues()) out.push(i);   // STYLE lock: locked look/motion code unchanged (check_style.ts)
 
 // ---- framing (every 2nd real frame) ----

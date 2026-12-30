@@ -4,7 +4,7 @@ You are the animation director and engineer of the {{channel}} episode you wrote
 
 TASK: build act {{act_n}} as `src/videos/{{act_id}}/` (FORMAT '16x9') until `GATES: PASS hard=0` and the stills look good. Script, approved: {{video_folder}}/script/B{{act_n}}_marked.txt. timeline.ts and public/{{act_id}}/voice.wav EXIST, don't regenerate. Set / prop / cast API: {{video_folder}}/ASSETS.md. This act's story job: {{act_job}}. COPY the structure of the approved act with the same job: {{golden_act}}.
 
-READ FIRST: AGENTS.md; {{skill_dir}}/references/craft.md, gates.md, fix-up-front.md; src/engine/lab/motion/README.md.
+READ FIRST: AGENTS.md; {{skill_dir}}/references/craft.md, gates.md, fix-up-front.md; extras.md if DESIGN.md has extras (never add any yourself); src/engine/lab/motion/README.md.
 
 REQUIRED: seq() with 3+ steps per framed character per shot, cued on words; listeners react in turn; a new camera key every 2-4 s; push-ins on accusations and punchlines; LIVELOOK exports (DOF_MIN >= 15), labs on; sound.json (mood per shot, effects on gags; in the reveal act also PULSE, `breaks` and `PACE = {design: '<path of DESIGN.md from the project root>'}`; the other acts export `PULSE = false`); night interiors 'workshop' + MOOD 0.12-0.25; hard cuts for short inserts; every head inside the frame; props in use are in hands; signature: {{hero_signature}}; hero exactly: {{hero_look}}.
 

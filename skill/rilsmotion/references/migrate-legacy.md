@@ -39,6 +39,7 @@ New acts leave out both lines.
    compare with what the act gave before, and don't rebuild a published video for them. Types errors that were there before stay.
 2. `--prove` compares the frames for you. With stills by hand: render the same ones and compare. Film grain differs by a hair; lines, colours, hats and costumes must not.
    CROWD measures painted people now: acts on `kits_legacy` are not measured (the run says so), an old act on the current kit needs a waiver (gates.md).
+   `kotaExtras(k, f, taken)` without a reason still stages the old few people in an act without `crowd: 'rig'`; with it, it stages nobody (`extras.md`).
 3. Read `engine-edits-<time>/edits.patch`. Something you need that the engine lacks: report it to rilsmotion. Gates that knew your own kits' props are gone from the
    engine: words go into `VERBS` / `NOUNS` in `cast.ts`, the rest you check by eye.
 4. Prove the rest of the STYLE lock (below), then ⏸ show the user the stills. `--approve` only for what is still listed as open, and only after their OK.

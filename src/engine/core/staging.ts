@@ -37,9 +37,9 @@ export const seatOf = (c: CarP, side = 1): V3 => { const r = c.ry ?? 0, lx = -0.
  *  people in cars and background walkers keep the rig default (off-centre resting turn). */
 export function autoGaze(P: PersonP[], Mt: MeterP[]) {
   P.forEach((a) => {
-    if (a.gaze || a.bg || a.inCar || a.look !== undefined) return;
+    if (a.gaze || a.bg || a.extra || a.inCar || a.look !== undefined) return;
     let best: V3 | undefined, bd = 4;
-    for (const b of P) { if (b === a || b.bg) continue; const d = Math.hypot(b.p[0] - a.p[0], b.p[2] - a.p[2]); if (d < bd) { bd = d; best = [b.p[0], 1, b.p[2]]; } }
+    for (const b of P) { if (b === a || b.bg || b.extra) continue; const d = Math.hypot(b.p[0] - a.p[0], b.p[2] - a.p[2]); if (d < bd) { bd = d; best = [b.p[0], 1, b.p[2]]; } }
     if (!best) for (const m of Mt) { const d = Math.hypot(m.p[0] - a.p[0], m.p[2] - a.p[2]); if (d < Math.min(bd, 2.5)) { bd = d; best = [m.p[0], 1, m.p[2]]; } }
     if (best) a.gaze = best;
   });
