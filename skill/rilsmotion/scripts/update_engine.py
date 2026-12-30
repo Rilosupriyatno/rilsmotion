@@ -16,7 +16,8 @@ A project from before rilsmotion (its cast inside src/engine/chars/charparts.ts)
 
 ENGINE  owns src/engine, src/index.ts, src/Root.tsx, src/types.d.ts, skill/rilsmotion. An edited one stops the update before anything is written.
         Also the showcase acts this engine version has (src/videos/_* that play with engine/core/showcase.ts; maybe none), unless the project
-        already had an act of its own under that name: that one stays.
+        already had an act of its own under that name: that one stays. A showcase act this version no longer has is removed; with a change of yours in
+        it, it stays and the run warns.
 SHARED  package.json, package-lock.json, tsconfig.json, remotion.config.ts: updated while you have not edited them, otherwise kept and reported.
 PROJECT owns everything else (cast, style, all other videos, public, references, profile, AGENTS.md) and every file it ADDED under src/engine
         (your own kits). Those are never written or deleted.
@@ -167,6 +168,18 @@ def has_engine(p):
     return (p / 'src/engine').is_dir()
 
 
+def old_showcase(root, base):
+    """showcase acts in the project that this engine version does not have (base: the recorded fingerprints; they hold no other acts)"""
+    acts = {*showcase(root), *('/'.join(f.split('/')[:3]) for f in base if f.startswith('src/videos/'))}
+    return [a for a in sorted(acts - set(SHOWCASE)) if (root / a).is_dir()]
+
+
+def mentions(root, act):
+    """the project's own files that still name an act"""
+    return [f for f in ('video-profile.md', 'AGENTS.md', 'references/golden_frames.json')
+            if (root / f).is_file() and re.search(rf'\b{act.split("/")[-1]}\b', (root / f).read_text(encoding='utf-8'))]
+
+
 def not_checkout(root):
     """why this copy of the scripts cannot update anything, or None"""
     if root == CHECKOUT or (CHECKOUT / VERSION).is_file() or not all((CHECKOUT / m).exists() for m in ENGINE + SHARED):
@@ -256,22 +269,33 @@ def main(argv=None, migrating=False):
     root = a.project.resolve()
     if not_checkout(root): halt(not_checkout(root))
     if not has_engine(root): halt(not_a_root(root))
+    global ENGINE
     if not migrating: use_ref(a.ref, quiet=a.init)      # migrate_legacy.py has chosen it already
     legacy = is_legacy(root)
     if not legacy and not (root / 'src/cast/cast.ts').is_file(): halt(f'{root} has src/engine but no src/cast/cast.ts: restore the project\'s cast first.')
+    vfile = root / VERSION
+    recorded = json.loads(vfile.read_text()) if vfile.is_file() else {}
+    base, old = recorded.get('files', {}), recorded.get('version', 'not recorded')
+    gone_acts = [] if a.init else old_showcase(root, base)
+    ENGINE = [*OWNED, *SHOWCASE, *gone_acts]
     links = [m for m in ['src', 'src/videos', 'skill', *ENGINE] if (root / m).is_symlink()]
     if links: halt(f'{", ".join(links)} is a symlink: updating would write outside the project. Replace it with a real copy first.')
 
     new = fingerprints(SRC)
     if a.init: return write_version(root, new)
     dirty = None if a.check or migrating else not_clean(root)
-    vfile = root / VERSION
-    recorded = json.loads(vfile.read_text()) if vfile.is_file() else {}
-    base, old = recorded.get('files', {}), recorded.get('version', 'not recorded')
     mine, hist = fingerprints(root), history()
     shipped = lambda f: mine[f] == base.get(f) or mine[f] in hist.get(f, {})      # exactly as some engine version shipped it
     theirs = [d for d in SHOWCASE if (fs := [f for f in mine if f.startswith(d + '/')])      # the project's own act under a showcase name
               and not any(f in base for f in fs) and not all(mine[f] == new.get(f) or shipped(f) for f in fs)]
+    changed = {}                                      # an old showcase act with files no engine version shipped -> those files
+    for d in list(gone_acts):
+        fs = [f for f in mine if f.startswith(d + '/')]
+        odd = [f for f in fs if not shipped(f)]
+        if not odd: continue
+        gone_acts.remove(d)
+        if any(f in base or f in hist for f in fs): changed[d] = odd      # else the act was never the engine's: yours, nothing to say
+        mine = {f: h for f, h in mine.items() if f not in fs}
     for d in theirs: new, mine = ({f: h for f, h in x.items() if not f.startswith(d + '/')} for x in (new, mine))
 
     add, update, remove, edited, kept, own = [], [], [], [], [], []
@@ -295,6 +319,12 @@ def main(argv=None, migrating=False):
     ver = version()
     print(f'engine: {old} -> {ver}')
     for d in theirs: print(f'note: {d} is an act of your own, so it is left alone. To get the engine\'s showcase act, rename yours and run this again')
+    for d, odd in changed.items():
+        print(f'WARNING: {d} is a showcase act this engine version no longer has, but it is not as the engine shipped it ({", ".join(odd)}), so it stays. '
+              'It may stop working. Yours? Move it to src/videos/<your id>/. Not needed? Delete the folder')
+    for d in gone_acts:
+        print(f'note: {d} is a showcase act this engine version does not have; it goes (an engine copy, no work of yours in it)')
+        if mentions(root, d): print(f'      still named in {", ".join(mentions(root, d))}: change that yourself; an act that is there for quality_bar: {first_bar(SRC)}')
     if ver.endswith('-dirty'): print('note: the rilsmotion checkout has uncommitted changes; they are part of this update')
     if old not in ('not recorded', 'unknown') and has_git() and subprocess.run(
             ['git', '-C', str(CHECKOUT), 'merge-base', '--is-ancestor', old.replace('-dirty', ''), REF or 'HEAD'], stderr=subprocess.DEVNULL).returncode:
@@ -350,7 +380,12 @@ def main(argv=None, migrating=False):
         (root / f).parent.mkdir(parents=True, exist_ok=True)
         (root / f).write_bytes(canon(f, data) if starter else data)
         shutil.copymode(SRC / f, root / f)
-    for f in done['removed']: (root / f).unlink()
+    for f in done['removed']:
+        (root / f).unlink()
+        for d in (root / f).parents:                  # no empty folders left behind
+            if d == root or any(d.iterdir()): break
+            d.rmdir()
+    for d in gone_acts: shutil.rmtree(root / d, ignore_errors=True)      # what is left there is junk (.DS_Store)
     write_version(root, new)                          # last: an interrupted update can simply be run again
     if not changes: print('UP TO DATE'); return 0
     if migrating: return 0
