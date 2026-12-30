@@ -8,7 +8,7 @@ READ FIRST: AGENTS.md; {{skill_dir}}/references/craft.md, gates.md, fix-up-front
 
 FROM THE START
 - LIVELOOK exports (GROUND_AT, DOF_MIN 20, MOTION_BLUR); the motion and look labs stay on. SHORTS_UI captions, `PULSE = {reveal: '<shot>', pause: 0.8}` (seconds of real silence in the voice before it), `PACE = {design: '<path of DESIGN.md from the project root>'}`, KEY_PROPS (signature: {{hero_signature}}, plus the key prop), `breaks` before the reveal in sound.json, an effect on every gag (source: {{sfx_source}}).
-- seq() with 3+ steps per framed character per shot, cued on words; listeners react in turn; a new camera key every 2-4 s; hard cuts for short inserts.
+- seq() with 3+ steps per framed character per shot, cued on words; listeners react in turn; a new camera key every 2-4 s; hard cuts for short inserts. A power-up and the action after it are ONE take with a camera move, no hard cut; the aura stays on until the story ends it (`keep`, src/engine/lab/effect/README.md).
 - Props and surfaces you draw yourself: declare them in solids.ts (OWN_PROPS / OWN_SUPPORTS, gates.md), so the gates check them.
 - Check EVERY character's head against the frame edge. A prop in use is in the hand and moves on cues. Test visible story rules per frame.
 - The hero looks exactly like the profile: {{hero_look}}; NEVER: {{hero_never}}.

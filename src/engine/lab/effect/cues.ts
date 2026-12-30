@@ -10,15 +10,16 @@ import {effectOn} from './flag';
 export type At = V3 | ((f: number) => V3);
 type Base = {f0: number; f1: number; at: At; color?: string; seed?: number;
   on?: number;              // a new drawing every `on` frames (2 = on twos, 3 = on threes)
+  cut?: 'ok';               // this effect may be broken by a camera cut on purpose (the gate says nothing)
   body?: boolean};          // the light half of a power move (moves.ts): not drawn when the motion lab is off and nobody makes the move
 export type Charge = Base & {kind: 'charge'; radius?: number; core?: number; still?: number};   // energy pulled into a point; the last `still` frames hold their breath
-export type Shock = Base & {kind: 'shock'; radius?: number; amp?: number; ground?: boolean; impact?: boolean};   // amp = px on the 1920-high frame; impact = 2 two-tone frames
+export type Shock = Base & {kind: 'shock'; radius?: number; amp?: number; ground?: boolean; n?: V3; impact?: boolean};   // amp = px on the 1920-high frame; impact = 2 two-tone frames; n = the ring stands in the air at `at`, facing this way (a fist on a door), instead of lying on the ground
 export type Sheet = Base & {kind: 'sheet'; size?: number; sheet?: 'burst' | 'smoke'};
 export type Light = Base & {kind: 'light'; i?: number; range?: number; back?: boolean; flicker?: number; orb?: number; attack?: number; release?: number};   // orb = draw the source, radius in m; back = behind the subject: rims all round
 export type Decal = Base & {kind: 'burn' | 'frost' | 'crack'; radius?: number; n?: V3; grow?: number; fade?: number; hot?: number};   // n = surface normal; grow / fade / hot in frames
 export type Bolt = Base & {kind: 'bolt'; to: At; width?: number; jag?: number; branches?: number};
 /** power: 0-1 fades the coat; 1-2.5 thickens it (anime power-up), 1 and below draw exactly the plain coat */
-export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number; strands?: number; motes?: number; attack?: number; release?: number};
+export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number; strands?: number; motes?: number; attack?: number; release?: number; clear?: number};   // clear 0..1: the inside of a thick coat (power > 1) lets people behind it through, the rim stays
 export type Flow = Base & {kind: 'flow'; n?: number; len?: number; radius?: number; rise?: number; width?: number};   // free curl-noise ribbons round a point
 export type Haze = Base & {kind: 'haze'; radius?: number; amp?: number; attack?: number; release?: number};   // amp = px
 export type Dim = Base & {kind: 'dim'; k?: number; attack?: number; release?: number};

@@ -2,16 +2,18 @@
 //   EFFECT (hard)  a cue that ends before it starts; more decals / hazes / shock rings at once than the pass can show (the extra ones would silently
 //                  vanish); impact frames less than 10 frames apart (more than 3 flashes a second is a photosensitivity risk)
 //   effect (soft)  an opaque effect in front of a framed face for >= 12 frames; lights that add up to a washed-out face for >= 12 frames
+//                  a camera cut that breaks an effect: a flame or a gathering power that ends at the cut although the person is still there, or anything that stays
+//                  behind at the old place while he is somewhere else after the cut. `cut: 'ok'` on the cue = meant; an extra behind a thick aura for >= 12 frames
 //   MOVE   (hard)  a beam or charge of a power move that starts away from every hand (> 0.35 m at body scale 1)
 //   move   (soft)  a framed person in a power move whose head, hand or stretched fist is outside the picture for >= 6 frames. The other gates and the
 //                  camera see the act's own pose, not the lab pose; this one asks the skeleton the picture is drawn with (lab/motion/joints.ts)
 import * as THREE from 'three';
 import * as STAGE from '@story/stage';
-import {applyCam, ASPECT, camAt, charPts, framedWho, storyF} from '../camera/camera';
+import {applyCam, ASPECT, camAt, charPts, framedWho, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
 import {stage} from '../core/staging';
 import {effectOn} from '../lab/effect/flag';
-import {type Cue, lightsAt, live, MAX, pos} from '../lab/effect/cues';
+import {type Cue, env, lightsAt, live, MAX, pos} from '../lab/effect/cues';
 import {LOOKS} from '../chars/charparts';
 import {viewOf} from '../camera/camera';
 import type {LabPerson} from '../lab/motion/clips';
@@ -19,6 +21,24 @@ import {labOn} from '../lab/motion/flag';
 import {labPts} from '../lab/motion/joints';
 
 type Issue = {kind: string; key: string; f: number; msg: string};
+/** what is drawn round somebody for as long as his power is on: it belongs to him, so a cut may not end it */
+const HIS = ['aura', 'charge', 'flow', 'circle', 'debris'], GOES = [...HIS, 'light', 'haze', 'beam'];   // a scorch, a burst of smoke and the dark stay where they are
+/** effects that a camera cut breaks: the flame goes out, or stays where he was */
+function brokenByCuts(E: Cue[]): Issue[] {
+  const out: Issue[] = [], gap = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[2] - b[2]), near = (c: Cue, f: number) => { const q = pos(c.at, f), l = stage(f).people.filter((p) => !p.extra).map((p) => ({p, d: gap(p.p, q)})).sort((x, y) => x.d - y.d)[0]; return l && l.d < 1 ? l : null; };
+  for (let fr = 1; fr < TOTAL; fr++) {
+    const A = setupAt((fr - 1) / 30), B = setupAt(fr / 30); if (B.moving || A.shot === B.shot && (A.k === B.k || B.s.smooth !== 0)) continue;   // hard cuts only
+    const a = Math.round(storyF((fr - 1) / 30)), b = Math.round(storyF(fr / 30)), where = A.shot === B.shot ? `the cut inside '${B.shot}'` : `the cut to '${B.shot}'`, gone = new Map<string, string[]>(), left = new Map<string, string[]>();
+    for (const c of E) { if (c.cut === 'ok' || !live(c, a) && !(c.kind === 'aura' && c.f1 <= a && c.f1 > a - 12)) continue; const own = near(c, Math.min(a, Math.ceil(c.f1) - 1));   // a flame that fades out in the last moments before the cut is the same mistake
+      if (!own) continue; const who = own.p.who, then = stage(b).people.find((p) => p.who === who), put = (m: Map<string, string[]>) => m.set(who, [...new Set([...(m.get(who) ?? []), c.kind])]);
+      if (live(c, b) && (c.f1 - b > 8 || !HIS.includes(c.kind))) { if (GOES.includes(c.kind) && c.f1 - b > 2 && (!then || gap(then.p, own.p.p) > 0.6) && !(then && Math.abs(gap(then.p, pos(c.at, b)) - own.d) < 0.5)) put(left); }   // he is somewhere else now, the effect is not
+      else if (HIS.includes(c.kind) && then && (c.kind !== 'aura' || (c.power ?? 1) > 0.5) && c.f1 - c.f0 > 6 && !E.some((d) => d !== c && live(d, b) && d.f1 - b > 8 && (d.kind === c.kind || c.kind === 'charge') && near(d, b)?.p.who === who)) put(gone); }
+    const fix = 'Better no cut here: one take, and the camera moves (a key with move: dolly / arc, truck, pushIn; leave the next beat out of TAKES)';
+    for (const [who, k] of gone) out.push({kind: 'effect', key: B.shot, f: fr, msg: `${where} puts out the ${k.join(' + ')} of ${who}, who is still in the picture. ${fix}; or let it run on: powerMove / sealMove {keep: <frame>}, own cues at: onWho('${who}')`});
+    for (const [who, k] of left) if (!gone.has(who)) out.push({kind: 'effect', key: B.shot, f: fr, msg: `after ${where} the ${k.join(' + ')} of ${who} stay${k.length > 1 ? '' : 's'} behind at the old place. ${fix}; or let it go with him (keep, onWho), or end it before the cut`});
+  }
+  return out;
+}
 const WASH = 2.6;   // summed light strength on a face above which its drawing turns to flat colour
 export function effectIssues(): Issue[] {
   const E = (STAGE as {EFFECTS?: Cue[]}).EFFECTS, out: Issue[] = []; if (!E?.length || !effectOn()) return out;
@@ -26,6 +46,7 @@ export function effectIssues(): Issue[] {
   for (const c of E) if (!(c.f1 > c.f0)) hard(c.f0, `${c.kind} ends (${c.f1}) before it starts (${c.f0})`);
   const hits = E.filter((c) => c.kind === 'shock' && c.impact).map((c) => c.f0).sort((a, b) => a - b);
   hits.forEach((f, i) => { if (i && f - hits[i - 1] < 10) hard(f, `impact frames ${Math.round(f - hits[i - 1])} frames apart (min 10): that strobes`); });
+  out.push(...brokenByCuts(E));
   const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), runs = new Map<string, Issue[]>(), full = new Set<string>(), eye = new THREE.Vector3();
   const soft = (key: string, f: number, id: string, msg: string, kind = 'effect') => { const k = key + id; if (!runs.has(k)) runs.set(k, []); runs.get(k)!.push({kind, key, f, msg}); };
   for (let fr = 0; fr < TOTAL; fr++) {
@@ -41,6 +62,10 @@ export function effectIssues(): Issue[] {
     if (movers.length) for (const e of on) if (e.body && (e.kind === 'charge' || (e.kind === 'beam' && f < e.f0 + 4))) {
       const a = new THREE.Vector3(...pos(e.at, f)), near = Math.min(...movers.flatMap((m) => [m.pts.handR, m.pts.handL].map((h) => a.distanceTo(new THREE.Vector3(...h)) / m.S)));
       if (near > 0.35 && !full.has('hand' + e.f0)) { full.add('hand' + e.f0); out.push({kind: 'MOVE', key: c.key, f, msg: `${e.kind} starts ${near.toFixed(2)} m from the nearest hand (max 0.35)`}); } }
+    // an extra behind a thick flame: he is there for his reaction, and nobody sees it
+    for (const e of on) if (e.kind === 'aura' && (e.power ?? 1) > 1.2 && !(e.clear && e.clear >= 0.6)) { const q = pos(e.at, f), W = (e.w ?? 1.7) * 0.42, H = (e.h ?? 2.3) * 0.8, L = eye.set(...q).project(cam).z, k = env(e, f); if (L > 1 || k < 0.6) continue;
+      const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0), P = (v: THREE.Vector3) => v.project(cam), lo = P(new THREE.Vector3(...q).addScaledVector(right, -W)), hi = P(new THREE.Vector3(...q).addScaledVector(right, W)), top = P(new THREE.Vector3(q[0], q[1] + H, q[2])).y, z = new THREE.Vector3(...q).distanceTo(c.p);
+      for (const p of st.people) { if (!p.extra) continue; const h = charPts(p, f, c.p); if (h.head.distanceTo(c.p) < z) continue; const v = P(h.head.clone()); if (v.z < 1 && Math.abs(v.x) < 1 && v.x > lo.x && v.x < hi.x && v.y < top && v.y > lo.y) soft(c.key, fr, 'behind' + p.who, `${p.who} stands behind the flame of a thick aura: move him beside it (at: / named p), frame wider, or let him show through (clear: 0.7 on the move)`); } }
     for (const who of framedWho(c.setup.sub)) { const p = st.people.find((q) => q.who === who); if (!p) continue;
       const q = charPts(p, f, c.p), m = posed.find((x) => x.who === who); if (m) for (const k of ['eyes', 'cheekL', 'cheekR'] as const) q[k].set(...m.pts[k]);
       const z = q.eyes.distanceTo(c.p), r = q.cheekL.distanceTo(q.cheekR) / 2, ray = eye.copy(q.eyes).sub(c.p).normalize();

@@ -39,7 +39,7 @@ const QUADS = {
   // steady egg (widest at the shoulders, pointed above the head) whose edge is a sawtooth of sharp tongues that scroll up; one row = one
   // span, so nothing breaks off. Cel bands: white rim, bright band, saturated body, white-blue core round the person.
   // a.w = u 0..1 (power 1..2.5); b.z = surge 0..1; b.w = 1 the outer coat behind (rim and one band only)
-  auraX: `void main() { float u = a.w, t = a.x, o = b.w, y = vUv.y, X = (vUv.x - 0.5) * b.x; vec2 p = vec2(X, y * b.y);
+  auraX: `void main() { float u = a.w, t = a.x, o = max(b.w, 0.0), y = vUv.y, X = (vUv.x - 0.5) * b.x; vec2 p = vec2(X, y * b.y);
     vec2 q = p * 2.1 + vec2(a.y * 9.0, -t * 0.105); vec2 w = curl2(q) * 0.12 + curl2(q * 2.3 + 5.0) * 0.045; vec2 pc = p + w * (0.25 + 1.3 * y);
     float yc = pc.y / b.y, pr = (0.60 + 0.32 * sin(clamp(yc * 1.9, 0.0, 1.57))) * pow(clamp(1.0 - yc, 0.0, 1.0), 0.62) * (0.45 + 0.55 * smoothstep(0.0, 0.22, yc)) * smoothstep(-0.02, 0.05, yc);
     float tong = vn(vec2(pc.x * 5.2 + a.y, pc.y * 1.5 - t * 0.17)) - 0.5, dc = b.x * 0.40 * pr * (1.0 + tong * (0.35 + 1.1 * yc)) * smoothstep(1.0, 0.86, y) - abs(pc.x);
@@ -54,6 +54,7 @@ const QUADS = {
     c = mix(c, col * 1.05, e2); al = mix(al, 0.52 + 0.08 * u, e2); float e4 = e3 * (1.0 - smoothstep(0.55, 0.72, y)); c = mix(c, mix(col, vec3(1.0), 0.5) * 1.5, e4); al = mix(al, 0.75, e4);
     float sk = vn(vec2(X * 14.0 + a.y * 5.0, y * 2.0 - t * 0.09)); c = mix(c, col * 1.7, (1.0 - o) * cut(0.80, sk) * e2 * (1.0 - e3));
     if (o > 0.5) { c = mix(mix(col, vec3(1.0), 0.45) * 1.4, col * 1.3, e1); al = mix(0.85, 0.5, e1) * (1.0 - e2); }
+    if (b.w < 0.0) al *= 1.0 + b.w * e2 * 0.85;
     al *= e0 * smoothstep(0.0, 0.10, y) * a.z * seen(vZ, 0.04); gl_FragColor = vec4(c * al, al * 0.8); }`,
   // the gathering point: hard white core, cel ring that closes in, four-point star
   core: `void main() { vec2 p = (vUv - 0.5) * 2.0; float r = length(p), k = a.z; float body = 1.0 - cut(b.z, r), halo = 1.0 - cut(b.z * 1.9, r), ring = (1.0 - cut(a.w + 0.012, r)) * cut(a.w - 0.012, r);
@@ -216,8 +217,10 @@ export class EffectLabPass extends Pass {
           if (!calm) for (let i = 0; i < 26; i++) { const life = 14 - 6 * w, a = T / life + hash(i * 3.3 + seed), k = a % 1, j = i * 7.7 + Math.floor(a) * 5.1 + seed; if (T < hash(j) * 8 * (1 - w)) continue; const g = hash(j) * 6.283, e = (hash(j + 1) - 0.35) * 1.5, r1 = rad * (0.55 + 0.6 * hash(j + 2)) * Math.pow(1 - k, 1.6) + core, r0 = r1 + rad * 0.34 * (1 - k) * (0.5 + w); const at = (r: number): V3 => [p[0] + Math.cos(g) * Math.cos(e) * r, p[1] + Math.sin(e) * r, p[2] + Math.sin(g) * Math.cos(e) * r];
             R.add([at(r0), at((r0 + r1) / 2), at(r1)], (x) => 0.013 * x * (0.4 + k), col, Math.min(1, k * 4) * (0.4 + 0.6 * w), 0.4, eye); }
           const s = calm ? 0.45 : 0.3 + 0.6 * w + 0.12 * (T % 4 ? 1 : 0), B = rad * (calm ? 1.1 : 2); this.q('core', p, B, B, col, [T, seed, sm(t / 6), calm ? 0 : 0.95 - ((T / (18 - 8 * w)) % 1) * 0.85], [B, B, core * s * 2 / B, calm ? 0.09 * (0.6 + 0.4 * ((t - len + still) / still)) : 0], 'cam', 20); break; }
-        case 'shock': { const rad = c.radius ?? 3.5, e = 1 - Math.pow(1 - v, 3), z = depth(p), s = scr(p); if (nr < MAX.ring) (u.rP.value as THREE.Vector4[])[nr++].set(s[0], s[1], tall(rad * e, z), (c.amp ?? 26) * Math.pow(1 - v, 1.4));
-          if (c.ground !== false) { const h = 1 - Math.pow(1 - cl(T / len), 3); this.q('ring', [p[0], 0.03, p[2]], rad * 2, rad * 2, col, [T, seed + T * 0.05, 0.93 * h, 0.03 + 0.12 * (1 - h)], [0, 0, 1 - sm((v - 0.55) / 0.45), 0], 'flat', 2); }
+        case 'shock': { const rad = c.radius ?? 3.5, p = c.n ? pos(c.at, c.f0) : pos(c.at, f), e = 1 - Math.pow(1 - v, 3), z = depth(p), s = scr(p); if (nr < MAX.ring) (u.rP.value as THREE.Vector4[])[nr++].set(s[0], s[1], tall(rad * e, z), (c.amp ?? 26) * Math.pow(1 - v, 1.4));
+          if (c.n) { const h = 1 - Math.pow(1 - cl(T / len), 3), n = new THREE.Vector3(...c.n).normalize();   // at the point of contact: it stays there when the hand leaves
+            this.q('ring', [p[0] + n.x * 0.04, p[1] + n.y * 0.04, p[2] + n.z * 0.04], rad * 2, rad * 2, col, [T, seed + T * 0.05, 0.93 * h, 0.03 + 0.12 * (1 - h)], [0, 0, 1 - sm((v - 0.55) / 0.45), 0], new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n), 13); }
+          else if (c.ground !== false) { const h = 1 - Math.pow(1 - cl(T / len), 3); this.q('ring', [p[0], 0.03, p[2]], rad * 2, rad * 2, col, [T, seed + T * 0.05, 0.93 * h, 0.03 + 0.12 * (1 - h)], [0, 0, 1 - sm((v - 0.55) / 0.45), 0], 'flat', 2); }
           if (c.impact && t < 2) { impact = t < 1 ? 1 : 2; (u.impAt.value as THREE.Vector2).set(s[0], s[1]); u.impCol.value.copy(col); } break; }
         case 'sheet': { const k = Math.min(15, Math.floor(T / len * 16)), s = c.size ?? 2, smoke = c.sheet === 'smoke'; this.q('sheet', p, s, s, col, [k, seed, smoke ? 0 : 1, 0], [s, s, 1, 0], 'cam', 12);
           if (!smoke) for (let i = 0; i < 16; i++) { const h = i * 5.9 + seed, g = hash(h) * 6.283, x = 1 - Math.pow(1 - cl(T / len * 1.5), 2.5), r = s * (0.22 + 0.42 * hash(h + 1)) * x, l = s * 0.10 * (1 - x) + 0.01, at = (q: number): V3 => [p[0] + Math.cos(g) * q, p[1] + Math.sin(g) * q * 0.8 - 0.5 * x * x * hash(h + 2) * s * 0.2, p[2] + 0.1]; if (x < 1) R.add([at(r), at(r + l / 2), at(r + l)], (y) => 0.02 * Math.sin(y * Math.PI) * (1 - x) + 0.003, col, 1, 0.55, eye); } break; }
@@ -227,7 +230,7 @@ export class EffectLabPass extends Pass {
           // power > 1: the coat breathes in quick surges (a fresh one every 9-16 frames), an outer coat goes behind, sparks shoot up the sides
           const per = 9 + Math.floor(7 * hash(Math.floor(T / 16) + seed)), fl = u ? Math.pow(1 - (T % per) / per, 3) : 0, back = (d: number): V3 => [p[0] - Math.sin(g) * d, p[1] - 0.04 + Hk / 2, p[2] - Math.cos(g) * d];
           if (u) this.q('auraX', back(0.3), W * 1.22, Hk * 1.04, col, [T, seed + 3.7, k * 0.8, u], [W * 1.22, H * 1.04, fl, 1], 'up', -1);
-          this.q(u ? 'auraX' : 'aura', back(0.22), W, Hk, col, [T, seed, k * cl(pw), u], [W, H, fl, 0], 'up', 0);
+          this.q(u ? 'auraX' : 'aura', back(0.22), W, Hk, col, [T, seed, k * cl(pw), u], [W, H, fl, u ? -cl(c.clear ?? 0) : 0], 'up', 0);
           this.strands(p, (c.strands ?? 5) + Math.round(4 * u), T, 12, W * 0.36, 0.022 * (1 + u), 1, 0.014, col, k, eye);
           for (let i = 0; i < Math.round((c.motes ?? 14) * (1 + 1.6 * u)); i++) { const life = 34 - 14 * u, a = T / life + hash(i * 2.9 + seed), x = a % 1, h = i * 4.1 + Math.floor(a) * 7.9, S = strand(p, i + 40, x * 30, 1, W * 0.45, 0.034 * (1 + 1.4 * u), 0.4), s = 0.022 * (1 + 0.4 * u) * Math.sin(x * Math.PI) * (0.5 + hash(h)); const q = S[S.length - 1]; R.add([[q[0], q[1] - s * 1.8, q[2]], q, [q[0], q[1] + s * 1.8, q[2]]], (y) => s * Math.sin(y * Math.PI), col, k, 0.6, eye); }
           if (u) { this.q('ring', [p[0], p[1] + 0.03, p[2]], W * 0.85, W * 0.85, col, [T, seed + Math.floor(T / 3) * 0.37, 0.78, 0.10 + 0.06 * fl], [0, 0, 0.6 * k * u, 0], 'flat', 1);
