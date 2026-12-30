@@ -83,6 +83,7 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
   where, how they act and react: `extras.md`.
 - Rich beats empty: textured floors, saturated walls, a landmark, dressing at several depths. Tables 0.55-0.7 m high (the cast is ~1.5 m).
 - Never two faces in one plane: keep 2 cm between them (z-fighting shimmers). Spin less than 0.15 rad per frame.
+- Somebody stands or leans within about 0.5 m of a wall: `export const AO = {strength: 0.5, radius: 0.16}` in set.tsx, or he gets a black halo (src/engine/lab/look/README.md).
 - Interiors at night: TOD `'workshop'` with `MOOD` 0.12-0.25. More mood only darkens flat walls.
 
 ## Sound (`sound.json` -> `sound.py`)

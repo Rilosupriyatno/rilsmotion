@@ -58,7 +58,7 @@ python3 src/engine/tools/golden.py render && python3 src/engine/tools/golden.py 
 
 ## The labs (on by default)
 The **motion lab** adds sprints, sneaks, leaps, falls, dust and speed lines, plus opt-in anime acting (poses, gestures, fight moves; showcase `VIDEO=_movelab`): `src/engine/lab/motion/README.md`. The **look lab** adds surface relief, real sun shadows,
-light through cloth, fog and glowing lamps. Off for an act: `export const MOTION_LAB = false` / `LOOK_LAB = false` in its `set.tsx`. Off for one render:
+light through cloth, fog and glowing lamps: `src/engine/lab/look/README.md`. Off for an act: `export const MOTION_LAB = false` / `LOOK_LAB = false` in its `set.tsx`. Off for one render:
 `--props='{"looklab":false,"motionlab":false}'`.
 Opt-in and experimental: the **effect lab**, anime aura and magic, with seven power moves
 (`beamMove`, `flashMove`, ...; they need the motion lab, not the look lab): `src/engine/lab/effect/README.md`, showcase `VIDEO=_effectlab`.
