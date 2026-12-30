@@ -35,6 +35,10 @@ const LAB: MotionLab | undefined = ML === false || !labOn() ? undefined : ML ?? 
 /** LOOK LAB (engine/lab/look): ON by default with the config in src/style/style.ts. An act may export its own LOOK_LAB, or `false`; --props='{"looklab":false}' = off for one render */
 const LL = (STORY_SET as {LOOK_LAB?: LookLabConf | false}).LOOK_LAB;
 const LK = resolveLookLab(LL === false ? undefined : LL ?? LOOK_LAB_DEFAULT);
+/** contact darkness (ambient occlusion) of this act, over PREMIUM.ao of the style file: `export const AO = {strength: 0.5, radius: 0.16}` in its set.tsx, or a function of the story frame
+ *  (one shot against a wall). Left out = the style's values (engine/lab/look/README.md) */
+type Ao = {strength?: number; radius?: number};
+const AO = (STORY_SET as {AO?: Ao | ((f: number) => Ao)}).AO, aoAt = (f: number): Ao => ({...LOOK_PREM.ao, ...(typeof AO === 'function' ? AO(f) : AO)});
 /** EFFECT LAB (engine/lab/effect): only for an act whose stage.ts exports EFFECTS; --props='{"effectlab":false}' = off for one render */
 const EF = effectOn() ? (STORY_STAGE as {EFFECTS?: Cue[]}).EFFECTS : undefined;
 const groundAt = (x: number, z: number) => SX.GROUND_AT ? SX.GROUND_AT(x, z) : 0;
@@ -191,7 +195,7 @@ const Post: React.FC<{k: number; focus: number; cInf: number; tod: ReturnType<ty
   // PREMIUM experiments (values move to look.ts once chosen)
   const P = LOOK_PREM;
   PREM.premCookie.value.x = XV('cookie', P.cookie.strength); PREM.premCookie.value.y = XV('ck', P.cookie.tile); PREM.premMacro.value.x = XV('macro', P.macro); PREM.premMacro.value.w = XV('macroh', P.macroGround); PREM.premGround.value.x = XV('ground', P.ground);
-  fx.ao.enabledAO = XV('ao', P.ao.strength) > 0; fx.ao.debug = XV('aodbg', 0);
+  if (AO) { const a = aoAt(f); fx.ao.enabledAO = XV('ao', a.strength!) > 0; fx.ao.set({strength: XV('ao', a.strength!), radius: XV('aor', a.radius!)}); } else fx.ao.enabledAO = XV('ao', P.ao.strength) > 0; fx.ao.debug = XV('aodbg', 0);
   { camera.updateMatrixWorld(); _sv.copy(anchor).project(camera); }   // subject light pool follows the camera subject on screen
   fx.ao.set({subj: new THREE.Vector2(_sv.x * 0.5 + 0.5, _sv.y * 0.5 + 0.5), pool: [XV('pool', P.pool.gain), XV('edge', P.pool.edge), XV('poolr', P.pool.radius)], fg: [XV('fg', 0), 0.35, 0.85], focus});
   fx.bloom.luminanceMaterial.threshold = XV('bt', LOOK_BLOOM.threshold); fx.bloom.intensity *= XV('bi', 1);
