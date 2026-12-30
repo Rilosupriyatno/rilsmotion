@@ -43,6 +43,8 @@ file was edited. Details: `references/pipeline.md`.
 **Project from before rilsmotion** (`src/engine/` but no `src/cast/cast.ts`; its cast sits in `src/engine/chars*/charparts.ts`): never force the update, it would wipe the
 cast. Move it over once with `<run> migrate_legacy.py <project>` (`npm install`, then a dry run first; it carries approved locks over; ⏸ stills approved): `references/migrate-legacy.md`.
 **Extras** (other people in the picture) are characters and part of the story: none unless a beat needs them, each with a reason (`kotaExtras(..., {why, ...})`, gate EXTRA), never painted crowds. Read `references/extras.md` before you write one in.
+**Power moves** (anime beam, aura, flash step, ...): call the `*Move` functions, `src/engine/lab/effect/README.md`. They need only the motion lab. An approved act from before the labs keeps
+`export const LOOK_LAB = false` in its `set.tsx`, so its look stays, and drops only `export const MOTION_LAB = false`.
 
 ## The pipeline
 The *director* is a strong subagent (Opus) that writes and builds; the *producer* is you: briefs, voice, renders, checks, delivery.

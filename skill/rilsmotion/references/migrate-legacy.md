@@ -28,7 +28,7 @@ front and the side, the hero in a real act, everybody with a painted costume or 
 ## Labs
 The two lines in an old act's `set.tsx` are independent:
 - `export const LOOK_LAB = false;` keeps the approved look. Leave it in an approved act; removing it changes every picture and needs a new approval.
-- `export const MOTION_LAB = false;` keeps the plain rig. Gaits need the motion lab and nothing else: to add one to an
+- `export const MOTION_LAB = false;` keeps the plain rig. Power moves (`beamMove`, `powerMove`, ...) and gaits need the motion lab and nothing else: to add one to an
   approved act, remove only this line. People without a lab pose keep
   the plain rig; only fast walkers get a shorter shutter, so blurred frames can differ a little.
 
