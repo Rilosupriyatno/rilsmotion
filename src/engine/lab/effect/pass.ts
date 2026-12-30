@@ -13,6 +13,8 @@ import {beamAt, cl, type Cue, DEFAULT_COLOR, env, held, lightsAt, live, MAX, pos
 import {hash, NOISE_GLSL} from './noise';
 import {bolt, Ribbons, strand, strandFade} from './ribbon';
 import type {V3} from '../../core/clock';
+import {holds} from '../../core/solids';
+import {type Solid, whens} from '../../check/solid';
 
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const Q_VERT = 'varying vec2 vUv; varying float vZ; void main() { vUv = uv; vec4 m = modelViewMatrix * vec4(position, 1.0); vZ = -m.z; gl_Position = projectionMatrix * m; }';
@@ -96,6 +98,13 @@ const QUADS = {
   // one stone: a hashed polygon in three flat tones, lit from below by the power. a = angle, seed, opacity, 0
   rock: `void main() { vec2 p = (vUv - 0.5) * 2.0; float c1 = cos(a.x), s1 = sin(a.x); vec2 q = mat2(c1, -s1, s1, c1) * p; float d = -9.0; vec2 bn = vec2(0.0); for (int i = 0; i < 7; i++) { float g = (float(i) + 0.7 * h21(vec2(float(i), a.y))) * 0.8976; vec2 n = vec2(cos(g), sin(g)); float e = dot(q, n) - (0.55 + 0.3 * h21(vec2(float(i), a.y + 5.0))); if (e > d) { d = e; bn = n; } }
     float al = (1.0 - cut(0.0, d)) * a.z * seen(vZ, 0.05); if (al < 0.01) discard; vec2 n = vec2(dot(bn, vec2(c1, s1)), dot(bn, vec2(-s1, c1))); float in_ = 1.0 - cut(-0.32, d); vec3 c = mix(vec3(0.20, 0.17, 0.23), vec3(0.42, 0.37, 0.42), cut(-0.1, n.y)); c = mix(c, vec3(0.30, 0.26, 0.32), in_); c = mix(c, col * 1.1, (1.0 - in_) * (1.0 - cut(-0.45, n.y))); gl_FragColor = vec4(c * al, al); }`,
+  // a contact: a star of hard spikes, white with a coloured rim, and a hole that opens in it. a = time, seed, spread 0..1, hole 0..1
+  hit: `void main() { vec2 p = (vUv - 0.5) * 2.0; float r = length(p), g = atan(p.y, p.x) / 6.28318 + 0.5, N = 15.0, id = floor(g * N), x = abs(fract(g * N) - 0.5) * 2.0, h = h21(vec2(id, a.y + a.x));
+    float R = (0.34 + 0.64 * h * h * pow(1.0 - x, 1.5)) * a.z, d = R - r, in_ = r - a.w * (0.30 + 0.5 * h); if (d < -0.02) discard; float al = cut(0.0, d) * cut(0.0, in_) * seen(vZ, 0.3); if (al < 0.01) discard;
+    float m = min(d, in_ + 0.09 * (1.0 - step(0.01, a.w))); vec3 c = mix(col * 1.15, mix(col, vec3(1.0), 0.6) * 1.8, cut(0.035, m)); c = mix(c, vec3(2.6), cut(0.085, m)); gl_FragColor = vec4(c * al, al); }`,
+  // lines from the edge of the picture to a point, over everything. a = time, seed, strength, free middle m; b = w m, h m, count, 0
+  streaks: `void main() { vec2 p = (vUv - 0.5) * b.xy; float r = length(p), g = atan(p.y, p.x) / 6.28318 + 0.5, id = floor(g * b.z), h = h21(vec2(id, a.y + a.x)), h2 = h21(vec2(id, a.y + a.x + 9.0)), x = abs(fract(g * b.z) - 0.5) * 2.0, r0 = a.w * (1.0 + 1.3 * h2);
+    float w = (0.10 + 0.55 * h) * smoothstep(r0, r0 + a.w * 2.5, r) * step(0.42, h2); float al = (1.0 - cut(w, x)) * step(r0, r) * a.z; if (al < 0.01) discard; vec3 c = mix(mix(col, vec3(1.0), 0.35) * 1.3, vec3(1.7), 1.0 - cut(w * 0.55, x)); gl_FragColor = vec4(c * al, al); }`,
   // a person left behind: his own drawing (silhouette.ts) pressed into three tones of the colour, torn into strips. a = time, seed, strength, 0; b = quad w, h, tear, dir
   ghost: `uniform sampler2D tBody; void main() { vec2 uv = vUv; float row = floor(uv.y * b.y * 32.0), tr = h21(vec2(row, a.y)); uv.x += b.z * tr * tr * 0.32; vec4 s = textureLod(tBody, uv, 0.0); if (uv.x > 1.0 || s.a < 0.02) discard;
     float lo = 1.0; for (int i = 0; i < 8; i++) { float g = float(i) * 0.7854; lo = min(lo, textureLod(tBody, uv + vec2(cos(g), sin(g)) * 0.016 / b.xy, 0.0).a); }
@@ -112,7 +121,7 @@ const COMP = /* glsl */ `
 #define NH ${MAX.haze}
 #define NR ${MAX.ring}
 varying vec2 vUv; uniform sampler2D tBase, tFx, tGlow, tWide, tFrost; uniform mat4 camW; uniform vec2 proj; uniform float px, asp, T, dim, impact; uniform vec3 dimCol, impCol; uniform vec2 impAt;
-uniform vec4 lP[NL], lC[NL]; uniform vec3 lS[NL]; uniform vec4 dP[ND], dQ[ND], dN[ND]; uniform vec3 dC[ND]; uniform vec4 hP[NH], hQ[NH]; uniform vec4 rP[NR];
+uniform vec4 lP[NL], lC[NL]; uniform vec3 lS[NL]; uniform vec4 dP[ND], dQ[ND], dN[ND], dA[ND], dB[ND]; uniform vec3 dC[ND]; uniform vec4 hP[NH], hQ[NH]; uniform vec4 rP[NR];
 ${DEPTH}${NOISE_GLSL}
 vec3 view(vec2 uv, float d) { vec2 n = uv * 2.0 - 1.0; return vec3(n.x * d / proj.x, n.y * d / proj.y, -d); }
 float st(float e, float x, float w) { return smoothstep(e - w, e + w, x); }
@@ -129,14 +138,19 @@ void main() {
   vec3 N = normalize(cross(abs(l1.z) < abs(l2.z) ? l1 : l2, abs(u1.z) < abs(u2.z) ? u1 : u2)); N = normalize((camW * vec4(N, 0.0)).xyz);
 
   vec3 glowAdd = vec3(0.0);
-  if (!sky) for (int i = 0; i < ND; i++) { vec4 D = dP[i], Q = dQ[i]; if (D.w <= 0.0) continue; vec3 n = dN[i].xyz, r = P - D.xyz; if (abs(dot(r, n)) > 0.10 || dot(N, n) < 0.6) continue;
-    vec3 tx = normalize(abs(n.y) > 0.7 ? cross(vec3(0.0, 0.0, 1.0), n) : cross(vec3(0.0, 1.0, 0.0), n)), ty = cross(n, tx); vec2 q = vec2(dot(r, tx), dot(r, ty)) / D.w; float l = length(q); if (l > 1.0) continue; float lum = dot(c, vec3(0.3, 0.59, 0.11)), aa = fwidth(l) + 0.004;
+  if (!sky) for (int i = 0; i < ND; i++) { vec4 D = dP[i], Q = dQ[i]; if (D.w <= 0.0) continue; vec3 n = dN[i].xyz, r = P - D.xyz; bool boxed = dA[i].w > 0.5; if (boxed ? any(lessThan(P, dA[i].xyz)) || any(greaterThan(P, dB[i].xyz)) || dot(N, n) < -0.5 : abs(dot(r, n)) > 0.10 || dot(N, n) < 0.6) continue;
+    vec3 tx = normalize(abs(n.y) > 0.7 ? cross(vec3(0.0, 0.0, 1.0), n) : cross(vec3(0.0, 1.0, 0.0), n)), ty = cross(n, tx); vec2 q = vec2(dot(r, tx), dot(r, ty)); if (boxed && dot(N, n) < 0.6) { float far = abs(dot(r, n)), a = dot(N, tx), b = dot(N, ty); if (abs(a) > abs(b)) q.x += sign(a) * far; else q.y += sign(b) * far; }   // round the corner the mark is folded, not cut
+    q /= D.w; float l = length(q); if (l > 1.0) continue; float lum = dot(c, vec3(0.3, 0.59, 0.11)), aa = fwidth(l) + 0.004;
     if (dN[i].w < 0.5) { // scorch: Q = grow, heat, keep, seed
       vec2 g = q / max(l, 1e-3); float sp = vn(g * 3.2 + Q.w) * 0.55 + vn(g * 11.0 + Q.w * 2.0) * 0.45, n2 = fbm(q * 7.0 + Q.w); float e = Q.x * (0.42 + 0.55 * sp * sp + 0.16 * n2);
       float keep = st(1.0 - Q.z, n2 * 0.9 + 0.28 * (1.0 - l), 0.05); float s1 = 1.0 - st(e, l, aa), s2 = 1.0 - st(e * 0.74, l + 0.10 * (n2 - 0.5), aa), s3 = 1.0 - st(e * 0.42, l + 0.16 * (n2 - 0.5), aa);
       vec3 b = mix(c, c * vec3(0.50, 0.44, 0.46), s1 * keep); b = mix(b, c * vec3(0.24, 0.20, 0.24), s2 * keep); b = mix(b, c * vec3(0.10, 0.08, 0.11), s3 * keep); c = b;
       float cr = abs(vn(q * 6.5 + Q.w * 3.0) - 0.5) + 0.10 * vn(q * 21.0); float hot = 1.0 - st(0.012 + 0.085 * Q.y, cr, 0.012); float rim = (1.0 - st(0.030 * Q.y, abs(l - e * 0.78 + 0.08 * (n2 - 0.5)), 0.008)) * step(0.35, n2);
       float h = max(hot * s2, rim * s1) * step(0.02, Q.y); glowAdd += mix(dC[i], vec3(1.0), 0.18 * Q.y * Q.y) * h * (0.5 + 1.6 * Q.y); c *= 1.0 - 0.7 * h; }
+    else if (dN[i].w > 2.5) { // scorch: Q = grow, heat, keep, seed. Soot blown outward: black in the middle, long uneven rays, a soft end
+      vec2 g = q / max(l, 1e-3); float ray = vn(g * 4.0 + Q.w) * 0.5 + vn(g * 15.0 + Q.w * 2.0) * 0.5, n2 = fbm(q * 6.0 + Q.w), e = Q.x * (0.40 + 0.75 * ray * ray + 0.10 * n2), keep = st(1.0 - Q.z, n2 * 0.9 + 0.28 * (1.0 - l), 0.05);
+      float s1 = 1.0 - smoothstep(e * 0.72, e * 1.02, l), s2 = 1.0 - smoothstep(e * 0.42, e * 0.70, l + 0.10 * (n2 - 0.5)), s3 = 1.0 - st(e * 0.34, l + 0.18 * (n2 - 0.5), 0.05); c = mix(c, c * vec3(0.42, 0.37, 0.38), s1 * keep); c = mix(c, c * vec3(0.30, 0.25, 0.27), s2 * keep); c = mix(c, c * vec3(0.35, 0.30, 0.33), s3 * keep);
+      float em = step(0.62, vn(q * 26.0 + Q.w * 5.0)) * s2 * (1.0 - st(Q.y, l / max(e, 1e-3) * 0.8, 0.06)) * step(0.02, Q.y); glowAdd += mix(dC[i], vec3(1.0), 0.12) * em * (0.4 + 1.5 * Q.y); }
     else if (dN[i].w > 1.5) { // cracks: Q = grow, heat, keep, seed. Jagged spokes of unlike length that thin out, with side forks
       float g = atan(q.y, q.x) / 6.28318 * 11.0, wob = (vn(q * 5.0 + Q.w) - 0.5) * 1.5 + (vn(q * 17.0 + Q.w) - 0.5) * 0.45, sg = g + wob * smoothstep(0.02, 0.4, l), id = mod(floor(sg), 11.0), len = (0.5 + 0.5 * h21(vec2(id, Q.w))) * Q.x, w = 0.030 * (1.0 - l / max(len, 1e-3));
       float sd = abs(fract(sg) - 0.5) * l * 0.571, cr = step(l, len) * (1.0 - st(w, sd, aa * 0.7)); float fk = abs(vn(q * 7.0 + Q.w * 2.0) - 0.5); cr = max(cr, (1.0 - st(0.022, fk, 0.02)) * step(l, len * 0.7) * step(0.12, l) * (1.0 - st(0.16, sd, 0.02)));
@@ -166,6 +180,8 @@ void main() {
 const BLUR = 'varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 dir; uniform float cutAt; void main() { vec3 s = vec3(0.0); float w = 0.0; for (int i = -7; i <= 7; i++) { float k = exp(-float(i * i) / 18.0); vec3 c = min(textureLod(tSrc, vUv + dir * float(i), 0.0).rgb, 4.0); if (cutAt > 0.0) c *= smoothstep(cutAt, cutAt + 0.5, max(c.r, max(c.g, c.b))); s += c * k; w += k; } gl_FragColor = vec4(s / w, 1.0); }';
 const COPY = 'varying vec2 vUv; uniform sampler2D tSrc; void main() { gl_FragColor = textureLod(tSrc, vUv, 0.0); }';
 
+/** the box a mark is painted on, a hair larger than the solid; several slices of one solid (turnedBox) count as one. null = not there in frame f */
+const boxOf = (on: Solid | Solid[], f: number): [V3, V3] | null => { const L = (typeof on[0] === 'number' ? [on as Solid] : on as Solid[]).filter((b) => holds(whens(b), f)), e = 0.025; if (!L.length) return null; const lo = (i: number) => Math.min(...L.map((b) => b[i] as number)) - e, hi = (i: number) => Math.max(...L.map((b) => b[i] as number)) + e; return [[lo(0), lo(2), lo(4)], [hi(1), hi(3), hi(5)]]; };
 const v4 = (n: number) => Array.from({length: n}, () => new THREE.Vector4()), v3 = new THREE.Vector3(), COL = new Map<string, THREE.Color>();
 const color = (h = DEFAULT_COLOR) => { let c = COL.get(h); if (!c) COL.set(h, c = new THREE.Color(h)); return c; };
 const rt = (samples = 0) => new THREE.WebGLRenderTarget(1, 1, {type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, samples});
@@ -183,7 +199,7 @@ export class EffectLabPass extends Pass {
     const fs = (fragmentShader: string, uniforms: Record<string, THREE.IUniform>) => new THREE.ShaderMaterial({vertexShader: VERT, fragmentShader, uniforms, depthTest: false, depthWrite: false, toneMapped: false});
     const U = (value: unknown) => ({value});
     this.comp = fs(COMP, {...this.depthU, tBase: U(null), tFx: U(this.fx.texture), tGlow: U(this.g1.texture), tWide: U(this.w1.texture), tFrost: U(null), camW: U(new THREE.Matrix4()), proj: U(new THREE.Vector2()), px: U(1), asp: U(1), T: U(0), dim: U(0), dimCol: U(new THREE.Color('#5c5f9a')), impact: U(0), impCol: U(new THREE.Color()), impAt: U(new THREE.Vector2()),
-      lP: U(v4(MAX.light)), lC: U(v4(MAX.light)), lS: U(Array.from({length: MAX.light}, () => new THREE.Vector3())), dP: U(v4(MAX.decal)), dQ: U(v4(MAX.decal)), dN: U(v4(MAX.decal)), dC: U(Array.from({length: MAX.decal}, () => new THREE.Color())), hP: U(v4(MAX.haze)), hQ: U(v4(MAX.haze)), rP: U(v4(MAX.ring))});
+      lP: U(v4(MAX.light)), lC: U(v4(MAX.light)), lS: U(Array.from({length: MAX.light}, () => new THREE.Vector3())), dP: U(v4(MAX.decal)), dQ: U(v4(MAX.decal)), dN: U(v4(MAX.decal)), dA: U(v4(MAX.decal)), dB: U(v4(MAX.decal)), dC: U(Array.from({length: MAX.decal}, () => new THREE.Color())), hP: U(v4(MAX.haze)), hQ: U(v4(MAX.haze)), rP: U(v4(MAX.ring))});
     this.blur = fs(BLUR, {tSrc: U(null), dir: U(new THREE.Vector2()), cutAt: U(0)}); this.copy = fs(COPY, {tSrc: U(null)});
     this.ribMat = new THREE.ShaderMaterial({vertexShader: R_VERT, fragmentShader: R_FRAG, uniforms: this.depthU, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, toneMapped: false});
     const m = new THREE.Mesh(this.rib.geo, this.ribMat); m.frustumCulled = false; m.renderOrder = 50; this.world.add(m);
@@ -241,7 +257,9 @@ export class EffectLabPass extends Pass {
           break; }
         case 'flow': this.strands(p, c.n ?? 14, T, c.len ?? 18, c.radius ?? 1, c.rise ?? 0.012, 0.5, c.width ?? 0.018, col, env(c as Cue, f), eye, seed); break;
         case 'haze': if (nh < MAX.haze) { const s = scr(p), z = depth(p), r = c.radius ?? 0.8; (u.hP.value as THREE.Vector4[])[nh].set(s[0], s[1], z - 0.1, tall(r, z)); (u.hQ.value as THREE.Vector4[])[nh++].set((c.amp ?? 30) * env(c, f, 8, 12), 0, 1.35, seed * 3.1); } break;
-        case 'burn': case 'frost': case 'crack': if (nd < MAX.decal) { const fr = c.kind === 'frost', grow = c.grow ?? (fr ? 45 : 4), left = c.f1 - f, keep = cl(left / (c.fade ?? 30)), g = cl((t + 1) / grow); (u.dP.value as THREE.Vector4[])[nd].set(p[0], p[1], p[2], c.radius ?? 1); (u.dN.value as THREE.Vector4[])[nd].set(...(c.n ?? [0, 1, 0]), fr ? 1 : c.kind === 'crack' ? 2 : 0); (u.dC.value as THREE.Color[])[nd].copy(color(c.color ?? (fr ? '#9fd8ff' : '#ff6a1c')));
+        case 'burn': case 'frost': case 'crack': case 'scorch': if (nd < MAX.decal) { const on = c.solid && boxOf(c.solid, f); if (c.solid && !on) break;   // the solid is gone, and the mark with it
+          (u.dA.value as THREE.Vector4[])[nd].set(...(on ? on[0] : [0, 0, 0] as V3), on ? 1 : 0); if (on) (u.dB.value as THREE.Vector4[])[nd].set(...on[1], 0);
+           const fr = c.kind === 'frost', grow = c.grow ?? (fr ? 45 : 4), left = c.f1 - f, keep = cl(left / (c.fade ?? 30)), g = cl((t + 1) / grow); (u.dP.value as THREE.Vector4[])[nd].set(p[0], p[1], p[2], c.radius ?? 1); (u.dN.value as THREE.Vector4[])[nd].set(...(c.n ?? [0, 1, 0]), fr ? 1 : c.kind === 'crack' ? 2 : c.kind === 'scorch' ? 3 : 0); (u.dC.value as THREE.Color[])[nd].copy(color(c.color ?? (fr ? '#9fd8ff' : '#ff6a1c')));
           (u.dQ.value as THREE.Vector4[])[nd++].set(fr ? 1.02 * (1 - Math.pow(1 - g, 1.7)) : 1 - Math.pow(1 - g, 3), fr ? 0 : Math.pow(cl(1 - t / (c.hot ?? 45)), 1.3), keep, seed * 1.7); } break;
         case 'beam': { const to = pos(c.to, f), d: V3 = [to[0] - p[0], to[1] - p[1], to[2] - p[2]], L = Math.hypot(...d), n: V3 = [d[0] / L, d[1] / L, d[2] / L], {k} = beamAt(c, f), R0_ = c.width ?? 0.2, H = L * k, thick = env(c, f, c.attack ?? 3, c.release ?? 9) * (0.94 + 0.12 * (Math.floor(T / 2) % 2));
           const pad = R0_ * 3, w = H + pad * 2, m = (w / 2 - pad), at: V3 = [p[0] + n[0] * m, p[1] + n[1] * m, p[2] + n[2] * m], Q = this.along(at, d), ball = beamAt(c, f).head;
@@ -267,6 +285,14 @@ export class EffectLabPass extends Pass {
           for (let i = 0; i < (c.n ?? 16); i++) { const h = i * 4.7 + Math.floor(T / 2) * 7.9 + seed, g = hash(h) * 6.283, q = r * (0.35 + 0.65 * hash(h + 1)), x0 = hash(h + 2) * 0.7, l = 0.2 + 0.4 * hash(h + 3), at = (x: number): V3 => { const j = x0 + l * x; return [p[0] + d[0] * j + (U.x * Math.sin(g) + W.x * Math.cos(g)) * q, p[1] + d[1] * j + (U.y * Math.sin(g) + W.y * Math.cos(g)) * q, p[2] + d[2] * j + (U.z * Math.sin(g) + W.z * Math.cos(g)) * q]; }; if (L > 0.05) R.add([at(0), at(0.5), at(1)], (x) => (c.width ?? 0.014) * Math.sin(Math.min(1, x + 0.1) * Math.PI), col, k, 0.55, eye); } break; }
         case 'ghost': { const to = pos(c.to, f), n = c.n ?? 3, s = c.dir ?? 1, S = LOOKS[c.who].scale ?? 1, b = silhouette(c.who, c.pose, c.view ?? 'side'), w = b.w * S, h = b.h * S; for (let i = 0; i < n; i++) { const u = i / n, born = 3 * u, q = t - born; if (q < 0) continue; const x = cl(q / (len - born)), k = (1 - x) * (0.95 - 0.35 * (1 - u) * (i ? 1 : 0));
             const m = this.q('ghost', [p[0] + (to[0] - p[0]) * u, p[1] + (to[1] - p[1]) * u + h / 2 - b.under * S, p[2] + (to[2] - p[2]) * u - 0.05], w * s, h, col, [T, seed + i * 3.1 + Math.floor(T / 3), k, 0], [w, h, x < 0.15 ? 0 : 1.1 * (x - 0.15), s], 'up', 3 + i); m.material.uniforms.tBody.value = b.tex; } break; }
+        case 'hit': { const S = c.size ?? 0.6, n = new THREE.Vector3(...(c.n ?? [0, 0, 1])).normalize(), Q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), n), o = pos(c.at, c.f0), grow = 1 - Math.pow(1 - cl((t + 1) / 3), 2), hole = cl((t - 2) / Math.max(1, len - 3)), B = S * 2 * (1 + 0.35 * hole);
+          if (v < 1) this.q('hit', o, B, B, col, [Math.floor(t / 2), seed, grow, hole ? 0.3 + 0.7 * hole : 0], [B, B, 0, 0], 'cam', 15);
+          for (const [d, k] of [[0, 1.5], [2, 2.1]]) { const x = cl((t - d + 1) / Math.max(1, len - d)); if (t >= d) this.q('ring', [o[0] + n.x * 0.03, o[1] + n.y * 0.03, o[2] + n.z * 0.03], S * 2 * k, S * 2 * k, col, [T, seed + d * 3.1, 0.93 * (1 - Math.pow(1 - x, 3)), 0.05 + 0.17 * (1 - x)], [0, 0, 1 - sm((x - 0.5) / 0.5), 0], Q, 13); } break; }
+        case 'sparks': { const o = pos(c.at, c.f0), n = new THREE.Vector3(...(c.n ?? [0, 1, 0])).normalize(), reach = c.reach ?? 1.2, W = c.width ?? 0.022, at = (h: number, t: number): V3 => { const g = hash(h) * 6.283, y = hash(h + 1) * 2 - 1, s = Math.sqrt(1 - y * y), V = reach * (0.35 + 0.95 * hash(h + 2)) * (1 - Math.exp(-t * 0.2)), flat = 1 - 0.45 * Math.abs(n.x), d = [Math.cos(g) * s * flat + n.x * 0.55, y * 1.15 + 0.2 + n.y * 1.1, Math.sin(g) * s * 0.7 + n.z * 1.1], l = Math.hypot(d[0], d[1], d[2]) || 1;
+            return [o[0] + d[0] / l * V, Math.max(0.03, o[1] + d[1] / l * V - 0.0042 * t * t), o[2] + d[2] / l * V]; };
+          for (let i = 0; i < (c.count ?? 20); i++) { const h = i * 7.1 + seed * 13, life = len * (0.4 + 0.6 * hash(h + 4)), x = T / life; if (x >= 1) continue; const b = 1 + 3.2 * (1 - x); R.add([at(h, Math.max(0, t - b)), at(h, Math.max(0.2, t - b / 2)), at(h, t + 0.6)], (y) => W * (0.15 + 0.85 * y) * (1 - x * 0.75) * (0.5 + hash(h + 5)), col, Math.min(1, (1 - x) * 3), 0.55, eye); }
+          for (let i = 0; i < (c.chips ?? 8); i++) { const h = i * 11.3 + seed * 17 + 500, q = at(h, t * 0.8), s = (0.018 + 0.045 * hash(h + 6) ** 2) * (0.8 + reach * 0.3), low = q[1] <= 0.031; this.q('rock', [q[0], q[1] + s * 0.4, q[2]], s * 2, s * 2, col, [hash(h + 7) * 6 + (low ? 0 : t * 0.35 * (hash(h + 8) - 0.5)), h, sm((c.f1 - f) / 5), 0], [0, 0, 0, 0], 'cam', 12); } break; }
+        case 'streaks': { const z = depth(p); if (z < 0.2) break; const hm = 2.4 * z / cam.projectionMatrix.elements[5], B = hm * 1.25; this.q('streaks', p, B * Math.max(1, cam.aspect), B, col, [Math.floor(t / 2), seed, sm((c.f1 - f) / 4) * 0.9, c.hole ?? 0.8], [B * Math.max(1, cam.aspect), B, c.count ?? 46, 0], 'cam', 16); break; }
         case 'light': if (c.orb) { const k = env(c, f, 3, 12), B = c.orb * 10; this.q('core', p, B, B, col, [T, seed, k, 0], [B, B, 0.2 * (0.9 + 0.2 * hash(T)), 0.05], 'cam', 20); } break;
       }
     }

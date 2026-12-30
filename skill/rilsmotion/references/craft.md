@@ -62,6 +62,7 @@ Warning PACE measures the voice: words/s, a late first word, silence > 1.6 s out
 - Seated: `p[1] = sitY(who, seatTop)`. Fast moves: `gait`, `leap`, `fall`, `rise` from the motion lab (`src/engine/lab/motion/README.md`).
 - Acting with strong poses and dead holds (experimental, opt-in): fights (`punchCombo`, `hitReact`, `slashDash`), talking gestures (`gesture`), your own row of poses (`pose`): same README, "Moves"; showcase `VIDEO=_movelab`.
 - Magic and power moves (experimental, opt-in): `EFFECTS` in `stage.ts`: wind-up, shockwave, burst, light, scorch, bolts, aura, haze, frost (`src/engine/lab/effect/README.md`). Seven ready power moves, body and light in one call, in `moves.ts`: `beamMove`, `powerMove` (power up), `slashMove` (flying slash), `spellMove` (magic circle), `punchMove` (stretch punch), `flashMove` (flash step), `sealMove` (hand seals). They need the motion lab only. Vary them; do not give two fighters the same one.
+  A blow that lands gets weight and leaves a mark with `impact` / `impactOf` (burn, crack or scorch on the wall, the door, the ground): same README, "A blow that lands".
 
 ```ts
 P.push({who: 'nara', p: [-0.5, 0, 4.8],
@@ -72,6 +73,7 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
 - One continuous take per beat, a new key every 2-4 s, each with a reason. Push in (MCU, `push` 1.08-1.1) on accusations and punchlines.
 - **Power-up and the action after it = one take.** While somebody is alight, prefer a camera move to a hard cut: follow him, orbit, `truck`, `pushIn`, a whip with a `ramp`. A take may run over several story beats: leave the next beat out of `TAKES` and give
   this one a key at its start. If it must cut, the aura goes on in the next shot (`keep`, `src/engine/lab/effect/README.md`, "Through a cut"). Gate `effect` names a cut that puts it out.
+  While alight he runs or flash-steps, he does not walk (`POWERED_MOVE = 'fast'` in format.ts; `src/engine/lab/motion/README.md`, "Powered up").
 - `whip` changes sides, `dolly` goes to one subject, `pullpush` reveals a pair, `arc` stays within one side. Short inserts: a hard cut
   `{smooth: 0, lead: 0, dur: 0}`.
 - Experimental, opt-in per key: `shake`, `handheld`, `truck` (parallax), `ramp` (speed ramp on a whip), `pushIn`, `dollyZoom`, `rack` (focus pull). One per beat at most, each with a reason. Numbers and limits: `src/engine/lab/camera/README.md`; showcase: `VIDEO=_cameralab`.
@@ -97,7 +99,7 @@ P.push({who: 'nara', p: [-0.5, 0, 4.8],
 
 ## Sound (`sound.json` -> `sound.py`)
 Mood per shot (`calm mystery tense chaos reveal win silent`), `breaks` before the reveal, an effect on every gag. Voice -14 LUFS / -1.5 dBTP; mix -14 to -15 LUFS.
-`"power": true` when the act has an aura or a power move: they sound on their own frames (src/engine/lab/sound/README.md); don't place those by hand. `sound.py --list <word>` finds a sound.
+`"power": true` when the act has an aura or a power move: they sound on their own frames (src/engine/lab/sound/README.md); don't place those by hand. `"hits": true` when somebody strikes or is struck: whoosh and contact on the frame, heavier with the force. `sound.py --list <word>` finds a sound.
 Cue words must exist in their shot. An agent cannot hear: the user judges the sound.
 
 ## Packaging
