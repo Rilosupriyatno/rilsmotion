@@ -13,7 +13,7 @@ import type {PersonP} from '../chars/rig';
 import {gait} from '../lab/motion/clips';
 import type * as CAMERA from '../camera/camera';
 
-type Api = Pick<typeof CAMERA, 'camAt' | 'applyCam' | 'charPts' | 'oldF' | 'setupAt' | 'propBox' | 'ASPECT'>;
+type Api = Pick<typeof CAMERA, 'camAt' | 'applyCam' | 'charPts' | 'storyF' | 'setupAt' | 'propBox' | 'ASPECT'>;
 let CAM: Api | null = null, busy = false;
 /** camera.ts hands itself over when it loads (an import here would be a circle that breaks on load) */
 export const crowdCamera = (api: Api) => { CAM = api; };
@@ -52,15 +52,15 @@ function placeCrowd(f: number, key: string, who: string[], want: number, times: 
   const id = `${run.f0}|${key}|${want}|${times}|${fixed}|${flee}|${who.slice(0, 4)}`, old = memo.get(id); if (old) return old;
   busy = true;
   try {
-    const {camAt, applyCam, charPts, oldF, setupAt, propBox, ASPECT} = CAM, [a, b] = [span(SH[run.from][0])?.[0] ?? 0, span(SH[run.to][0])?.[1] ?? 0], N = Math.max(3, Math.min(24, Math.ceil((b - a) / 0.3))), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), v = new THREE.Vector3();
+    const {camAt, applyCam, charPts, storyF, setupAt, propBox, ASPECT} = CAM, [a, b] = [span(SH[run.from][0])?.[0] ?? 0, span(SH[run.to][0])?.[1] ?? 0], N = Math.max(3, Math.min(24, Math.ceil((b - a) / 0.3))), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), v = new THREE.Vector3();
     const cues = ((STAGE as {EFFECTS?: {kind: string; f0: number; f1: number; at: unknown; to?: unknown; radius?: number}[]}).EFFECTS ?? []).filter((c) => c.f0 >= none.start - 1 && c.f0 < run.f1 && !['dim', 'light', 'haze'].includes(c.kind));
     const at = (p: unknown, t: number): V3 => (typeof p === 'function' ? p(t) : p) as V3, paths = cues.map((c) => { const p = at(c.at, c.f0); return [p, c.to ? at(c.to, c.f0) : p] as [V3, V3]; });
     const pad = (z: number) => (cues.length ? 0.3 - 0.2 * cl((foc[1] / Math.max(1, nf) - z - 2) / 4) : 0.05);   // people who react lean and step: leave them room to the edge of the picture, the near ones more
     const views: View[] = [], foc = [0, 0], names = new Set<string>(), feet: [number, number][] = []; let nf = 0;
-    for (let i = 0; i <= N; i++) { const rt = a + (b - a) * i / N, c = camAt(rt), s = setupAt(rt), st = STAGE.stage(oldF(rt)) as {people: PersonP[]; kota?: {cats?: {p: V3; s?: number}[]}};
+    for (let i = 0; i <= N; i++) { const rt = a + (b - a) * i / N, c = camAt(rt, false), s = setupAt(rt), st = STAGE.stage(storyF(rt)) as {people: PersonP[]; kota?: {cats?: {p: V3; s?: number}[]}};
       applyCam(cam, c); const m = new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), fw = cam.getWorldDirection(new THREE.Vector3()), ky = 1 / Math.tan(c.fov * Math.PI / 360), at0 = c.p.clone();
       const P = (q: THREE.Vector3) => v.copy(q).applyMatrix4(m).clone(), act: [number, number] = [9, -9], grow = (x: number) => { act[0] = Math.min(act[0], x); act[1] = Math.max(act[1], x); };
-      const cast = st.people.filter((p) => !p.bg && !p.extra).map((p) => { const q = charPts(p, oldF(rt), c.p), z = q.head.clone().sub(at0).dot(fw), hc = P(q.head), hw = q.rx * ky / ASPECT / z, t = P(q.top).y, ch = P(q.chin).y, ft = P(q.feet).y;
+      const cast = st.people.filter((p) => !p.bg && !p.extra).map((p) => { const q = charPts(p, storyF(rt), c.p), z = q.head.clone().sub(at0).dot(fw), hc = P(q.head), hw = q.rx * ky / ASPECT / z, t = P(q.top).y, ch = P(q.chin).y, ft = P(q.feet).y;
         names.add(p.who); feet.push([p.p[0], p.p[2]]); foc[0] += p.p[0]; foc[1] += p.p[2]; nf++; grow(hc.x - hw * 1.3); grow(hc.x + hw * 1.3);
         return {face: [hc.x - hw, hc.x + hw, ch, t] as R, body: [hc.x - hw * 0.75, hc.x + hw * 0.75, ft, ch] as R, z}; });
       for (const sub of s.s.sub) if (/^(prop|pos):/.test(sub)) { const [k, arg] = sub.split(':'), [p, h] = propBox(k, arg); for (const d of [-1, 1]) grow(P(new THREE.Vector3(p[0] + d * h[0], p[1], p[2])).x); }

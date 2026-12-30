@@ -31,7 +31,7 @@
 //            '<path>/DESIGN.md'} lets it read the tags and the reason for the length; without it turns are guessed from words like "but".
 import {TOTAL, shotAt} from '../core/clock';
 import {stage} from '../core/staging';
-import {oldF, camAt, applyCam, ASPECT} from '../camera/camera';
+import {storyF, storySpeed, camAt, applyCam, ASPECT} from '../camera/camera';
 import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
 import {NAMES, VERBS, NOUNS, phraseAt, PEOPLE, DOES} from './lexicon';
@@ -56,7 +56,7 @@ const shotOf = (t: number) => { let n = shots[0][0]; for (const [k, v] of shots)
 export function storyIssues(): Issue[] {
   const out: Issue[] = [];
   const S: any[] = [], F = TOTAL;
-  for (let fr = 0; fr < F; fr++) S.push(stage(oldF(fr / 30)));
+  for (let fr = 0; fr < F; fr++) S.push(stage(storyF(fr / 30)));
   const W = (WORDS_REAL as [string, number, number][]).map(([w, s, e]) => ({w: norm(w), raw: w, s, e}));
   const words = W.map((x) => x.w);
   const frames = (t0: number, t1: number) => { const a = Math.max(0, Math.floor(t0 * 30)), b = Math.min(F - 1, Math.ceil(t1 * 30)); const r: number[] = []; for (let i = a; i <= b; i++) r.push(i); return r; };
@@ -115,7 +115,7 @@ export function storyIssues(): Issue[] {
     for (const p of st.people ?? []) if (!p.inCar && p.lift !== 'air') e.push({id: p.who, who: p.who, x: p.p[0], y: p.p[1], z: p.p[2], r: 0.22});
     (st.kota?.cats ?? []).forEach((c: any, i: number) => e.push({id: 'cat' + i, x: c.p[0], y: c.p[1], z: c.p[2], r: 0.15 * (c.s ?? 1)}));
     if (st.kota?.motor) e.push({id: 'motor', x: st.kota.motor.p[0], y: st.kota.motor.p[1], z: st.kota.motor.p[2], r: 0.45});
-    for (const o of ownProps(st, oldF(fr / 30))) if (o.r && !held(st.people ?? [], o.p[0], o.p[1], o.p[2])) e.push({id: o.name, x: o.p[0], y: o.p[1] + o.h[0], z: o.p[2], r: o.r});
+    for (const o of ownProps(st, storyF(fr / 30))) if (o.r && !held(st.people ?? [], o.p[0], o.p[1], o.p[2])) e.push({id: o.name, x: o.p[0], y: o.p[1] + o.h[0], z: o.p[2], r: o.r});
     return e;
   };
   const E = S.map(ents);
@@ -147,12 +147,13 @@ export function storyIssues(): Issue[] {
   const keyAt = (fr: number) => KEYS[Math.max(0, Math.min(F - 1, fr))];
   for (let fr = 1; fr < F; fr++) {
     if ([-2, -1, 0, 1, 2].some((d) => keyAt(fr + d - 1) !== keyAt(fr + d))) continue;   // a camera cut may hide a move
-    const sn = (x: number) => shotAt(oldF(Math.max(0, Math.min(F - 1, x)) / 30)).name, shot = sn(fr);   // the staging clock (warped acts differ from real time)
+    const sn = (x: number) => shotAt(storyF(Math.max(0, Math.min(F - 1, x)) / 30)).name, shot = sn(fr);   // the staging clock (warped acts differ from real time)
     if ([-3, -2, -1, 1, 2].some((d) => sn(fr + d) !== shot)) continue;   // a cut (±2 frames of a beat edge) may move anything
+    const far = 0.4 * Math.max(1, storySpeed(fr / 30));   // a speed ramp plays more than one story frame per picture (engine/lab/camera)
     // people: A->B->A flips and one-frame jumps
     for (const p of S[fr].people ?? []) {
       const q = S[fr - 1].people?.find((x: any) => x.who === p.who); if (!q) continue;
-      if (Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]) > 0.4 && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} jumps ${Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]).toFixed(2)} m in one frame`});
+      if (Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]) > far && (onScreen(fr, p.p) || onScreen(fr - 1, q.p))) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `${p.who} jumps ${Math.hypot(p.p[0] - q.p[0], p.p[2] - q.p[2]).toFixed(2)} m in one frame`});
       for (let k = 2; k <= 4 && fr - k >= 0; k++) {
         const r = S[fr - k].people?.find((x: any) => x.who === p.who); if (!r) continue;
         const mid = S[fr - 1].people.find((x: any) => x.who === p.who);
@@ -161,7 +162,7 @@ export function storyIssues(): Issue[] {
     }
     // cats (same list length = same cats): one-frame jumps
     const c1 = S[fr].kota?.cats ?? [], c0 = S[fr - 1].kota?.cats ?? [];
-    if (c1.length === c0.length) c1.forEach((c: any, i: number) => { const d = Math.hypot(c.p[0] - c0[i].p[0], c.p[2] - c0[i].p[2]); if (d > 0.4) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `cat ${i} jumps ${d.toFixed(2)} m in one frame`}); });
+    if (c1.length === c0.length) c1.forEach((c: any, i: number) => { const d = Math.hypot(c.p[0] - c0[i].p[0], c.p[2] - c0[i].p[2]); if (d > far) out.push({kind: 'FLICKER', key: shot, f: fr, msg: `cat ${i} jumps ${d.toFixed(2)} m in one frame`}); });
   }
 
   // ---- FLOAT / SEAT / HANG (kota kit props and sitters)
@@ -171,7 +172,7 @@ export function storyIssues(): Issue[] {
   const declared = (shot: string, who: string) => FLIGHT.some((x) => x.who === who && x.shots.includes(shot));
   const hit = (m: Map<string, number[]>, k: string, fr: number) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(fr); };
   for (let fr = 0; fr < F; fr += 2) {
-    const st = S[fr], kota = st.kota, sf = oldF(fr / 30); if (!kota && !hasOwnProps && !hasOwnSupports) continue;
+    const st = S[fr], kota = st.kota, sf = storyF(fr / 30); if (!kota && !hasOwnProps && !hasOwnSupports) continue;
     const kk = kota ?? {}, sup = [...(kota ? SUPPORTS(kota) : []), ...ownSupports(st, sf)], shot = shotOf(fr / 30), people = st.people ?? [];
     const tethered = (x: number, z: number) => !!kk.balloon && Math.hypot(kk.balloon.p[0] - x, kk.balloon.p[2] - z) < 1.3;
     const props: [string, number[] | undefined, number, number][] = [   // name, p, bottom offset below p, visible scale
@@ -184,7 +185,7 @@ export function storyIssues(): Issue[] {
       ['card', kk.card?.p, 0.2 * (kk.card?.k ?? 1) * 0.35, kk.card?.k ?? 1],
       ['calendar', kk.calendar?.p, 0.4 * (kk.calendar?.s ?? 1), 1],
     ];
-    if (hasOwnProps) { const was = fr >= 2 ? ownProps(S[fr - 2], oldF((fr - 2) / 30)) : [];
+    if (hasOwnProps) { const was = fr >= 2 ? ownProps(S[fr - 2], storyF((fr - 2) / 30)) : [];
       for (const o of ownProps(st, sf)) { const q = was.find((x) => x.name === o.name); if (o.hangs?.trim() || (q && q.p[1] - o.p[1] > 0.01)) continue;   // hung on purpose, or falling
         if (!rests(sup, o.p[0], o.p[2], o.p[1] + o.h[0]) && !held(people, o.p[0], o.p[1], o.p[2])) hit(floatHits, `${shot}|${o.name}`, fr); } }
     const prevK = fr >= 2 ? S[fr - 2].kota : undefined;

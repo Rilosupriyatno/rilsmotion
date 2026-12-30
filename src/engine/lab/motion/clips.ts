@@ -86,7 +86,7 @@ export const labKicks = (...cs: Clip[]) => (labOn() ? cs : []).flatMap((c) => c.
 export type GaitOpts = MotionOpts & {
   step?: number;        // step length (m); default per style
   listen?: number[];    // sneak: after which steps he freezes and looks around (default: once, in the middle, when there is time)
-  start?: boolean;      // run: wind-up before the start (default true)
+  start?: boolean;      // run: wind-up before the start (default true); false = already at full speed on f0
   stop?: boolean;       // run: skid + overshoot at the end (default true)
   expr2?: PersonP['expr'];  // expression while listening / skidding
 };
@@ -150,7 +150,8 @@ export function gait(who: PersonP['who'], style: 'sneak' | 'walk' | 'run', from:
   if (v > 0.1) events.push({kind: 'lines', f0: fa + 3, f1: fs + 2, at: (f) => at(dist(f)), dir: dirV});
   if (stop) for (let i = 0; i < 4; i++) events.push({kind: 'dust', f: fs + 1 + i * 3, p: at(dist(fs + 1 + i * 3) + 0.3), s: 0.62 - 0.08 * i, dir: side, n: 4});
   return clip({...base, events, meta: (f) => ({...meta, ...(expr2 && f >= fs ? {expr: expr2} : {})}), pos: (f) => at(dist(f) + sway(f)),
-    pose: (f) => (f < fa ? wind(f) : f < fa + 6 ? mixPose(wind(fa), full(f), sm((f - fa) / 6)) : f < fs || !stop ? full(f) : f < fe ? mixPose(full(f), skid(f), sm((f - fs) / 6)) : settle(f))});
+    // without a wind-up there is no crouch to leave (its length A is 0): the stride runs from the first frame
+    pose: (f) => (start && f < fa ? wind(f) : start && f < fa + 6 ? mixPose(wind(fa), full(f), sm((f - fa) / 6)) : f < fs || !stop ? full(f) : f < fe ? mixPose(full(f), skid(f), sm((f - fs) / 6)) : settle(f))});
 }
 
 // ---------- gravity ----------
