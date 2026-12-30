@@ -1,0 +1,15 @@
+[hook] NARRATOR (dry): "One rule on this street: whoever steps back, loses."
+[dare] LEAD (calm): "You first."
+PARTNER (bored): "Gladly."
+[hit] [silent 2s]
+LEAD (flat): "Was that the wind?"
+PARTNER (mocking): "That was hello."
+[clash] [silent 6s]
+PARTNER (flat): "Warm."
+LEAD (serious): "Still here?"
+PARTNER (proud): "Same spot."
+[truth] CHILD (angry): "You're standing on my drawing."
+LEAD (softly): "Sorry."
+PARTNER (softly): "Sorry."
+[back] [silent 2s]
+CHILD (proud): "I win."
