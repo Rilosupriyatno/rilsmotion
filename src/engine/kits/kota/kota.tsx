@@ -1,21 +1,21 @@
 // ENGINE kit "kota": a modern Indonesian city, reusable for any present-day story. Scenes share one world origin: the action zone is x -5..5, z 4..9 (camera at +z), ground y = 0.
-//   mall    - atrium with shop fronts (Ring), a big plastic Christmas tree under fake snow
+//   mall    - atrium with two floors of shop fronts, a big plastic Christmas tree under fake snow
 //   office  - a flat with a desk: desk, door with a letter slot
 //   home    - a family living room: sofa, coffee table (nastar box), small tree, window to the city (night variant)
 //   terrace - the front terrace under a tin eave (rain, hail)
 //   roof    - an office rooftop: parapet, water tank, antenna, the skyline
-//   harbor  - the old harbour: wooden quay, bollards, one 3D pinisi, painted schooners behind
-//   sky     - the balloon climb: no ground, cloud Ring + cloud cards; `alt` (km) cools the sky and grows ice crystals
+//   harbor  - the old harbour: wooden quay, bollards, one pinisi close by, more boats and warehouses behind
+//   sky     - the balloon climb: no ground, clouds all round; `alt` (km) cools the sky and grows ice crystals
 //   field   - a city field in the rain, skyline behind
 //   pasar / stasiun / kereta / gang - small-town scenes and cats, in kotaTown.tsx
-// Rule: 3D only for what characters touch; walls, skylines and clutter are layer2d. People are rigs (kotaExtras), never painted rows near the camera.
+// Rule: everything is 3D. Houses, city, trees, sky and room come from the asset library (../assets); people are rigs (kotaExtras). No painted cards.
 import React from 'react';
 import * as THREE from 'three';
 import {lookToon, type Tod} from '../../look/look';
 import type {V3} from '../../core/clock';
-import {Card, Ring, Bubble} from '../layer2d/layer2d';
-import * as P2 from '../layer2d/paint2d';
-import {TownSet, TOWN_CROWDS, type CrowdCard, type TownScene, type CatP} from './kotaTown';
+import {Bubble} from '../layer2d/layer2d';   // comic text only
+import {Boat, Bush, type Build, buildCrates, buildLights, buildShop, buildTree, buildWarehouse, Cabinet, Cloud, Clouds, FarGround, FloorLamp, G, Grove, Hills, Merged, mixCol, Palm, Picture, pick, rng, Room, Row, Rug, Shelf, SkyDome, Skyline, type SkyKind} from '../assets';
+import {TownSet, type CrowdCard, type TownScene, type CatP} from './kotaTown';
 import {RumahSet, rumahSupports, type RumahProps} from './kotaRumah';
 import {AlunSet, Fireworks, type AlunScene, type AlunProps} from './kotaAlun';
 import type {Support} from '../registry';
@@ -27,7 +27,7 @@ import {extrasFor, type Extras, type Zone} from '../../core/crowd';
 export type KotaScene = 'mall' | 'office' | 'home' | 'terrace' | 'roof' | 'harbor' | 'sky' | 'field' | TownScene | AlunScene;   // TownScene: kotaTown.tsx; AlunScene: kotaAlun.tsx
 export type KotaProps = {
   scene: KotaScene;
-  crowd?: 'painted' | 'rig';                           // town scenes: 'rig' = no painted people; the story's own extras come from kotaExtras (new work: always 'rig'). Absent = painted rows, as old acts have them
+  crowd?: 'painted' | 'rig';                           // 'rig' = only the extras the story asks kotaExtras for (new work: always 'rig'). Absent or 'painted' (old acts) = kotaExtras puts its few people at the edges; painted rows no longer exist
   dusk?: boolean;                                      // town scenes: evening sky
   kioskEmpty?: boolean;                                // pasar: the perfume kiosk stripped bare
   motor?: {p: V3; ry?: number; lean?: number; wheel?: number};   // the ojek motorbike
@@ -187,14 +187,6 @@ const MAT = (() => {
   };
 })();
 
-const D = {
-  mall: P2.mallAtrium(3), city: P2.jakartaSkyline(5), cityNight: P2.jakartaSkyline(5, true),
-  home: P2.homeWall(2), homeNight: P2.homeWall(2, true), office: P2.homeWall(9, true), harbor: P2.harborKelapa(4),
-  skyLow: P2.cloudSky(6, 0), skyHigh: P2.cloudSky(6, 1),
-  officeStuff: P2.officeStuff(4), pots: P2.potPlants(5, 5), potsB: P2.potPlants(11, 3),
-  palm: P2.palm(3), palmB: P2.palm(8), shelf: P2.shelf(2), shelfB: P2.shelf(7),
-};
-
 // ---------- props ----------
 const XmasTree: React.FC<{p: V3; s?: number; snow?: boolean}> = ({p, s = 1, snow = true}) => (
   <group position={p} scale={s}>
@@ -225,7 +217,7 @@ const Crystal: React.FC<{p: V3; s?: number; rot?: number; melt?: number}> = ({p,
     </group>
   );
 };
-/** `crowd: 'rig'`: where people can stand in the town scenes (near to far) and what stands there already [x, z, radius] */
+/** `crowd: 'rig'`: where people can stand in the town scenes (near to far) and what stands there already [x, z, radius]. What an act builds there is known from its solids.ts (core/crowd.ts); other ground: `zones` and `avoid` of Extras */
 const CROWD_AT: Partial<Record<KotaScene, {zones: Zone[]; avoid: [number, number, number][]}>> = {
   gang: {zones: [{x: [-5, 5], z: [2.6, 3.6], share: 3}, {x: [-2.4, 2.6], z: [0.45, 2.0], y: 0.12, share: 4}, {x: [-2.3, 2.5], z: [-4.6, -0.2], share: 3}], avoid: [[-2.2, 1.2, 0.3], [2.4, 1.3, 0.3]]},
   pasar: {zones: [{x: [-5, 5], z: [2.4, 3.6], share: 3}, {x: [-6, 6], z: [0.2, 2.0], share: 4}, {x: [-7, 7], z: [-3.8, -0.2], share: 3}], avoid: [[-3.6, 2.6, 1.1], [-7.4, 1.4, 1.1], [3.4, 2.8, 1.1], [7.6, 1.6, 1.1], [-5.6, 4.4, 0.5], [5.6, 4.6, 0.5], [-1.4, 0.6, 0.5]]},
@@ -245,7 +237,7 @@ export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o?: Ex
     field: [[-4.8, 0, 3.6], [-5.4, 0, 3.2], [4.6, 0, 3.4], [5.3, 0, 3.0]],
   };
   if (k.crowd === 'rig') { if (!o) return []; const C = CROWD_AT[k.scene], here = spots[k.scene] ?? [];
-    return extrasFor(f, k.scene, [...EXTRAS, ...FOLK] as string[], taken, C || o.at ? o : {...o, at: here.slice(0, o.count ?? (o.named ? 0 : 2))}, C?.zones ?? here.map((p) => ({x: [p[0], p[0]], z: [p[2], p[2]]})), C?.avoid ?? []); }
+    return extrasFor(f, k.scene, [...EXTRAS, ...FOLK] as string[], taken, C || o.at || o.zones ? o : {...o, at: here.slice(0, o.count ?? (o.named ? 0 : 2))}, C?.zones ?? here.map((p) => ({x: [p[0], p[0]], z: [p[2], p[2]]})), C?.avoid ?? []); }
   const acts: [string, string][] = [['idle', 'neutral'], ['lookSide', 'happy'], ['wave', 'happy'], ['talk', 'smirk'], ['idle', 'happy'], ['shrug', 'neutral']];
   return EXTRAS.filter((who) => !taken.includes(who)).slice(0, (spots[k.scene] ?? []).length).map((who, i) => {
     const p = spots[k.scene][i];
@@ -258,9 +250,8 @@ export function kotaExtras(k: KotaProps, f: number, taken: string[] = [], o?: Ex
 /** What props and sitters may rest on, per scene (the FLOAT and SEAT gates read this): 'top' = a horizontal surface, 'seat' =
  *  a seat top, 'wall' = a vertical face at z (props hang on it within y0..y1). Keep in step with the geometry below. */
 export type {Support};
-/** the painted crowd rows this scene really draws (gate CROWD measures them on screen). `crowd: 'rig'` = none. The tiny figures painted
- *  into the Ring backdrops (24 m and more away) are part of the backdrop and not in the list */
-export const kotaCrowdCards = (k: KotaProps): CrowdCard[] => (k.crowd === 'rig' ? [] : TOWN_CROWDS[k.scene as TownScene] ?? []);
+/** @deprecated painted crowd rows: the kit has none any more. Kept so that acts which import it compile */
+export const kotaCrowdCards = (_k: KotaProps): CrowdCard[] => [];
 export function kotaSupports(k: KotaProps): Support[] {
   if (k.rumah) { const {rumah, ...rest} = k; return [...rumahSupports(rumah), ...(rumah.ruang ? [] : kotaSupports(rest))]; }
   switch (k.scene) {
@@ -268,11 +259,11 @@ export function kotaSupports(k: KotaProps): Support[] {
     case 'home': return [
       {kind: 'seat', x: [-1.05, 1.05], z: [2.6, 3.45], y: 0.5},          // Sofa p [0,0,3.0]
       {kind: 'top', x: [-0.75, 0.75], z: [4.2, 5.0], y: 0.485},          // Table p [0,0,4.6] w 1.5 d 0.8 h 0.45
-      {kind: 'wall', x: [-9, 9], z: [-3.2, -2.4], y: 0, y1: 4},          // the back wall (Ring r 10 about z 7)
+      {kind: 'wall', x: [-7.5, 7.5], z: [-3.05, -2.4], y: 0, y1: 3.3},   // the back wall
     ];
     case 'roof': return [
-      {kind: 'top', x: [-7, 7], z: [0.85, 1.15], y: 1.0},               // the parapet
-      {kind: 'wall', x: [-7, 7], z: [1.1, 1.35], y: 0, y1: 2.2},
+      {kind: 'top', x: [-12, 12], z: [0.85, 1.15], y: 1.0},             // the parapet
+      {kind: 'wall', x: [-12, 12], z: [1.1, 1.35], y: 0, y1: 2.2},
     ];
     case 'alun': return [{kind: 'top', x: [-5.3, -3.5], z: [1.75, 2.65], y: 0.45}, {kind: 'top', x: [-5.5, 0.5], z: [-3.0, 0.0], y: 0.845}];   // the shell table; the stage
     case 'warung': return [{kind: 'top', x: [0.1, 0.7], z: [1.38, 1.82], y: 1.19}, {kind: 'top', x: [-1.35, 1.35], z: [1.05, 2.15], y: 1.05}, {kind: 'seat', x: [-1.1, 1.1], z: [2.8, 3.2], y: 0.29}];   // the stove top, the cart counter, the bench
@@ -307,52 +298,46 @@ const Pinisi: React.FC<{p: V3; ry?: number; f: number}> = ({p, ry = 0, f}) => (
 
 // ---------- scenes ----------
 const ground = (mat: THREE.Material, w = 40, d = 26) => <mesh geometry={box} material={mat} position={[0, -0.06, 6]} scale={[w, 0.12, d]} receiveShadow />;
-/** Every 2D card a kota scene draws (one source of truth: the scenes render from it, the DEPTH gate reads it). Rule: near the camera = 3D, far = 2D - a card inside ~8 m of a camera that frames it fails DEPTH. */
-export type CardSpec = {p: V3; h: number; draw: keyof typeof D; ry?: number; flip?: boolean; sway?: number; seed?: number};
-export const KOTA_CARDS: Partial<Record<KotaScene, CardSpec[]>> = {};   // near dressing is 3D now (NEAR3D); add a card here only for far dressing
-/** 3D stand-ins for the dressing that used to be 2D cards near the lens */
-const Shelf3D: React.FC<{p: V3; ry?: number; h?: number}> = ({p, ry = 0, h = 2.2}) => (
-  <group position={p} rotation={[0, ry, 0]}>
-    <mesh geometry={box} material={MAT.woodDark} position={[0, h / 2, 0]} scale={[1.2, h, 0.38]} castShadow receiveShadow />
-    {[0.35, 0.8, 1.25, 1.7].filter((y) => y < h - 0.2).map((y, i) => <group key={y}>
-      <mesh geometry={box} material={MAT.wood} position={[0, y, 0.05]} scale={[1.1, 0.04, 0.32]} />
-      {[0, 1, 2, 3, 4, 5].map((j) => <mesh key={j} geometry={box} material={MAT.bauble[(i + j) % 4]} position={[-0.45 + j * 0.17, y + 0.15, 0.08]} scale={[0.12, 0.26 - (j % 3) * 0.03, 0.22]} />)}
-    </group>)}
-  </group>
-);
+/** @deprecated the kit draws no 2D cards any more (gate DEPTH reads a kit's `cards`). Kept so that acts which import it compile */
+export type CardSpec = {p: V3; h: number; draw: string; ry?: number; flip?: boolean; sway?: number; seed?: number};
+export const KOTA_CARDS: Partial<Record<KotaScene, CardSpec[]>> = {};
 const Pot3D: React.FC<{p: V3; s?: number}> = ({p, s = 1}) => (
   <group position={p} scale={s}>
     <mesh geometry={cyl} material={MAT.brick} position={[0, 0.18, 0]} scale={[0.32, 0.36, 0.32]} castShadow />
     {[[0, 0.55, 0, 0.3], [0.15, 0.48, 0.08, 0.22], [-0.14, 0.5, -0.05, 0.24], [0.02, 0.7, -0.08, 0.2]].map(([x, y, z, r], i) => <mesh key={i} geometry={sph} material={i % 2 ? MAT.pine : MAT.pineDark} position={[x, y, z]} scale={r} castShadow />)}
   </group>
 );
-const Palm3D: React.FC<{p: V3; h?: number; f: number}> = ({p, h = 3.4, f}) => (
-  <group position={p} rotation={[0, 0, 0.03 * Math.sin(f * 0.03 + p[0])]}>
-    <mesh geometry={cyl} material={MAT.trunk} position={[0, h / 2, 0]} scale={[0.14, h, 0.14]} castShadow />
-    {[0, 1, 2, 3, 4, 5].map((i) => <mesh key={i} geometry={box} material={i % 2 ? MAT.pine : MAT.pineDark} position={[Math.cos(i * 1.05) * 0.6, h - 0.05, Math.sin(i * 1.05) * 0.6]} rotation={[Math.sin(i * 1.05) * 0.5, -i * 1.05, -0.45]} scale={[1.4, 0.05, 0.3]} castShadow />)}
-  </group>
-);
-const Cabinet3D: React.FC<{p: V3; ry?: number}> = ({p, ry = 0}) => (
-  <group position={p} rotation={[0, ry, 0]}>
-    <mesh geometry={box} material={MAT.metal} position={[0, 0.65, 0]} scale={[0.9, 1.3, 0.55]} castShadow receiveShadow />
-    {[0.35, 0.75, 1.1].map((y) => <mesh key={y} geometry={box} material={MAT.woodDark} position={[0, y, 0.28]} scale={[0.5, 0.05, 0.02]} />)}
-    <mesh geometry={box} material={MAT.cardboard} position={[0.1, 1.45, 0]} scale={[0.6, 0.3, 0.45]} castShadow />
-  </group>
-);
-/** the near dressing per scene, now in 3D */
+/** the near dressing per scene */
 const NEAR3D: Partial<Record<KotaScene, (f: number) => React.ReactNode>> = {
-  office: () => <><Shelf3D p={[-5.0, 0, 2.6]} ry={0.4} /><Cabinet3D p={[-0.4, 0, 1.4]} /><Pot3D p={[5.2, 0, 3.2]} /></>,
-  home: () => <Shelf3D p={[4.8, 0, 2.6]} ry={-0.5} />,
-  terrace: (f) => <><Palm3D p={[-6.0, 0, 3.4]} h={3.0} f={f} /><Pot3D p={[-1.6, 0.1, 1.7]} s={0.8} /><Pot3D p={[-0.9, 0.1, 1.7]} s={0.7} /><Pot3D p={[-6.5, 0, 6.5]} /></>,
+  office: () => <><Shelf p={[-5.0, 0, 1.02]} w={1.7} h={2.1} goods="books" /><Cabinet p={[-0.4, 0, 1.36]} h={1.2} /><Pot3D p={[6.6, 0, 3.2]} /><FloorLamp p={[-6.7, 0, 1.6]} /></>,
+  home: () => <><Shelf p={[4.6, 0, -2.98]} w={1.7} h={2.1} goods="books" /><Cabinet p={[-0.2, 0, -2.7]} w={1.7} h={0.85} col="#7a5230" /><Pot3D p={[-6.6, 0, -2.2]} s={1.3} /><FloorLamp p={[2.0, 0, 2.7]} /><Rug p={[0, 0, 4.4]} w={4.2} d={2.6} /></>,
+  terrace: (f) => <><Palm p={[-6.0, 0, 3.4]} h={3.6} f={f} /><Pot3D p={[-1.6, 0.1, 1.7]} s={0.8} /><Pot3D p={[-0.9, 0.1, 1.7]} s={0.7} /><Pot3D p={[-6.5, 0, 6.5]} /></>,
   roof: () => <><Pot3D p={[0.7, 1.05, 1.0]} s={0.7} /><Pot3D p={[1.3, 1.05, 1.0]} s={0.6} /></>,
-  field: (f) => <><Palm3D p={[-7, 0, 2]} h={3.6} f={f} /><Palm3D p={[7.5, 0, 2.5]} h={3.2} f={f} /></>,
+  field: (f) => <><Palm p={[-7, 0, 2]} h={4.4} f={f} /><Palm p={[7.5, 0, 2.5]} h={4} lean={-0.5} f={f} seed={3} /></>,
 };
-const cards = (scene: KotaScene, f: number) => [NEAR3D[scene]?.(f), ...(KOTA_CARDS[scene] ?? []).map((c, i) => <Card key={scene + i} p={c.p} h={c.h} draw={D[c.draw] as any} ry={c.ry} flip={c.flip} sway={c.sway} f={c.sway ? f : undefined} seed={c.seed} />)];
+/** sky, clouds and ground out to the horizon. night = the lamps of the city are on */
+export const Air: React.FC<{kind: SkyKind; mood: number; ground?: string; pattern?: 'grass' | 'paving' | 'plaster'; y?: number}> = ({kind, mood, ground: col, pattern, y}) => <>
+  <SkyDome kind={kind} mood={mood} />{col && <FarGround col={col} pattern={pattern} y={y} />}
+  {kind !== 'night' && kind !== 'storm' && mood < 0.5 && <Clouds {...(kind === 'dusk' || kind === 'golden' ? {col: '#ffdcc4', belly: '#c89aa8'} : {})} />}
+</>;
+type Env = {k: KotaProps; f: number; tod: Tod; mood: number};
+const SIGNS = ['SALE', 'DISKON', 'PROMO'];
+/** what a kota scene sees of the sky: `night` or a dark mood = night, hard rain = storm */
+const skyOf = (k: KotaProps, tod: Tod, mood: number): [SkyKind, boolean] => { const wet = (k.rain ?? 0) > 0.3, night = !!k.night || mood > 0.5; return [night ? 'night' : wet ? 'storm' : k.dusk ? 'dusk' : tod, night || wet]; };
 
-const Mall: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
+/** the mall: two floors of shops along three sides, a gallery with a rail, fairy lights */
+const mallShops = (b: Build) => {
+  const r = rng(3), names = ['TOKO MAINAN', 'KUE & ROTI', 'BUSANA', 'SEPATU', 'BUKU', 'ELEKTRONIK']; let n = 0;
+  const row = (len: number, y: number) => { const m = Math.round(len / 4.2), w = len / m; for (let i = 0; i < m; i++) { b.at([-len / 2 + (i + 0.5) * w, y, 0], 0, () => buildShop(b, {w: w - 0.12, d: 1.6, floors: 1, wall: pick(r, ['#e8dfcc', '#dcd2bc', '#f4ead6']), awning: pick(r, ['#c8352c', '#2f6f73', '#2f4a6a', '#8a3a5a']), sign: names[n % 6], signBg: pick(r, ['#c8352c', '#2f6f73', '#2f4a6a']), seed: n++})); } };
+  const side = (len: number) => { row(len, 0); b.at([0, 0, -1.1], 0, () => row(len, 3.75)); b.box('#e2d6be', [0, 3.58, 0.15], [len + 1.2, 0.34, 2.6]); b.box('#c8352c', [0, 3.58, 1.47], [len + 1.2, 0.2, 0.05]);
+    for (let x = -len / 2; x <= len / 2; x += 0.5) b.box('#b8bcc8', [x, 4.2, 1.36], [0.04, 0.9, 0.04]); b.box('#7a5230', [0, 4.66, 1.36], [len + 1.2, 0.07, 0.1]); for (let i = 0; i < Math.round(len / 3); i++) { const w = len / Math.round(len / 3); buildLights(b, {a: [-len / 2 + i * w, 3.42, 1.52], b: [-len / 2 + (i + 1) * w, 3.42, 1.52], n: 10, sag: 0.22}); } };
+  b.at([0, 0, -6], 0, () => side(21)); b.at([-11.4, 0, 2.5], Math.PI / 2, () => side(16)); b.at([11.4, 0, 2.5], -Math.PI / 2, () => side(16));
+};
+const Mall: React.FC<Env> = ({k, f}) => (
   <group>
     {ground(MAT.mallFloor)}
-    <Ring c={[0, 0, 7]} r={13} h={9} y0={-0.02} a0={-1.3} a1={1.3} draw={D.mall} repeat={2} />
+    <Room w={27} h={7.6} z0={-8.6} z1={18} wall="#efe6d2" wainscot={null} trim="#c9b48e" ceiling="#f6f0e2" />
+    <Merged id="mallShops" build={mallShops} cast={false} />
     <XmasTree p={[0, 0, 2.6]} s={1.35} />
     {(k.fakeSnow ?? 0) > 0.02 && Array.from({length: 60}, (_, i) => {
       const fall = (f * (0.02 + (i % 5) * 0.004) + i * 0.37) % 1;
@@ -360,37 +345,52 @@ const Mall: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
     })}
   </group>
 );
+const GREEN = {pattern: 'damask' as const, wainscot: {h: 0.95, col: '#5c3820', panels: true}, trim: '#c89a3a'}, RED = '#9a1c26';
+/** the city outside a window, high up */
+const Outside: React.FC<{kind: SkyKind; mood: number; night: boolean}> = ({kind, mood, night}) => <><SkyDome kind={kind} mood={mood} /><FarGround y={-12} haze={!night} col={night ? '#1c2244' : '#8a9a86'} /><Skyline haze={!night} y={-12} r0={34} r1={70} n={22} a0={-1.6} a1={1.6} h={[12, 26]} night={night} seed={2} /></>;
 const Office: React.FC<{f: number}> = ({f}) => (
   <group>
     {ground(MAT.homeFloor, 26, 22)}
-    <Ring c={[0, 0, 7]} r={10} h={8} y0={-0.02} a0={-1.3} a1={1.3} draw={D.office} repeat={1} />
+    <Outside kind="night" mood={0} night />
+    <Room w={15} h={3.3} z0={1.0} z1={14} wall="#24543f" {...GREEN} back={{windows: [{x: -2.4, y: 1.95, w: 1.9, h: 1.3, curtain: RED}]}} />
+    {/* the entrance: a closet block in front of the back wall, with the door in it */}
+    <group position={[4.6, 0, 2.12]}><Merged id="officeEntrance" cast={false} build={(b) => { b.box('#24543f', [0, 1.65, -0.6], [5.8, 3.3, 1.18], undefined, 'pat:damask'); b.box('#5c3820', [0, 0.475, 0.01], [5.82, 0.95, 0.04]); b.box('#5c3820', [-2.91, 0.475, -0.6], [0.04, 0.95, 1.2]); b.box('#c89a3a', [0, 0.98, 0.02], [5.86, 0.07, 0.08]); b.box('#c89a3a', [-2.92, 0.98, -0.6], [0.08, 0.07, 1.2]); b.box('#c89a3a', [0, 3.2, 0.03], [5.9, 0.18, 0.12]); }} /></group>
+    <Picture p={[-5.0, 2.55, 1.02]} w={0.5} h={0.36} art={2} /><Picture p={[0.6, 2.1, 1.02]} art={1} /><Picture p={[4.4, 1.9, 2.15]} />
     <Table p={[-2.6, 0, 3.6]} w={2.0} d={0.9} h={0.78} />
     <group position={[2.6, 0, 2.2]}>
       <mesh geometry={box} material={MAT.woodDark} position={[0, 1.1, 0]} scale={[1.1, 2.2, 0.12]} castShadow />
       <mesh geometry={box} material={MAT.metal} position={[0, 0.9, 0.07]} scale={[0.4, 0.05, 0.02]} />
       <mesh geometry={sph} material={MAT.hullTrim} position={[0.4, 1.05, 0.09]} scale={0.08} />
     </group>
-    {cards('office', f)}
+    {NEAR3D.office?.(f)}
   </group>
 );
-const Home: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
+const Home: React.FC<Env> = ({k, f, tod, mood}) => { const night = !!k.night; return (
   <group>
     {ground(MAT.homeFloor, 26, 22)}
-    <Ring c={[0, 0, 7]} r={10} h={8} y0={-0.02} a0={-1.3} a1={1.3} draw={k.night ? D.homeNight : D.home} repeat={1} />
+    <Outside kind={night ? 'night' : tod === 'indoor' ? 'day' : tod} mood={mood} night={night} />
+    <Room w={15} h={3.3} z0={-3} z1={14} wall={night ? '#24543f' : '#2f6a4e'} {...GREEN} back={{windows: [-3.4, 2.4].map((x) => ({x, y: 1.95, w: 1.9, h: 1.3, curtain: RED}))}} left={{windows: [{x: 1, y: 1.95, w: 1.7, h: 1.3, curtain: RED}]}} />
+    <Picture p={[-0.75, 2.0, -2.98]} art={1} /><Picture p={[0.35, 2.05, -2.98]} w={0.5} h={0.6} /><Picture p={[6.4, 2, -2.98]} art={2} /><Picture p={[-5.6, 2, -2.98]} />
+    <group position={[0, 0, -2.86]}><Merged id="homeGarland" cast={false} build={(b) => { for (let i = 0; i < 5; i++) { const x = -7.4 + i * 2.96; for (let j = 0; j < 14; j++) { const u = (j + 0.5) / 14; b.geo('col', G.leaf, j % 2 ? '#1f5a2e' : '#2a7038', [x + u * 2.96, 3.05 - Math.sin(u * Math.PI) * 0.22, 0], [0.24, 0.13, 0.13]); } buildLights(b, {a: [x, 3.02, 0.08], b: [x + 2.96, 3.02, 0.08], n: 7, sag: 0.22, size: 0.07}); } }} /></group>
     <Sofa p={[0, 0, 3.0]} />
     <Table p={[0, 0, 4.6]} w={1.5} d={0.8} />
     {(k.tree ?? true) && <XmasTree p={[-3.6, 0, 3.2]} s={0.55} snow={false} />}
-    {cards('home', f)}
+    {NEAR3D.home?.(f)}
   </group>
-);
-const Terrace: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
+); };
+const Terrace: React.FC<Env> = ({k, f, tod, mood}) => { const [sky, night] = skyOf(k, tod, mood); return (
   <group>
     {ground(MAT.grass, 30, 22)}
-    <Ring c={[0, 0, 8]} r={14} h={9} y0={-0.05} a0={-1.25} a1={1.25} draw={k.night || (k.rain ?? 0) > 0.3 ? D.cityNight : D.city} repeat={1} />
+    <Air kind={sky} mood={mood} ground="#6a9a4a" pattern="grass" />
+    <Skyline r0={48} r1={90} n={34} night={night} signs={SIGNS} monument={0.5} seed={5} />
+    <Row p={[0, 0, -1.5]} of="house" x0={-36} x1={36} skip={[-7.6, 7.6]} night={night} seed={6} cast={false} />
+    <Grove r0={17} r1={26} n={16} a0={-1.45} a1={1.45} night={night} seed={2} palms={0.3} />
+    {/* the rest of the house behind the front wall */}
+    <Merged id="terraceHouse" build={(b) => { b.box('#d8c8b0', [0, 1.6, -1.7], [12, 3.2, 5.6], undefined, 'pat:plaster'); b.at([0, 3.2, -1.7], Math.PI / 2, () => { b.geo('pat:plaster', G.gable, '#d8c8b0', [0, 0, 0], [6.1, 1.6, 12]); for (const s of [-1, 1]) b.box('#a8482e', [s * 1.72, 0.82, 0], [3.95, 0.12, 12.8], [0, 0, -s * 0.483], 'pat:tiles'); }); }} />
     <mesh geometry={box} material={MAT.brick} position={[0, 1.6, 1.2]} scale={[12, 3.2, 0.3]} receiveShadow />
     <mesh geometry={box} material={MAT.woodDark} position={[1.6, 1.1, 1.38]} scale={[1.1, 2.2, 0.06]} />
     {/* v2 dressing: a Christmas wreath on the door, a wall lamp, the house number, fairy lights along the tin roof edge */}
-    <mesh geometry={new THREE.TorusGeometry(0.22, 0.07, 8, 24)} material={MAT.pine} position={[1.6, 1.65, 1.44]} />
+    <mesh geometry={WREATH} material={MAT.pine} position={[1.6, 1.65, 1.44]} />
     {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <mesh key={'wb' + i} geometry={sph} material={MAT.bauble[i % 4]} position={[1.6 + 0.22 * Math.cos(i * 0.785), 1.65 + 0.22 * Math.sin(i * 0.785), 1.5]} scale={0.035} />)}
     <mesh geometry={box} material={MAT.metal} position={[2.45, 2.0, 1.42]} scale={[0.12, 0.3, 0.08]} />
     <mesh geometry={sph} material={MAT.star} position={[2.45, 2.0, 1.5]} scale={0.08} />
@@ -399,69 +399,72 @@ const Terrace: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
     <mesh geometry={box} material={MAT.concrete} position={[0, 0.05, 2.4]} scale={[12, 0.1, 2.0]} receiveShadow />
     <mesh geometry={box} material={MAT.tin} position={[0, 3.3, 3.2]} rotation={[0.25, 0, 0]} scale={[12, 0.05, 4.2]} castShadow />
     {[-4.5, 4.5].map((x) => <mesh key={x} geometry={cyl} material={MAT.woodDark} position={[x, 1.6, 5.0]} scale={[0.12, 3.2, 0.12]} />)}
-    {cards('terrace', f)}
+    {NEAR3D.terrace?.(f)}
   </group>
-);
-const Roof: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
+); };
+const WREATH = new THREE.TorusGeometry(0.22, 0.07, 8, 24);
+const Roof: React.FC<Env> = ({k, f, tod, mood}) => { const [sky, night] = skyOf(k, tod, mood); return (
   <group>
-    {ground(MAT.roof)}
-    <Ring c={[0, 0, 6]} r={20} h={11} y0={-3} a0={-1.4} a1={1.4} draw={k.night ? D.cityNight : D.city} repeat={1} />
-    <mesh geometry={box} material={MAT.parapet} position={[0, 0.5, 1.0]} scale={[14, 1.0, 0.3]} castShadow />
-    <mesh geometry={box} material={MAT.red} position={[0, 1.02, 1.0]} scale={[14.1, 0.07, 0.36]} />   {/* v2: a red tile cap on the parapet (the pale parapet filled half the roof shots) */}
+    <mesh geometry={box} material={MAT.roof} position={[0, -0.06, 10]} scale={[24.3, 0.12, 18.3]} receiveShadow />
+    <Air kind={sky} mood={mood} ground={night ? '#3a3e58' : '#8a9080'} y={-16} />
+    <Skyline r0={30} r1={78} n={56} h={[13, 32]} y={-16} night={night} signs={SIGNS} monument={0.42} seed={5} />
+    <Merged id="roofHouse" cast={false} build={(b) => { b.box('#c8b8a0', [0, -8.2, 10], [24.3, 16, 18.3]); }} />
+    <mesh geometry={box} material={MAT.parapet} position={[0, 0.5, 1.0]} scale={[24, 1.0, 0.3]} castShadow />
+    <mesh geometry={box} material={MAT.red} position={[0, 1.02, 1.0]} scale={[24.1, 0.07, 0.36]} />   {/* v2: a red tile cap on the parapet (the pale parapet filled half the roof shots) */}
+    {[-12, 12].map((x) => <group key={x}><mesh geometry={box} material={MAT.parapet} position={[x, 0.5, 10]} scale={[0.3, 1.0, 18.2]} /><mesh geometry={box} material={MAT.red} position={[x, 1.02, 10]} scale={[0.36, 0.07, 18.3]} /></group>)}
     <group position={[-4.2, 0, 2.6]}>
       {[[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]].map(([a, b]) => <mesh key={`${a}${b}`} geometry={box} material={MAT.metal} position={[a, 0.6, b]} scale={[0.08, 1.2, 0.08]} />)}
       <mesh geometry={cyl} material={MAT.tank} position={[0, 1.8, 0]} scale={[1.6, 1.4, 1.6]} castShadow />
     </group>
     <mesh geometry={cyl} material={MAT.metal} position={[4.0, 1.8, 2.2]} scale={[0.06, 3.6, 0.06]} />
     <mesh geometry={box} material={MAT.metal} position={[4.0, 3.2, 2.2]} scale={[1.0, 0.05, 0.05]} />
-    {cards('roof', f)}
+    {NEAR3D.roof?.(f)}
   </group>
-);
-const Harbor: React.FC<{f: number}> = ({f}) => (
+); };
+/** the far side of the harbour: a quay with store houses and trees; light wave crests on the water */
+const farQuay = (b: Build) => { b.box('#b8a890', [0, 0, -44], [170, 1.1, 16]); const r = rng(4); let x = -80; while (x < 80) { const w = 9 + r() * 6; b.at([x + w / 2, 0.55, -40], 0, () => buildWarehouse(b, {w, d: 7, h: 3.4 + r(), wall: pick(r, ['#d8c8a8', '#d0a87a', '#e8dcc4']), roof: pick(r, ['#a8553a', '#9a4a34', '#6a6a78'])})); if (r() < 0.6) b.at([x - 0.6, 0.5, -38], 0, () => buildTree(b, {h: 4 + r() * 2, seed: x})); x += w + 1.6; } };
+const waves = (b: Build) => { const r = rng(12); for (let i = 0; i < 150; i++) { const z = 1.5 - r() * r() * 34; b.box(i % 3 ? '#8fd0de' : '#e8f6fa', [(r() - 0.5) * 80, -0.29, z], [0.7 + r() * 1.6, 0.02, 0.07 + r() * 0.05]); } };
+const Harbor: React.FC<Env> = ({k, f, tod, mood}) => { const [sky] = skyOf(k, tod, mood); return (
   <group>
     <mesh geometry={box} material={MAT.planks} position={[0, -0.06, 8]} scale={[30, 0.12, 12]} receiveShadow />
-    <mesh geometry={box} material={MAT.drop} position={[0, -0.4, -6]} scale={[80, 0.2, 18]} />
-    <Ring c={[0, 0, 4]} r={22} h={10} y0={-0.4} a0={-1.25} a1={1.25} draw={D.harbor} repeat={1} />
+    <Air kind={sky} mood={mood} ground="#2f8ea2" y={-0.3} />
+    <Merged id="farQuay" build={farQuay} cast={false} /><group position={[0, 0.015 * Math.sin(f * 0.06), 0]}><Merged id="waves" build={waves} cast={false} /></group>
+    <Hills r0={85} n={14} h={10} a0={-1.5} a1={1.5} far="#a8c4cc" near="#8fb098" />
+    {([[-12, -7, 0.3, '#c8352c'], [9.5, -8.5, 2.8, '#e2a640'], [3, -15, 0.2, '#3a5a9a'], [-20, -17, 0.1, '#e2a640'], [18, -19, 3.0, '#c8352c'], [-6, -23, 2.9, '#f4ead6'], [29, -13, 0.4, '#2f6f73'], [-32, -11, 2.7, '#3a5a9a']] as const).map(([x, z, ry, hull], i) => <Boat key={i} p={[x, -0.42, z]} ry={ry} hull={hull} f={f} />)}
+    <Merged id="quayShed" cast={false} build={(b) => { b.box('#a89880', [0, -0.12, 30], [170, 0.24, 32]); for (const x of [-16, 0, 16]) b.at([x, 0, 24], Math.PI, () => buildWarehouse(b, {w: 14, d: 8, wall: '#d8c8a8'})); b.at([-6.6, 0, 3.6], 0.5, () => buildCrates(b, {goods: 'mixed'})); }} />
     <Pinisi p={[-1.5, 0, 0.0]} ry={0.15} f={f} />
     {[-4, -1, 2, 5].map((x) => <mesh key={x} geometry={cyl} material={MAT.woodDark} position={[x, 0.3, 2.4]} scale={[0.22, 0.6, 0.22]} castShadow />)}
   </group>
-);
-/** Jakarta seen from above: blocks, roads, green, the river (sky scene, drawn once) */
-let CITY_TOP: THREE.Material | null = null;
-const cityTop = () => {
-  if (CITY_TOP) return CITY_TOP;
-  const c = document.createElement('canvas'); c.width = c.height = 1024; const g = c.getContext('2d')!;
-  g.fillStyle = '#8a9a7a'; g.fillRect(0, 0, 1024, 1024);
-  let s = 7; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
-  for (let y = 0; y < 1024; y += 64) for (let x = 0; x < 1024; x += 64) {
-    for (let i = 0; i < 4; i++) { g.fillStyle = ['#c8603a', '#d8cfc0', '#e8e2d6', '#b05a40', '#9aa0a8', '#6f9a5a'][Math.floor(r() * 6)]; g.fillRect(x + 6 + (i % 2) * 26, y + 6 + Math.floor(i / 2) * 26, 22 + r() * 4, 22 + r() * 4); }
-  }
-  g.strokeStyle = '#5c5a58'; g.lineWidth = 9; for (let i = 0; i <= 1024; i += 128) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 1024); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(1024, i); g.stroke(); }
-  g.strokeStyle = '#6a8aa0'; g.lineWidth = 22; g.beginPath(); g.moveTo(0, 300); g.bezierCurveTo(300, 420, 600, 200, 1024, 380); g.stroke();
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-  CITY_TOP = new THREE.MeshBasicMaterial({map: t}); return CITY_TOP;
-};
-const Sky: React.FC<{k: KotaProps; f: number}> = ({k, f}) => {
+); };
+/** the city from above, 90 m across: blocks, roads, parks, the river */
+const cityBelow = (b: Build) => { const r = rng(7), N = 16, c = 90 / N; b.box('#6a6864', [0, -0.1, 0], [90, 0.2, 90]);
+  for (let i = -9; i <= 9; i++) for (let j = -9; j <= 9; j++) { if (Math.max(Math.abs(i), Math.abs(j)) < 3) continue; const x = i * 18, z = j * 18; b.box(pick(r, ['#8ab060', '#a8c070', '#c8b870', '#7aa050', '#98b868']), [x, -0.12 - r() * 0.05, z], [17.2, 0.2, 17.2]); for (let q = 0; q < 3; q++) if (r() < 0.75) { const h = 0.8 + r() * 1.6; b.box(pick(r, ['#c8603a', '#d8cfc0', '#e8e2d6', '#b05a40']), [x + (r() - 0.5) * 13, h / 2, z + (r() - 0.5) * 13], [2 + r() * 2, h, 2 + r() * 2]); } }   // villages and fields round it
+ 
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const x = (i - N / 2 + 0.5) * c, z = (j - N / 2 + 0.5) * c; if (Math.abs(z - Math.sin(x * 0.07) * 9 + 6) < c * 0.62) { b.box('#5a9ab8', [x, 0.04, z], [c * 1.02, 0.1, c * 0.9]); continue; } const park = r() < 0.12; b.box(park ? '#7aa85a' : '#a8b098', [x, 0.05, z], [c * 0.82, 0.1, c * 0.82]);
+    for (let q = 0; q < 4; q++) { const X = x + (q % 2 ? 1 : -1) * c * 0.2, Z = z + (q > 1 ? 1 : -1) * c * 0.2; if (park) b.geo('col', G.leaf, '#4f9a48', [X, 0.7, Z], 1.6); else { const h = 0.8 + r() * r() * 6; b.box(pick(r, ['#c8603a', '#d8cfc0', '#e8e2d6', '#b05a40', '#9aa0a8', '#8ab0c0']), [X, h / 2, Z], [c * (0.26 + r() * 0.1), h, c * (0.26 + r() * 0.1)]); } } } };
+const Sky: React.FC<Env> = ({k, f, tod, mood}) => {
   const alt = k.alt ?? 0, deck = 4.2;   // the cloud base (km) where the deck sits
-  const cityY = -8 - alt * 9, cityS = 90 / (1 + alt * 0.6);
+  const cityY = -8 - alt * 9, cityS = 1 / (1 + alt * 0.6), high = (k.crystals?.k ?? 0) > 0.3 || alt > 3;
   return (
     <group>
-      <Ring c={[0, -10, 6]} r={30} h={40} y0={0} a0={-Math.PI} a1={Math.PI} draw={(k.crystals?.k ?? 0) > 0.3 || alt > 3 ? D.skyHigh : D.skyLow} repeat={2} />
+      <SkyDome kind={high ? 'high' : tod === 'indoor' ? 'day' : tod} mood={mood} p={[0, -20, 6]} />
+      <Clouds n={24} r={150} y={[-22, 0]} w={[34, 64]} seed={3} {...(high ? {col: '#e8ecf8', belly: '#9aa6d0'} : {})} />
+      <Clouds n={11} r={27} y={[-13, 16]} w={[8, 14]} seed={6} {...(high ? {col: '#e8ecf8', belly: '#9aa6d0'} : {col: '#fff6e4', belly: '#a8bcd8'})} />
       {/* the city below: farther and smaller as the balloon climbs; hidden once inside the cloud */}
-      {alt < 4.6 && <mesh geometry={plane} material={cityTop()} position={[0, cityY, 4]} rotation={[-Math.PI / 2, 0, 0]} scale={[cityS, cityS, 1]} />}
+      {alt < 4.6 && <><group position={[0, cityY, 4]} scale={cityS}><Merged id="cityBelow" build={cityBelow} cast={false} receive={false} /></group><group position={[0, cityY - 0.3, 0]}><FarGround col="#8aa078" size={700} y={0} /></group></>}
       {/* scattered clouds passing down as the balloon rises, then the deck itself coming up */}
       {Array.from({length: 14}, (_, i) => {
         const a = (i / 14) * Math.PI * 2, r = 7 + (i % 4) * 2.2, band = (i % 5) * 0.9;   // r >= 7: clear of the action and the camera
         const y = (band + 0.6 - alt) * 5 + Math.sin(f * 0.01 + i) * 0.2;
         if (y < -30 || y > 25) return null;
         const cx = Math.cos(a) * r, cz = 3 + Math.sin(a) * r * 0.6 - (Math.abs(Math.cos(a) * r) < 4 ? 6 : 0);   // the ones in front of the action go behind it
-        return <mesh key={i} geometry={sph} material={MAT.cloud} position={[cx, y, cz]} scale={[2.6, 1.1, 1.8]} />;
+        return <Cloud key={i} p={[cx, y - 0.4, cz]} w={2.8} seed={i % 4} />;
       })}
       {Array.from({length: 18}, (_, i) => {
         const a = (i / 18) * Math.PI * 2, r = 3 + (i % 3) * 3;
         const y = (deck - alt) * 5 - 1.5 + (i % 3) * 0.6;
         if (y < -30 || y > 20) return null;
-        return <mesh key={'d' + i} geometry={sph} material={MAT.cloud} position={[Math.cos(a) * (r + 3), y, -1 - Math.abs(Math.sin(a)) * r * 0.7]} scale={[3.4, 1.4, 2.6]} />;   // the deck stays behind the action (z < -1)
+        return <Cloud key={'d' + i} p={[Math.cos(a) * (r + 3), y - 0.6, -1 - Math.abs(Math.sin(a)) * r * 0.7]} w={4} seed={i % 5} />;   // the deck stays behind the action (z < -1)
       })}
       {/* inside the cloud: soft white fog puffs drifting past */}
       {alt > deck && Array.from({length: 16}, (_, i) => (
@@ -470,27 +473,30 @@ const Sky: React.FC<{k: KotaProps; f: number}> = ({k, f}) => {
     </group>
   );
 };
-const Field: React.FC<{k: KotaProps; f: number}> = ({k, f}) => (
+const Field: React.FC<Env> = ({k, f, tod, mood}) => { const [sky, night] = skyOf(k, tod, mood); return (
   <group>
     {ground(MAT.grass, 50, 30)}
-    <Ring c={[0, 0, 6]} r={20} h={10} y0={-0.05} a0={-1.3} a1={1.3} draw={D.city} repeat={1} />
-    {cards('field', f)}
+    <Air kind={sky} mood={mood} ground="#6a9a4a" pattern="grass" />
+    <Skyline r0={55} r1={95} n={36} h={[8, 25]} night={night} signs={SIGNS} monument={0.4} seed={5} />
+    <Grove r0={24} r1={40} n={46} night={night} seed={3} palms={0.15} />
+    {[-9, -4.5, 4.8, 10].map((x, i) => <Bush key={x} p={[x, 0, -3 - (i % 2) * 2]} w={1.8} h={0.9} seed={i} />)}
+    {NEAR3D.field?.(f)}
   </group>
-);
+); };
 
-export const KotaSet: React.FC<{k: KotaProps; f: number; tod: Tod; mood: number}> = ({k, f}) => (
+export const KotaSet: React.FC<{k: KotaProps; f: number; tod: Tod; mood: number}> = ({k, f, tod, mood}) => { const e = {k, f, tod, mood}; return (
   <group>
-    {k.scene === 'mall' && <Mall k={k} f={f} />}
+    {k.scene === 'mall' && <Mall {...e} />}
     {k.scene === 'office' && <Office f={f} />}
-    {k.scene === 'home' && !k.rumah?.ruang && <Home k={k} f={f} />}
-    {k.rumah && <RumahSet k={k.rumah} f={f} />}
-    {k.scene === 'terrace' && <Terrace k={k} f={f} />}
-    {k.scene === 'roof' && <Roof k={k} f={f} />}
-    {k.scene === 'harbor' && <Harbor f={f} />}
-    {k.scene === 'sky' && <Sky k={k} f={f} />}
-    {k.scene === 'field' && <Field k={k} f={f} />}
-    {(k.scene === 'alun' || k.scene === 'warung' || k.scene === 'menara') && <AlunSet scene={k.scene} a={k.alun ?? {}} f={f} />}
-    {(['pasar', 'stasiun', 'kereta', 'gang'] as KotaScene[]).includes(k.scene) ? <TownSet k={{...k, scene: k.scene as TownScene}} f={f} /> : (k.cats || k.motor) && <TownSet k={{scene: 'none' as any, cats: k.cats, motor: k.motor}} f={f} />}
+    {k.scene === 'home' && !k.rumah?.ruang && <Home {...e} />}
+    {k.rumah && <RumahSet k={k.rumah} f={f} night={skyOf(k, tod, mood)[1]} />}
+    {k.scene === 'terrace' && <Terrace {...e} />}
+    {k.scene === 'roof' && <Roof {...e} />}
+    {k.scene === 'harbor' && <Harbor {...e} />}
+    {k.scene === 'sky' && <Sky {...e} />}
+    {k.scene === 'field' && <Field {...e} />}
+    {(k.scene === 'alun' || k.scene === 'warung' || k.scene === 'menara') && <AlunSet scene={k.scene} a={k.alun ?? {}} f={f} mood={mood} />}
+    {(['pasar', 'stasiun', 'kereta', 'gang'] as KotaScene[]).includes(k.scene) ? <TownSet k={{...k, scene: k.scene as TownScene}} f={f} tod={tod} mood={mood} /> : (k.cats || k.motor) && <TownSet k={{scene: 'none' as any, cats: k.cats, motor: k.motor}} f={f} />}
     {k.letter && (k.letter.k ?? 1) > 0.02 && <mesh geometry={plane} material={byText('letter', k.letter.lines ?? [], letterTex)} position={k.letter.p} rotation={[0, k.letter.ry ?? 0, -0.05]} scale={[0.42 * (k.letter.k ?? 1), 0.52 * (k.letter.k ?? 1), 1]} />}
     {k.nastar && (k.nastar.k ?? 1) > 0.02 && <mesh geometry={box} material={MAT.nastar} position={k.nastar.p} scale={[0.45, 0.16, 0.3].map((v) => v * (k.nastar!.k ?? 1)) as V3} castShadow />}
     {k.thermo && <group position={k.thermo.p} scale={k.thermo.s ?? 1}>
@@ -556,7 +562,7 @@ export const KotaSet: React.FC<{k: KotaProps; f: number; tod: Tod; mood: number}
     {k.card && (k.card.k ?? 1) > 0.02 && <mesh geometry={plane} material={k.card.lines || k.card.red || k.card.style || k.card.title !== undefined ? cardMat(k.card.lines, k.card.red, k.card.style, k.card.title) : MAT.card} position={k.card.p} rotation={[0, k.card.ry ?? 0, -0.06]} scale={[0.36 * (k.card.k ?? 1), 0.22 * (k.card.k ?? 1), 1]} />}
     {k.card2 && (k.card2.k ?? 1) > 0.02 && <mesh geometry={plane} material={k.card2.lines || k.card2.red || k.card2.style || k.card2.title !== undefined ? cardMat(k.card2.lines, k.card2.red, k.card2.style, k.card2.title) : MAT.card} position={k.card2.p} rotation={[0, k.card2.ry ?? 0, -0.06]} scale={[0.36 * (k.card2.k ?? 1), 0.22 * (k.card2.k ?? 1), 1]} />}
   </group>
-);
+); };
 
 /** named points shared by stage and camera code */
 export const KOTA = {

@@ -55,6 +55,6 @@ CAMLAB also fails a rack whose ends (people, hands, props, carts, cars, meters) 
 on a key that is not a whip. It does not see a prop hidden behind something: look at that still.
 
 ## Limits
-- Truck: the backdrop ring is curved and painted; keep to about 2.5 m.
+- Truck: the sets are dressed for the action in front; keep to about 2.5 m, and look at the edge of the set on a still.
 - Ramp: motion blur is a few pictures averaged. Inside a ramp the shutter closes until they are at most 3 px apart (`shutter.ts`), so a face near the lens
   stays one face; the fastest frames are crisp instead of long smears, and the whip's own `blur` carries the speed.

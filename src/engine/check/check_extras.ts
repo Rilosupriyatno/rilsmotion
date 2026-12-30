@@ -5,7 +5,6 @@
 //   extra (soft)  a row like an audience; a reaction that goes on too long; staged but never seen; background people without a reason in an older act
 //   SCRIPT / ACTION for what the narrator says about people: check_story.ts (PEOPLE, DOES in lexicon.ts)
 import * as THREE from 'three';
-import {SOLIDS} from '@story/solids';
 import * as STAGE from '@story/stage';
 import {applyCam, ASPECT, camAt, charPts, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
@@ -16,9 +15,8 @@ import {beamAt, type Cue, lightsAt, live, pos, slashAt} from '../lab/effect/cues
 import type {LabPerson} from '../lab/motion/clips';
 import type {PersonP} from '../chars/rig';
 
-import {segHits} from './check_framing';
+import {segHits, solidsAt} from '../core/solids';
 
-type Box6 = [number, number, number, number, number, number, string];
 type Issue = {kind: string; key: string; f: number; msg: string};
 export const SIZE_MAX = 0.85, SHARE_MAX = 0.15, REACT_MAX = 75;   // face height against the biggest face of the cast; share of the frame they cover together; frames of one reaction
 type Box = [number, number, number, number];
@@ -37,7 +35,7 @@ export function extraIssues(): Issue[] {
     const see = (p: PersonP) => { const q = charPts(p, f, c.p), P = (v: THREE.Vector3) => v.clone().project(cam), h = P(q.head), l = P(q.cheekL).x, r = P(q.cheekR).x, z = q.head.clone().sub(c.p).dot(fw), hw = Math.abs(r - l) / 2, t = P(q.top).y, ch = P(q.chin).y, ft = P(q.feet).y;
       return {p, z, eye: q.eyes, face: [h.x - hw, h.x + hw, ch, t] as Box, body: [h.x - hw * 0.75, h.x + hw * 0.75, ft, ch] as Box, on: z > 0.2 && Math.abs(h.x) < 1 && Math.abs(h.y) < 1}; };
     const cast = all.filter((p) => !p.extra && !p.bg && !p.inCar && !(p as LabPerson).lab?.hide).map(see), ex = X.map(see), on = ex.filter((e) => e.on), seen = cast.filter((e) => e.on);
-    for (const e of ex) { const k = `${shot}|${e.p.extra!.role ?? e.p.who}`, s = staged.get(k) ?? {n: 0, seen: 0, f: fr}; s.n++; const wall = e.on && (SOLIDS as Box6[]).find((b) => segHits(c.p, e.eye, b)); if (e.on && !wall) s.seen++; else if (wall) s.wall = wall[6]; staged.set(k, s); }
+    for (const e of ex) { const k = `${shot}|${e.p.extra!.role ?? e.p.who}`, s = staged.get(k) ?? {n: 0, seen: 0, f: fr}; s.n++; const wall = e.on && solidsAt(f).find((b) => segHits(c.p, e.eye, b)); if (e.on && !wall) s.seen++; else if (wall) s.wall = wall[6]; staged.set(k, s); }
     // one crowd per take: nobody appears, vanishes or changes his place inside it
     const now = new Map(X.map((p) => [p.who as string, {x: p.p[0], z: p.p[2], mood: p.extra!.mood}]));
     if (last && last.shot === shot) for (const [who, a] of last.at) { const b = now.get(who); if (!(b ? Math.hypot(a.x - b.x, a.z - b.z) > 0.8 : a.mood !== 'flee')) continue; const v = new THREE.Vector3(a.x, 1, a.z).project(cam);

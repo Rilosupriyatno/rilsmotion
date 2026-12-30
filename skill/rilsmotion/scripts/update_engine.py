@@ -232,6 +232,17 @@ def stray_kits(root, own):
     return '\n'.join(out)
 
 
+def flat_cards(root):
+    """the WARNING about sets of the project that are built with painted 2D cards (Card, Ring of layer2d), or None. Same rule as src/engine/check/check_flat2d.ts"""
+    ours = [f for d in ('src/videos', 'src/kits', 'src/engine/kits') for f in (root / d).rglob('*.ts*') if f.is_file()]
+    hit = [f.relative_to(root).as_posix() for f in ours if not (SRC / f.relative_to(root)).is_file()
+           and any(re.search(r'\b(Card|Ring)\b|\*', n) and not n.startswith('type ') for n in
+                   re.findall(r"""^[ \t]*(?:import|export)\s+([^'";]*?)\s*from\s*['"][^'"]*layer2d/layer2d['"]""", f.read_text(encoding='utf-8', errors='replace'), re.M))]
+    if not hit: return None
+    return ('\nWARNING: ' + ', '.join(sorted(hit)) + ' builds a set with painted 2D cards (Card / Ring of layer2d). It keeps working, but the flat cards show next to the 3D cast, and the '
+            'engine\'s own kits have none any more.\n  Replace them with 3D pieces from src/engine/kits/assets (list and how: src/engine/kits/README.md, "Assets"), then types, gates and stills of the acts that use them')
+
+
 def move_kits(root, own):
     """move the project's own kits from src/engine/kits to src/kits and correct every relative import from or to them"""
     names, loose = own_kits(root, own)
@@ -449,7 +460,7 @@ def main(argv=None, migrating=False):
     done = {'added': add, 'updated': [f for f in update + edited if f in new], 'removed': remove + [f for f in edited if f not in new]}
     changes = any(done.values())
     if sfx_note(root) and not migrating: print(sfx_note(root))
-    warning = None if migrating else '\n'.join(x for x in (stray_kits(root, own), dangling(root, gone_acts)) if x)      # printed last: above the plan nobody sees it
+    warning = None if migrating else '\n'.join(x for x in (stray_kits(root, own), flat_cards(root), dangling(root, gone_acts)) if x)      # printed last: above the plan nobody sees it
     if a.check:
         print('BEHIND: commit or stash your work, then run the update before the next full render' if changes else 'UP TO DATE')
         if warning: print(warning)

@@ -7,6 +7,7 @@ import * as SOL from '@story/solids';
 import {LOOKS} from '../chars/charparts';
 import type {V3} from '../core/clock';
 import type {Support} from '../kits/registry';
+import {holds} from '../core/solids';
 
 export type OwnProp = {
   name: string;
@@ -22,8 +23,10 @@ export type OwnSupports = (st: any, f: number) => Support[];
 
 const O = SOL as {OWN_PROPS?: OwnProps; OWN_SUPPORTS?: OwnSupports};
 export const hasOwnProps = !!O.OWN_PROPS, hasOwnSupports = !!O.OWN_SUPPORTS;
+/** the surfaces that are there in frame f (`when`: check/solid.ts) */
+export const there = (sup: Support[], f: number): Support[] => sup.filter((u) => holds(u.when, f));
 export const ownProps = (st: any, f: number): OwnProp[] => (O.OWN_PROPS?.(st, f) ?? []).filter((o) => (o.k ?? 1) >= 0.3);
-export const ownSupports = (st: any, f: number): Support[] => O.OWN_SUPPORTS?.(st, f) ?? [];
+export const ownSupports = (st: any, f: number): Support[] => there(O.OWN_SUPPORTS?.(st, f) ?? [], f);
 /** within arm's reach of somebody (arm + prop size), at hand height */
 export const held = (people: any[], x: number, y: number, z: number) => people.some((p) => { const sc = (LOOKS as any)[p.who]?.scale ?? 1; return Math.hypot(p.p[0] - x, p.p[2] - z) < 0.3 + 0.5 * sc && y > p.p[1] + 0.4 * sc && y < p.p[1] + 1.45 * sc; });
 /** resting on the floor, on a surface or against a wall */

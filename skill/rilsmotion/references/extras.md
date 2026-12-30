@@ -59,7 +59,10 @@ Counted in the picture, from how tall the biggest cast member stands in the fram
 
 ## 4. Where they stand
 `kotaExtras` does this through the real camera of the take; with `at` or `p` it is your job. (The kit scenes `pasar`, `stasiun` and `gang` have areas to stand in; elsewhere they take the kit's few fixed places.)
-- **Your own building in a kit scene.** Those areas know the kit's own things, not what you put there. Nobody is placed inside a box of `LOGIC_SOLIDS` (solids.ts), so declare your walls there; but somebody may still stand *behind* one, where nobody sees him. For places you choose yourself use `at: [[x, 0, z], ...]`.
+- **Your own building in a kit scene.** Declare it in solids.ts: `SOLIDS` and `LOGIC_SOLIDS`, a turned one with `turnedBox`, one that is there for a while with `during` (gates.md). The kit's areas then leave it out by themselves:
+  nobody stands in it, and nobody behind it where the camera cannot see him. A building that is only in set.tsx is unknown, and people will stand in it.
+- **Your own ground.** `zones: [{x: [-6, -2], z: [0, 2.4]}]` in the extras of a beat replaces the kit's areas (`y` = its height, `share` = how much of the crowd it takes): your own yard, or a kit scene that has none.
+  `avoid: [[x, z, radius], ...]` keeps them off things that are no box. Exact places: `at: [[x, 0, z], ...]`.
 - **Look at the beat from above** before rendering: `VIDEO=<id> npx tsx --tsconfig src/videos/<id>/tsconfig.json src/engine/check/plan.ts <shot or seconds>` prints a plan (people, solids, what the camera sees) and for everybody where he is in the frame, how big his face is, and whether an edge cuts him or a solid hides him.
 - **Depth**: behind the action, at least 1.3 times as far from the lens as the subject, spread over middle and back. Never between the lens and the cast.
 - **Sides**: beside the action, with air round every face of the cast. Whole faces: not cut by the edge, not half behind somebody.

@@ -37,7 +37,7 @@ import * as THREE from 'three';
 import {WORDS_REAL, SHOT_REAL} from '@story/timeline';
 import {NAMES, VERBS, NOUNS, phraseAt, PEOPLE, DOES} from './lexicon';
 import {kitsOn, type CrowdRow, type KitProp, type Support} from '../kits';
-import {hasOwnProps, hasOwnSupports, held, ownProps, ownSupports, rests} from './own';
+import {hasOwnProps, hasOwnSupports, held, ownProps, ownSupports, rests, there} from './own';
 import {SIT_HIP} from '../core/seat';
 import {LOOKS} from '../chars/charparts';
 import {TAKES} from '../camera/camera';
@@ -177,11 +177,11 @@ export function storyIssues(): Issue[] {
   const hit = (m: Map<string, number[]>, k: string, fr: number) => { if (!m.has(k)) m.set(k, []); m.get(k)!.push(fr); };
   for (let fr = 0; fr < F; fr += 2) {
     const st = S[fr], kits = kitsOn(st), sf = storyF(fr / 30); if (!kits.length && !hasOwnProps && !hasOwnSupports) continue;
-    const sup = [...kits.flatMap(({kit, k}) => (kit.id === 'kota' && SUPPORTS ? SUPPORTS(k) : kit.supports?.(k) ?? [])), ...ownSupports(st, sf)], shot = shotOf(fr / 30), people = st.people ?? [];
+    const sup = [...there(kits.flatMap(({kit, k}) => (kit.id === 'kota' && SUPPORTS ? SUPPORTS(k) : kit.supports?.(k, st) ?? [])), sf), ...ownSupports(st, sf)], shot = shotOf(fr / 30), people = st.people ?? [];
     if (hasOwnProps) { const was = fr >= 2 ? ownProps(S[fr - 2], storyF((fr - 2) / 30)) : [];
       for (const o of ownProps(st, sf)) { const q = was.find((x) => x.name === o.name); if (o.hangs?.trim() || (q && q.p[1] - o.p[1] > 0.01)) continue;   // hung on purpose, or falling
         if (!rests(sup, o.p[0], o.p[2], o.p[1] + o.h[0]) && !held(people, o.p[0], o.p[1], o.p[2])) hit(floatHits, `${shot}|${o.name}`, fr); } }
-    const props = (s: any): KitProp[] => kitsOn(s).flatMap(({kit, k}) => kit.props?.(k) ?? []), before = fr >= 2 ? props(S[fr - 2]) : [];
+    const props = (s: any): KitProp[] => kitsOn(s).flatMap(({kit, k}) => kit.props?.(k, s) ?? []), before = fr >= 2 ? props(S[fr - 2]) : [];
     for (const {name, p, below, vis, tied} of props(st)) {
       if (!p || vis < 0.3) continue;
       const q = before.find((x) => x.name === name)?.p;
@@ -189,12 +189,12 @@ export function storyIssues(): Issue[] {
       if (!rests(sup, p[0], p[2], p[1] - below) && !held(people, p[0], p[1], p[2]) && !tied) hit(floatHits, `${shot}|${name}`, fr);
     }
     for (const p of people) {
-      if (p.sit && (kits.some(({kit}) => kit.supports) || hasOwnSupports)) {
+      if (p.sit && (kits.some(({kit}) => kit.supports && !kit.partial) || hasOwnSupports)) {
         const hip = p.p[1] + SIT_HIP * ((LOOKS as any)[p.who]?.scale ?? 1);
         const ok = sup.some((u) => u.kind === 'seat' && p.p[0] >= u.x[0] && p.p[0] <= u.x[1] && p.p[2] >= u.z[0] && p.p[2] <= u.z[1] + 0.3 && Math.abs(hip - u.y) < 0.06);
         if (!ok) hit(seatHits, `${shot}|${p.who}`, fr);
       }
-      if (kits.length && p.lift === 'air' && !kits.some(({kit, k}) => kit.carries?.(k)) && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
+      if (kits.some(({kit}) => !kit.partial) && p.lift === 'air' && !kits.some(({kit, k}) => kit.carries?.(k)) && !(p.float && declared(shot, p.who))) hit(hangHits, `${shot}|${p.who}`, fr);
     }
   }
   // ---- CROWD: painted people big enough to read as people
@@ -209,7 +209,7 @@ export function storyIssues(): Issue[] {
         if (big < min) return; const k = `${shotOf(fr / 30)}|${i}`, h = seen.get(k) ?? {n: 0, f: fr, big: 0, scene: c.scene}; h.n++; h.big = Math.max(h.big, big); seen.set(k, h); }); }
     const shot = new Map<string, {rows: number; f: number; big: number; scene: string}>();
     for (const [k, h] of seen) if (h.n >= 10) { const s = k.split('|')[0], o = shot.get(s) ?? {rows: 0, f: h.f, big: 0, scene: h.scene}; shot.set(s, {...o, rows: o.rows + 1, f: Math.min(o.f, h.f), big: Math.max(o.big, h.big)}); }
-    for (const [s, o] of shot) out.push({kind: 'CROWD', key: s, f: o.f, msg: `scene '${o.scene}': ${o.rows} painted crowd row${o.rows > 1 ? 's' : ''} in frame, people up to ${Math.round(o.big * 100)} % of its height (max ${min * 100} %): set crowd: 'rig' and push kotaExtras`}); }
+    for (const [s, o] of shot) out.push({kind: 'CROWD', key: s, f: o.f, msg: `scene '${o.scene}': ${o.rows} painted crowd row${o.rows > 1 ? 's' : ''} in frame, people up to ${Math.round(o.big * 100)} % of its height (max ${min * 100} %): take the painted row out and stage extras (extras.md)`}); }
   for (const [k, l] of floatHits) if (l.length >= 5) { const [shot, name] = k.split('|'); out.push({kind: 'FLOAT', key: shot, f: l[0], msg: `${name} floats (not on the floor, a support, a wall or in a hand) for ${l.length * 2} frames`}); }
   for (const [k, l] of seatHits) if (l.length >= 5) { const [shot, who] = k.split('|'); out.push({kind: 'SEAT', key: shot, f: l[0], msg: `${who} sits but the hips are not on a seat (sinks in / floats) for ${l.length * 2} frames: use sitY()`}); }
   for (const [k, l] of hangHits) if (l.length >= 8) { const [shot, who] = k.split('|'); out.push({kind: 'HANG', key: shot, f: l[0], msg: `${who} is in the air with nothing holding them up for ${l.length * 2} frames`}); }

@@ -1,18 +1,17 @@
 // ENGINE kit "kota" (part 2): small-town Indonesia for Shorts and episodes.
 // Scenes (same world origin as kota.tsx: action zone x -5..5, z 4..9, camera at +z, ground y = 0):
-//   pasar    - traditional market: tin-awning stalls (Ring), a fruit stall and a perfume kiosk in 3D
-//   stasiun  - small station platform: yellow safety line, a bench, the canopy and a carriage behind (Ring)
-//   kereta   - inside a carriage: one row of seats against the windows (nothing between camera and faces), landscape (Ring)
-//   gang     - kampung street: asphalt lane, houses and a warung (Ring), an ojek motorbike
+//   pasar    - traditional market: rows of stalls with striped awnings, shops round the square, a fruit stall and a perfume kiosk
+//   stasiun  - small station platform: yellow safety line, a bench, the canopy, a carriage and the station building behind
+//   kereta   - inside a carriage: one row of seats against the windows (nothing between camera and faces), rice fields outside the windows
+//   gang     - kampung street: asphalt lane, houses on both sides of a lane, an ojek motorbike
 // Cats: <Cat> is one cat (walk / sit / flee / puff), and `cats` on KotaProps draws any number of them.
-// Rule: 3D for what characters touch (stalls, kiosk, bench, seats, motorbike, cats); the rest is 2D.
+// Everything is 3D: this file has what is special to these scenes, the rest comes from the asset library (../assets).
 import React from 'react';
 import * as THREE from 'three';
 import {lookToon} from '../../look/look';
 import type {V3} from '../../core/clock';
-import {Card, Ring} from '../layer2d/layer2d';
-import * as P2 from '../layer2d/paint2d';
-import * as PK from '../layer2d/paintKota';
+import type {Tod} from '../../look/look';
+import {type Build, buildHouse, Bush, Clouds, Crates as Boxes, FarGround, Fence as FenceA, G, Grove, Hills, Merged, Palm, Pole, Room, Row, SkyDome, type SkyKind, Skyline, Stall, buildStall, pick, Wires, windowOn, Arch} from '../assets';
 
 const box = new THREE.BoxGeometry(1, 1, 1), cyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 14), sph = new THREE.SphereGeometry(0.5, 14, 10);
 const cone = new THREE.ConeGeometry(0.5, 1, 4);
@@ -143,6 +142,9 @@ const FruitStall: React.FC<{p: V3; ry?: number}> = ({p, ry = 0}) => (
     <mesh geometry={box} material={MAT.clothB} position={[0, 2.2, 0]} rotation={[0.25, 0, 0]} scale={[2.1, 0.06, 1.2]} castShadow />
   </group>
 );
+/** its back wall: shelves of little bottles under a painted name board */
+const kioskBack = (empty: boolean) => (b: Build) => { b.box('#f2e6c8', [0, 1.62, -0.36], [1.76, 1.3, 0.05]); b.sign('PARFUM', [0, 2.12, -0.32], 1.5, 0.24, {bg: '#e2a640', fg: '#241726'});
+  for (let l = 0; l < 3; l++) { const y = 1.1 + l * 0.3; b.box('#8a5a32', [0, y, -0.27], [1.66, 0.03, 0.14]); if (!empty) for (let i = 0; i < 11; i++) { const x = -0.75 + i * 0.15; b.box(['#f2c040', '#e2a640', '#f4e0a0', '#c8e07a'][(i * 3 + l) % 4], [x, y + 0.085, -0.27], [0.085, 0.14, 0.08], undefined, 'gloss'); b.geo('gloss', G.sph, '#c8a040', [x, y + 0.18, -0.27], 0.05); } } };
 /** the perfume kiosk: counter with bottles, orange peels on the counter, the PARFUM board behind */
 const Kiosk: React.FC<{p: V3; ry?: number; empty?: boolean; peels?: boolean}> = ({p, ry = 0, empty, peels = true}) => (
   <group position={p} rotation={[0, ry, 0]}>
@@ -155,7 +157,7 @@ const Kiosk: React.FC<{p: V3; ry?: number; empty?: boolean; peels?: boolean}> = 
       </group>
     ))}
     {peels && Array.from({length: 6}, (_, i) => <mesh key={'p' + i} geometry={sph} material={MAT.peel} position={[-0.7 + i * 0.28, 1.03, 0.16 + (i % 2) * 0.1]} rotation={[0, i, 0]} scale={[0.16, 0.05, 0.12]} />)}
-    <Card p={[0, 1.0, -0.36]} h={1.3} draw={PK.kioskBoard(1)} />
+    <Merged id={`kioskBack${!!empty}`} build={kioskBack(!!empty)} />
     {[-0.9, 0.9].map((x) => <mesh key={x} geometry={cyl} material={MAT.woodDark} position={[x, 1.2, -0.35]} scale={[0.06, 2.4, 0.06]} />)}
     <mesh geometry={box} material={MAT.cloth} position={[0, 2.4, 0.05]} rotation={[0.3, 0, 0]} scale={[2.1, 0.06, 1.1]} castShadow />
   </group>
@@ -185,14 +187,7 @@ const SeatRow: React.FC<{p: V3; ry?: number}> = ({p, ry = 0}) => (
   </group>
 );
 
-// ---------- dressing (3D where the camera gets close; cards behind) ----------
-const Pole: React.FC<{p: V3; h?: number}> = ({p, h = 6}) => (
-  <group position={p}>
-    <mesh geometry={cyl} material={MAT.pole} position={[0, h / 2, 0]} scale={[0.14, h, 0.14]} castShadow />
-    <mesh geometry={box} material={MAT.pole} position={[0, h - 0.4, 0]} scale={[1.2, 0.08, 0.08]} />
-    {[-0.5, 0, 0.5].map((x) => <mesh key={x} geometry={cyl} material={MAT.white} position={[x, h - 0.3, 0]} scale={[0.06, 0.14, 0.06]} />)}
-  </group>
-);
+// ---------- dressing ----------
 /** a string of red-white pennants between two points (17 Agustus bunting, also the market's) */
 const Pennants: React.FC<{a: V3; b: V3; n?: number; f: number}> = ({a, b, n = 14, f}) => (
   <group>
@@ -202,13 +197,6 @@ const Pennants: React.FC<{a: V3; b: V3; n?: number; f: number}> = ({a, b, n = 14
       return <mesh key={i} geometry={cone} material={i % 2 ? MAT.flagW : MAT.flagR} position={[x, y - 0.14, z]} rotation={[Math.PI + Math.sin(f * 0.06 + i) * 0.12, Math.PI / 4, 0]} scale={[0.26, 0.3, 0.02]} />;
     })}
     <mesh geometry={cyl} material={MAT.wire} position={[(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.25, (a[2] + b[2]) / 2]} rotation={[0, 0, Math.PI / 2 + Math.atan2(b[1] - a[1], b[0] - a[0])]} scale={[0.015, Math.hypot(b[0] - a[0], b[1] - a[1]), 0.015]} />
-  </group>
-);
-const Fence: React.FC<{p: V3; w: number; ry?: number}> = ({p, w, ry = 0}) => (
-  <group position={p} rotation={[0, ry, 0]}>
-    <mesh geometry={box} material={MAT.wallW} position={[0, 0.3, 0]} scale={[w, 0.6, 0.18]} castShadow receiveShadow />
-    {Array.from({length: Math.round(w / 0.3)}, (_, i) => <mesh key={i} geometry={box} material={MAT.fenceDark} position={[-w / 2 + 0.15 + i * 0.3, 0.95, 0]} scale={[0.05, 0.7, 0.05]} />)}
-    <mesh geometry={box} material={MAT.fenceDark} position={[0, 1.3, 0]} scale={[w, 0.06, 0.08]} />
   </group>
 );
 const PotPlant: React.FC<{p: V3; s?: number}> = ({p, s = 1}) => (
@@ -227,18 +215,6 @@ const Crates: React.FC<{p: V3; ry?: number; goods?: 'chili' | 'carrot' | 'cabbag
       </group>
     ))}
     <mesh geometry={sph} material={MAT.sack} position={[-0.55, 0.28, 0.1]} scale={[0.5, 0.56, 0.42]} castShadow />
-  </group>
-);
-/** a red-white gateway arch with a name board: the town's landmark */
-const Gapura: React.FC<{p: V3; ry?: number; name?: string}> = ({p, ry = 0}) => (
-  <group position={p} rotation={[0, ry, 0]}>
-    {[-2.2, 2.2].map((x) => <group key={x}>
-      <mesh geometry={box} material={MAT.flagR} position={[x, 1.8, 0]} scale={[0.5, 3.6, 0.5]} castShadow />
-      <mesh geometry={box} material={MAT.flagW} position={[x, 3.7, 0]} scale={[0.6, 0.25, 0.6]} castShadow />
-      <mesh geometry={cone} material={MAT.flagR} position={[x, 4.15, 0]} scale={[0.5, 0.7, 0.5]} />
-    </group>)}
-    <mesh geometry={box} material={MAT.flagW} position={[0, 3.4, 0]} scale={[4.9, 0.6, 0.3]} castShadow />
-    <mesh geometry={box} material={MAT.flagR} position={[0, 3.4, 0.16]} scale={[4.5, 0.4, 0.02]} />
   </group>
 );
 const Carriage: React.FC<{p: V3}> = ({p}) => (
@@ -260,43 +236,63 @@ const Canopy: React.FC<{z: number}> = ({z}) => (
   </group>
 );
 
-const D = typeof document === 'undefined' ? null as any : {
-  pasar: PK.pasarRow(4), station: PK.stationHall(3), stationDusk: PK.stationHall(3, true), train: PK.trainWall(2), trainDusk: PK.trainWall(2, true),
-  gang: PK.kampungStreet(5), gangDusk: PK.kampungStreet(5, true),
-  shoppers: P2.crowd({seed: 41, n: 10, tunics: ['#c8352c', '#2f6f73', '#e2a640', '#3a5a9a', '#f4ead6', '#8a3a5a'], mood: 'calm'}),
-  commuters: P2.crowd({seed: 9, n: 8, tunics: ['#3a5a9a', '#efe0c0', '#2f6f73', '#8a5a32'], mood: 'calm'}),
-  pots: P2.potPlants(7, 5), palm: P2.palm(6), palmB: P2.palm(9), clutter: P2.clutter({seed: 12, n: 8}), clutterB: P2.clutter({seed: 19, n: 6}),
-  shoppersB: P2.crowd({seed: 52, n: 8, tunics: ['#5aa05a', '#e2a640', '#c8352c', '#f4ead6'], mood: 'calm'}),
-  kids: P2.crowd({seed: 17, n: 6, tunics: ['#e2a640', '#3a5a9a', '#c8352c', '#5aa05a'], mood: 'cheer'}),
-  flags: P2.bunting({seed: 4, n: 16, cols: ['#d8382c', '#f6f0e4']}),
-};
 const ground = (mat: THREE.Material, w = 40, d = 26, z = 6) => <mesh geometry={box} material={mat} position={[0, -0.06, z]} scale={[w, 0.12, d]} receiveShadow />;
 
-/** The painted crowd rows of the town scenes (n flat people each). One source of truth: the scene draws them from here and the CROWD gate reads it.
- *  Old look only: new work sets `crowd: 'rig'` on the kota props and stages kotaExtras instead. */
-export type CrowdCard = {p: V3; h: number; draw: 'shoppers' | 'shoppersB' | 'commuters' | 'kids'; n: number; ry?: number; flip?: boolean; sway: number; seed?: number};
-export const TOWN_CROWDS: Partial<Record<TownScene, CrowdCard[]>> = {
-  pasar: [{p: [-6.2, 0, 3.2], h: 1.7, draw: 'shoppers', n: 10, ry: 0.4, sway: 0.6}, {p: [1.0, 0, -0.4], h: 1.65, draw: 'shoppersB', n: 8, sway: 0.5, seed: 2},
-    {p: [6.6, 0, 0.2], h: 1.7, draw: 'shoppers', n: 10, flip: true, ry: -0.4, sway: 0.6, seed: 4}, {p: [-3.0, 0, -2.4], h: 1.6, draw: 'shoppersB', n: 8, flip: true, sway: 0.5, seed: 6}],
-  stasiun: [{p: [2.6, 0, 2.8], h: 1.7, draw: 'commuters', n: 8, sway: 0.4}, {p: [-6.6, 0, 2.6], h: 1.7, draw: 'commuters', n: 8, flip: true, ry: 0.4, sway: 0.4, seed: 3}],
-  gang: [{p: [-4.0, 0, -1.8], h: 1.4, draw: 'kids', n: 6, sway: 0.5}, {p: [4.4, 0, -2.2], h: 1.7, draw: 'shoppers', n: 10, flip: true, sway: 0.5, seed: 3}],
-};
-const painted = (k: TownProps, f: number) => (k.crowd === 'rig' ? null : TOWN_CROWDS[k.scene]?.map((c, i) => <Card key={'crowd' + i} p={c.p} h={c.h} draw={D[c.draw]} ry={c.ry} flip={c.flip} sway={c.sway} f={f} seed={c.seed} />));
+/** @deprecated painted crowd rows: the kit has none any more, people are kotaExtras. Kept so that acts which import it compile */
+export type CrowdCard = {p: V3; h: number; draw: string; n: number; ry?: number; flip?: boolean; sway: number; seed?: number};
+export const TOWN_CROWDS: Partial<Record<TownScene, CrowdCard[]>> = {};
 
 export type TownScene = 'pasar' | 'stasiun' | 'kereta' | 'gang';
 export type TownProps = {
   scene: TownScene; dusk?: boolean;
-  crowd?: 'painted' | 'rig';     // 'rig' = no painted crowd rows (the people are kotaExtras); absent = painted, as before
+  crowd?: 'painted' | 'rig';     // see KotaProps: nobody is painted either way
   kioskEmpty?: boolean;          // the kiosk without its bottles
   motor?: {p: V3; ry?: number; lean?: number; wheel?: number};
   cats?: CatP[];
 };
-export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
+// ---------- what stands around the scenes ----------
+/** the lane of the kampung: front gardens, houses left and right of it, their yards */
+const kampung = (dusk: boolean) => (b: Build) => {
+  for (const s of [-1, 1]) { b.box('#7fae58', [s * 17.4, -0.03, -2.2], [29.6, 0.12, 4.6], undefined, 'pat:grass'); b.box('#b8b0a0', [s * 2.75, 0.02, -8], [0.24, 0.14, 16]); }
+  const r = rng(5), H = (x: number, z: number, ry: number, i: number, o: object = {}) => b.at([x, 0, z], ry, () => buildHouse(b, {w: 4.6 + r() * 1.2, d: 4.6, h: 2.65 + r() * 0.3, wall: pick(r, ['#f1e8d6', '#e8d0a0', '#bcd8c8', '#f0c8b0', '#d8e0f0']), roof: pick(r, ['#c8603a', '#b8502e', '#a04a38']), ridge: r() < 0.5 ? 'x' : 'z', door: pick(r, ['#8a5a32', '#2f6f73', '#6a4526']), shutters: r() < 0.5 ? pick(r, ['#2f6f73', '#8a5a32', '#3f8a5a']) : undefined, night: dusk, seed: i, ...o}));
+  const signs = ['WARUNG', 'JAHIT', 'BENGKEL', 'PULSA'];
+  for (let i = 0; i < 6; i++) for (const s of [-1, 1]) { const k = i * 2 + (s > 0 ? 1 : 0); H(s * (6.1 + i * 6.3), -3.4 - r() * 0.8, 0, k, {porch: i % 2 === 0, sign: i % 2 === 1 ? signs[(k >> 1) % 4] : i === 0 && s > 0 ? 'WARUNG' : undefined, signBg: ['#c8352c', '#2f6f73', '#e2a640'][k % 3]}); }
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) H(s * 3.5, -12.6 - i * 6.2, -s * Math.PI / 2, 20 + i * 2 + (s > 0 ? 1 : 0), {ridge: 'z'});   // along the lane, behind the arch
+  H(0, -40, 0, 40, {w: 7, porch: true});
+};
+const stationHouse = (b: Build) => {   // the building at the far platform, with arched windows, and the tracks
+  b.box('#c8c0b0', [0, -0.35, -6.2], [70, 0.7, 3.4], undefined, 'pat:paving'); b.box('#e8c040', [0, 0.01, -4.7], [70, 0.03, 0.25]);
+  b.box('#e8ddc4', [0, 2.2, -10.4], [34, 4.4, 5], undefined, 'pat:plaster'); b.box('#c8b898', [0, 0.45, -7.88], [34.1, 0.9, 0.1]); b.box('#f4ead6', [0, 4.45, -10.4], [34.6, 0.24, 5.6]);
+  b.at([0, 4.5, -10.4], Math.PI / 2, () => { b.geo('pat:plaster', G.gable, '#e8ddc4', [0, 0, 0], [5, 1.5, 34]); for (const s of [-1, 1]) b.box('#c8603a', [s * 1.45, 0.72, 0], [3.4, 0.12, 35], [0, 0, -s * 0.54], 'pat:tiles'); });
+  for (let x = -15.6; x < 16; x += 2.6) { if (Math.abs(x) < 1.5) continue; b.geo('col', G.cyl, '#f4ead6', [x, 2.75, -7.87], [1.36, 0.06, 1.36], [Math.PI / 2, 0, 0]); windowOn(b, x, 1.95, -7.9, 1.1, 1.6); b.geo('col', G.cyl, '#8ab4cc', [x, 2.75, -7.85], [1.1, 0.07, 1.1], [Math.PI / 2, 0, 0]); }
+  b.box('#5a3a2a', [0, 1.35, -7.86], [2.2, 2.7, 0.08]); b.sign('STASIUN KOTA', [0, 3.72, -7.8], 5.4, 0.7, {bg: '#2f4a6a'}); b.sign('JALUR 1', [7.5, 2.85, -5.1], 1.7, 0.4, {bg: '#f4ead6', fg: '#241726'}); b.sign('JALUR 2', [-7.5, 2.85, -5.1], 1.7, 0.4, {bg: '#f4ead6', fg: '#241726'});
+  for (let x = -15; x <= 15; x += 5) b.cyl('#8a8e98', [x, 1.65, -5.6], 0.16, 3.3); b.box('#c8352c', [0, 3.32, -6.4], [33, 0.12, 2.6], [0.1, 0, 0]);
+  for (const z of [-1.35, 0.15, -3.9, -2.9]) b.box('#8a8e98', [0, -0.74, z], [90, 0.1, 0.08], undefined, 'gloss'); for (let x = -44; x < 44; x += 0.7) for (const z of [-0.6]) b.box('#6a5040', [x, -0.82, z], [0.24, 0.08, 2.2]);
+  b.box('#4a4650', [0, -0.5, 1.42], [70, 0.9, 0.1]);
+};
+const ricefields = (b: Build) => { for (let i = 0; i < 9; i++) { b.box(['#7ab04a', '#9ac05a', '#6aa048'][i % 3], [0, -1.4 + i * 0.045, -4.5 - i * 4.4], [150, 0.1, 4.1], undefined, 'pat:grass'); b.box('#8a6a42', [0, -1.36 + i * 0.045, -2.35 - i * 4.4], [150, 0.16, 0.3]); } };
+const carriageInside = (b: Build) => {   // racks, handles, lamps, number plates
+  for (const y of [2.28, 2.36]) b.bar('#a8aeb8', [-8.8, y, 1.0 + (y - 2.28) * 1.4], [8.8, y, 1.0 + (y - 2.28) * 1.4], 0.03, 'gloss'); for (let x = -8.4; x < 8.6; x += 1.2) b.bar('#a8aeb8', [x, 2.3, 0.72], [x, 2.36, 1.14], 0.025);
+  for (const x of [-6, -3.6, -1.2, 1.2, 3.6, 6]) { b.sign('KA', [x, 2.5, 0.76], 0.4, 0.16, {bg: '#c8352c', d: 0.02}); }
+  b.bar('#a8aeb8', [-8.8, 2.42, 2.4], [8.8, 2.42, 2.4], 0.035, 'gloss'); for (let x = -8; x <= 8; x += 0.8) { b.bar('#5a5a64', [x, 2.42, 2.4], [x, 2.24, 2.4], 0.02); b.geo('col', G.torus, '#f4ead6', [x, 2.17, 2.4], [0.13, 0.13, 0.2]); }
+  for (let x = -6; x <= 6; x += 3) b.box('#fff2d0', [x, 2.66, 3.4], [1.3, 0.04, 0.22], undefined, 'glow');
+};
+const marketRows = (b: Build) => { const r = rng(4), A = ['#c8352c', '#2f6f73', '#e2a640', '#3a5a9a'] as const; let n = 0;
+  for (const [z, x0] of [[-7.4, 4.2], [-11, 2.4]]) for (const s of [-1, 1]) for (let i = 0; i < 5; i++) b.at([s * (x0 + i * 3 + r() * 0.3), 0, z + r() * 0.4], (r() - 0.5) * 0.12, () => buildStall(b, {w: 2.2, awning: A[n % 4], seed: n++}));
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) b.at([s * (11.6 + r() * 0.4), 0, -3 + i * 3.1], -s * Math.PI / 2, () => buildStall(b, {w: 2.3, awning: A[n % 4], seed: n++})); };
+
+export const TownSet: React.FC<{k: TownProps; f: number; tod?: Tod; mood?: number}> = ({k, f, tod = 'day', mood = 0}) => {
+  const night = mood > 0.5, sky: SkyKind = night ? 'night' : k.dusk ? 'dusk' : tod === 'indoor' ? 'day' : tod, lit = night || !!k.dusk;
+  const air = (col: string, pattern?: 'grass' | 'paving' | 'plaster', y?: number) => <><SkyDome kind={sky} mood={mood} /><FarGround col={col} pattern={pattern} y={y} />{!night && <Clouds {...(sky === 'dusk' || sky === 'golden' ? {col: '#ffdcc4', belly: '#c89aa8'} : {})} />}</>;
+  return (
   <group>
     {k.scene === 'pasar' && <group>
-      {ground(MAT.paveMarket, 60, 40)}
-      <Ring c={[0, 0, 6]} r={26} h={11} y0={-0.05} a0={-1.35} a1={1.35} draw={D.pasar} repeat={2} />
-      <Gapura p={[0, 0, -4.5]} />
+      {ground(MAT.paveMarket, 60, 40)}{air('#c0a078', 'paving')}
+      <Merged id="marketRows" build={marketRows} />
+      <Row p={[0, 0, -16]} of="shop" x0={-34} x1={34} night={lit} seed={4} signs={['PASAR RAYA', 'TOKO KAIN', 'KUE & ROTI', 'SEPATU', 'BUKU']} cast={false} />
+      {[-1, 1].map((s) => <Row key={s} p={[s * 19, 0, -1]} ry={-s * Math.PI / 2} of="shop" x0={-14} x1={14} night={lit} seed={6 + s} signs={['TOKO MAINAN', 'BUSANA', 'KOPI']} cast={false} />)}
+      <Skyline r0={52} r1={90} n={26} h={[9, 20]} night={lit} seed={8} /><Grove r0={26} r1={36} n={26} night={night} seed={4} palms={0.4} />
+      <Arch p={[0, 0, -4.5]} sign="PASAR RAYA" />
       <FruitStall p={[-3.6, 0, 2.6]} ry={0.25} />
       <FruitStall p={[-7.4, 0, 1.4]} ry={0.45} />
       <Kiosk p={[3.4, 0, 2.8]} ry={-0.3} empty={k.kioskEmpty} />
@@ -304,46 +300,51 @@ export const TownSet: React.FC<{k: TownProps; f: number}> = ({k, f}) => (
       <Crates p={[-5.6, 0, 4.4]} ry={0.3} goods="chili" />
       <Crates p={[5.6, 0, 4.6]} ry={-0.4} goods="cabbage" />
       <Crates p={[-1.4, 0, 0.6]} goods="banana" />
+      <Boxes p={[7.0, 0, 4.0]} ry={-0.7} goods="mixed" seed={12} /><Boxes p={[-7.2, 0, 5.2]} ry={0.6} goods="orange" seed={19} />
       <Pennants a={[-8, 3.6, 3.2]} b={[8, 3.6, 3.2]} n={22} f={f} />
       <Pennants a={[-8, 3.9, -0.6]} b={[8, 3.9, -0.6]} n={22} f={f} />
-      {painted(k, f)}
-      <Card p={[6.4, 0, 4.6]} h={0.8} draw={D.clutter} ry={-0.4} />
-      <Card p={[-7.0, 0, 5.4]} h={0.8} draw={D.clutterB} ry={0.4} />
+      {[-8, 8].map((x) => <React.Fragment key={x}><mesh geometry={cyl} material={MAT.pole} position={[x, 1.85, 3.2]} scale={[0.09, 3.7, 0.09]} castShadow /><mesh geometry={cyl} material={MAT.pole} position={[x, 2, -0.6]} scale={[0.09, 4, 0.09]} castShadow /></React.Fragment>)}
     </group>}
     {k.scene === 'stasiun' && <group>
-      {ground(MAT.platformT, 40, 12, 7)}
-      <mesh geometry={box} material={MAT.yellow} position={[0, 0.005, 1.6]} scale={[40, 0.02, 0.3]} />
-      <mesh geometry={box} material={MAT.gutter} position={[0, -0.5, -0.6]} scale={[40, 0.6, 4]} />
+      {ground(MAT.platformT, 60, 12, 7.6)}{air('#a09888', 'plaster', -0.72)}
+      <mesh geometry={box} material={MAT.yellow} position={[0, 0.005, 1.9]} scale={[60, 0.02, 0.3]} />
+      <Merged id="stationHouse" build={stationHouse} />
+      <Row p={[0, -0.7, -22]} of="house" x0={-46} x1={46} night={lit} seed={12} cast={false} />
+      <Grove r0={26} r1={40} n={40} night={night} seed={5} palms={0.3} /><Hills r0={75} night={night} /><Skyline r0={70} r1={110} n={16} a0={-1.2} a1={1.2} h={[10, 22]} night={lit} seed={3} />
       <Carriage p={[0, -0.6, -0.6]} />
       <Canopy z={2.6} />
-      <Ring c={[0, 0, 6]} r={24} h={10} y0={-0.6} a0={-1.3} a1={1.3} draw={k.dusk ? D.stationDusk : D.station} repeat={2} />
       <Bench p={[-3.6, 0, 3.4]} />
       <Bench p={[4.2, 0, 3.4]} />
       <PotPlant p={[-5.6, 0, 4.2]} /> <PotPlant p={[6.0, 0, 4.4]} s={0.9} />
-      {painted(k, f)}
     </group>}
     {k.scene === 'kereta' && <group>
-      {ground(MAT.floor, 20, 10, 5)}
-      <Ring c={[0, 0, 5]} r={6.5} h={4.2} y0={-0.05} a0={-1.2} a1={1.2} draw={k.dusk ? D.trainDusk : D.train} repeat={1} />
-      {[-2.4, 0, 2.4].map((x) => <SeatRow key={x} p={[x, 0, 1.2]} />)}
+      {ground(MAT.floor, 18, 6.2, 3.7)}{air('#8aba5a', 'grass', -1.4)}
+      <Merged id="ricefields" build={ricefields} cast={false} /><Grove r0={26} r1={44} n={34} a0={-1.5} a1={1.5} night={night} seed={7} palms={0.5} /><Hills r0={62} night={night} />
+      <Room w={18} h={2.72} z0={0.7} z1={6.7} wall="#e8e0cc" pattern="plaster" wainscot={{h: 0.98, col: '#2f6f73', panels: false}} trim="#b8b2a6" ceiling="#f2ecdc"
+        back={{windows: [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => ({x, y: 1.66, w: 1.7, h: 0.98, frame: '#c8ccd4', bars: false}))}} front={{windows: [-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => ({x, y: 1.66, w: 1.7, h: 0.98, frame: '#c8ccd4', bars: false}))}} />
+      <Merged id="carriageInside" build={carriageInside} cast={false} />
+      {[-7.2, -4.8, -2.4, 0, 2.4, 4.8, 7.2].map((x) => <SeatRow key={x} p={[x, 0, 1.2]} />)}
     </group>}
     {k.scene === 'gang' && <group>
-      {ground(MAT.asphaltT, 60, 40)}
+      {ground(MAT.asphaltT, 60, 40)}{air('#86a860', 'grass')}
       <mesh geometry={box} material={MAT.paveWalk} position={[0, 0.06, 1.2]} scale={[60, 0.12, 2.0]} receiveShadow />
       <mesh geometry={box} material={MAT.curb} position={[0, 0.07, 2.25]} scale={[60, 0.14, 0.12]} />
       <mesh geometry={box} material={MAT.lane} position={[0, 0.005, 7.4]} scale={[60, 0.02, 0.12]} />
-      <Ring c={[0, 0, 6]} r={24} h={10} y0={-0.05} a0={-1.35} a1={1.35} draw={k.dusk ? D.gangDusk : D.gang} repeat={2} />
-      <Gapura p={[0, 0, -6]} />
-      <Fence p={[-4.6, 0, 0.6]} w={4} /> <Fence p={[4.8, 0, 0.6]} w={4} />
+      <Merged id={'kampung' + lit} build={kampung(lit)} />
+      <Row p={[0, 0, 24]} ry={Math.PI} of="house" x0={-34} x1={34} night={lit} seed={15} cast={false} />
+      <Grove r0={19} r1={34} n={44} night={night} seed={2} palms={0.45} h={[4, 7]} /><Hills r0={72} night={night} />
+      <Arch p={[0, 0, -6]} />
+      <FenceA p={[-4.6, 0, 0.6]} w={4} /> <FenceA p={[4.8, 0, 0.6]} w={4} /> <FenceA p={[-12.6, 0, 0.6]} w={8} /> <FenceA p={[12.8, 0, 0.6]} w={8} />
       <PotPlant p={[-2.2, 0.12, 1.2]} /> <PotPlant p={[2.4, 0.12, 1.3]} s={1.1} /> <PotPlant p={[-7.0, 0.12, 1.4]} s={0.9} />
-      <Pole p={[-6.2, 0, 2.0]} /> <Pole p={[6.4, 0, 2.0]} />
+      {[-11, 11].map((x) => <Bush key={x} p={[x, 0, -0.6]} w={2.2} h={0.8} flowers="#e8657a" seed={x} />)}
+      <Pole p={[-6.2, 0, 2.0]} /> <Pole p={[6.4, 0, 2.0]} /> <Pole p={[-20, 0, 2.0]} /> <Pole p={[20, 0, 2.0]} />
+      <Wires a={[-20, 5.75, 2]} b={[-6.2, 5.75, 2]} /> <Wires a={[-6.2, 5.75, 2]} b={[6.4, 5.75, 2]} /> <Wires a={[6.4, 5.75, 2]} b={[20, 5.75, 2]} />
       <Pennants a={[-6.2, 5.2, 2.0]} b={[6.4, 5.2, 2.0]} n={26} f={f} />
       <Pennants a={[-9, 4.4, -1.4]} b={[9, 4.4, -1.4]} n={26} f={f} />
-      <Card p={[-8.6, 0, 1.4]} h={3.8} draw={D.palm} sway={0.6} f={f} seed={2} />
-      <Card p={[8.8, 0, 1.0]} h={3.4} draw={D.palmB} sway={0.6} f={f} seed={5} />
-      {painted(k, f)}
+      <Palm p={[-8.7, 0, -0.3]} h={4.6} f={f} seed={2} />
+      <Palm p={[8.9, 0, -0.5]} h={4.2} lean={-0.5} f={f} seed={5} />
     </group>}
     {k.motor && <Motor {...k.motor} />}
     {k.cats?.map((c, i) => <Cat key={i} {...c} />)}
   </group>
-);
+); };
