@@ -28,7 +28,8 @@ quality_bar: <path of an approved act to match>
 project_root: <absolute path of the project>
 
 # WHERE IT RENDERS: ask the user, don't guess. fill_brief.py stops with the question while this is open.
-# local = full renders run on this machine; or the name of the render host as AGENTS.md describes it
+# This is the only place that says it; AGENTS.md holds just the command that starts a job there.
+# local = full renders run on this machine; or the name of the render host as your ssh config has it
 render_host: <"local", or the name of another machine that does the full renders>
 # the render workspace on that host, as an absolute path there; none when render_host is local
 pc_root: <workspace folder on the render host, or none>

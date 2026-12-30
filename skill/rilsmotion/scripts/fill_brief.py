@@ -67,7 +67,8 @@ def ask_where(vals):
     if unset('render_host'):
         return (f'ASK THE USER, then run this again: "Where do the full renders run: on this machine, or on another one? If another: what is its name, and which folder there is the render workspace?"\n'
                 f'  Write the answer into {PROFILE}. This machine:  render_host: local   and   pc_root: none\n'
-                '  Another one:  render_host: <its name>   and   pc_root: <absolute path of the workspace there>   (and describe it in AGENTS.md)\n'
+                '  Another one:  render_host: <its name>   and   pc_root: <absolute path of the workspace there>\n'
+                '  With another one, also put the command that starts a job there into AGENTS.md, "Machines and publishing":  - start a render job on `render_host`: <command>\n'
                 '  Do not guess: a full render on the wrong machine is expensive.')
     if host.strip('"\'').lower() == 'local':
         vals.update(render_host='local', pc_root='none' if unset('pc_root') else vals['pc_root'])

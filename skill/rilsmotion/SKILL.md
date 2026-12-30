@@ -25,11 +25,11 @@ that subfolder, never the top of the repo. Run every command from it.
    `<run> new_project.sh <dir>` (engine + placeholder cast + rules file; `--with-demo` adds the demo act and its cast).
 2. **Profile.** `video-profile.md` in the project root, next to `src/`. One at the top of the repo instead: move it. Missing or still full of `<…>`: ask the user and fill it
    from `profiles/TEMPLATE.md`, which says which keys are required and which are optional (with their defaults), then get their OK. Always ask where full renders run
-   (`render_host`: this machine or another one; then also `pc_root`, its workspace, and the host's description in `AGENTS.md`); `fill_brief.py` stops with that question while it is open: pass it on, don't answer it yourself. Never invent a hero for them and never borrow the demo cast.
+   (`render_host`: this machine or another one; then also `pc_root`, its workspace, and in `AGENTS.md` the command that starts a job there); `fill_brief.py` stops with that question while it is open: pass it on, don't answer it yourself. Never invent a hero for them and never borrow the demo cast.
 3. **Own hero?** If `cast.ts` still holds the placeholder or the demo cast, the first job is the user's character, rig and style:
    `references/new-hero.md`, up to the approved lineup, the style lock and the first golden frames. A script may be written before
    the rig exists; no act is built before it.
-4. Read the project's `AGENTS.md` (its rules win over this skill) and `references/fix-up-front.md`.
+4. Read the project's `AGENTS.md` (its rules win over this skill; where full renders run and how to publish is the profile's alone) and `references/fix-up-front.md`.
 
 ## The engine is not yours to patch
 In a channel project, never edit a file that came with `src/engine/` or `skill/rilsmotion/`: the next update stops on it, and no other project gets the fix.

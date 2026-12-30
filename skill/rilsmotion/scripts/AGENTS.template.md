@@ -28,6 +28,9 @@ Read this before working here; it holds for every model and tool. Order of truth
 | `references/` | style lock, golden frames, engine version |
 
 ## Machines and publishing
-<fill in: "render locally, publish by hand", or the render host (render_host and pc_root in the profile, how to start a job) and publishing tool>
+Where full renders run and how videos are published stands only in `video-profile.md` (`render_host`, `pc_root`, `publishing`); for these the profile wins over this file. Don't repeat the values here.
+Here only the how-to, one line each; `none` while the profile says `local` / `by hand`:
+- start a render job on `render_host`: none
+- use the publishing tool: none
 
 ## Lessons (add one after every review)
