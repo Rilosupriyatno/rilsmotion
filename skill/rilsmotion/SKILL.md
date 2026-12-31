@@ -63,7 +63,7 @@ Commands: `references/pipeline.md`. Writing the script: `references/script.md`; 
 **Filling a brief:** `python3 <skill>/scripts/fill_brief.py <brief> video-profile.md KEY=VALUE ... > briefs/<code>_<brief>.md`. Run it in the
 project root. It fails on a missing required profile key, a key left open, a profile outside the project root, an open `render_host` / `pc_root` or a `quality_bar` act that is not there, so a half-filled brief is never
 sent; a key the template does not know is only a warning (typo?). Start the subagent with "Read and carry out your full brief at <path>
-exactly as written, then return its report." `mode=SCENE` (or `NARRATOR`) as an argument decides the mode for this video; with SCENE it stops until every character in `NAMES` has a TTS voice (`voices:` in the profile): ask the user, don't pick them yourself. `voices: none` = one narrator, no question.
+exactly as written, then return its report." `mode=SCENE` (or `NARRATOR`) as an argument decides the mode for this video; with SCENE it stops until every character in `NAMES` has a TTS voice (`voices:` in the profile): ask the user, don't pick them yourself. With `tts_provider: elevenlabs` it also asks for missing voice ids and the key (pipeline.md, "ElevenLabs instead of Gemini"). `voices: none` = one narrator, no question.
 Keys on top of the profile:
 - `short_01`: `user_words` (verbatim), `video_folder`, `short_code`, `air_date`, `not_repeat`, `avoid_paths`
 - `short_02`: `act_id`, `video_folder`, `short_code`, `voice_secs`, `shot_count`
