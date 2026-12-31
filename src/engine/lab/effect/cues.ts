@@ -13,6 +13,7 @@ type Base = {f0: number; f1: number; at: At; color?: string; seed?: number;
   on?: number;              // a new drawing every `on` frames (2 = on twos, 3 = on threes)
   cut?: 'ok';               // this effect may be broken by a camera cut on purpose (the gate says nothing)
   force?: number;           // this cue is where a blow lands, this hard (0.5 a jab, 1 heavy): what the hit sounds are made from (lab/sound, "hits"). Changes nothing in the picture
+  landed?: 'body' | 'solid'; // with `force`: what it lands on, when a beam does it (strike.ts): the contact is heard, without the whoosh of a fist
   sound?: string | false;   // what it is heard as when the act plays power sounds (lab/sound/README.md): left out = by its kind, false = silent, or a kind: 'seal'
   body?: boolean};          // the light half of a power move (moves.ts): not drawn when the motion lab is off and nobody makes the move
 export type Charge = Base & {kind: 'charge'; radius?: number; core?: number; still?: number};   // energy pulled into a point; the last `still` frames hold their breath
@@ -29,7 +30,13 @@ export type Aura = Base & {kind: 'aura'; w?: number; h?: number; power?: number;
 export type Flow = Base & {kind: 'flow'; n?: number; len?: number; radius?: number; rise?: number; width?: number};   // free curl-noise ribbons round a point
 export type Haze = Base & {kind: 'haze'; radius?: number; amp?: number; attack?: number; release?: number};   // amp = px
 export type Dim = Base & {kind: 'dim'; k?: number; attack?: number; release?: number};
-export type Beam = Base & {kind: 'beam'; to: At; width?: number; reach?: number; tail?: number; light?: number; attack?: number; release?: number};   // width = radius in m; reach = frames to get to `to`; tail = metres: a flying shot instead of a standing beam; light = how much it lights people and set (1), the shaft itself stays
+export type Beam = Base & {kind: 'beam'; to: At; width?: number; reach?: number; tail?: number; light?: number; attack?: number; release?: number;
+  by?: PersonP['who'];      // who throws it (left out: whoever stands at `at`)
+  pierce?: boolean;         // it goes through everybody and everything on purpose (in an act where beams stop: BEAM_HITS, strike.ts)
+  hit?: BeamHit;            // what happens where it stops
+  stop?: number};           // made by strike.ts: the frame of the contact, from which the head is flat and splashes   // width = radius in m; reach = frames to get to `to`; tail = metres: a flying shot instead of a standing beam; light = how much it lights people and set (1), the shaft itself stays
+/** react: 'knock' = he is thrown back and slides (default), 'hold' = he braces himself and keeps his place, false = the act plays it. force 0.5-1.4 (default: by the width of the beam). decal: the mark on a solid or the ground ('burn'), stay = story frame until which it stays */
+export type BeamHit = {react?: 'knock' | 'hold' | false; force?: number; decal?: 'burn' | 'crack' | 'scorch' | false; stay?: number};
 export type Slash = Base & {kind: 'slash'; to?: At; radius?: number; dir?: 1 | -1; thick?: number; tilt?: number};   // without `to`: the smear of the swing round `at`; with `to`: the crescent that flies off
 export type Circle = Base & {kind: 'circle'; n?: V3; radius?: number; spin?: number; grow?: number; release?: number};   // n = the way it faces, spin = rad per frame, grow = frames to draw itself
 export type Debris = Base & {kind: 'debris'; n?: number; radius?: number; rise?: number; size?: number; drop?: number};   // stones float up; in the last `drop` frames they fall

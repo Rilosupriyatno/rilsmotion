@@ -29,6 +29,7 @@ Paths are under `src/engine/` unless they start with `skill/`. "May use" is the 
 
 Couplings that are there today. Known, not to be fixed in passing; don't add more:
 - `core/staging.ts` takes types from character, motion, kits and render, and camera and most checks import it: a new field there touches every lab.
+- `core/staging.ts` puts everybody through `lab/effect/strike.ts` (what a beam hits is knocked back), so camera, gates and render agree on where he is. `core/crowd.ts` reads `BEAM_HITS` itself.
 - `gates.ts` imports the 2D layer (the size of a comic balloon). Kits describe themselves to the gates through `kits/registry.ts`: a check imports no kit by name. Kota's words stay in `lexicon.ts` and its cats and motorbike in `check_story.ts`, both read from the staging.
 - effect builds on motion (clips, joints, flag): gate `_effectlab` after a motion change.
 - `chars/` and `chars_full/` are twins: a change in one usually belongs in the other.

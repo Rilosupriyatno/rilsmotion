@@ -10,6 +10,8 @@
 //                  of a gait without its afterimages (stepCues)
 //                  EFFECT when the mark of a blow (burn, crack, scorch, frost with `solid`) is not on that solid; a warning when a mark is on nothing the gates know (the ground, a
 //                  box of SOLIDS, a surface of the kit or of the act), or the camera never sees the side it is on
+//   EFFECT         a beam that goes through somebody of the cast or through a solid for more than 2 frames and does not say `pierce: true` (a warning in an act without BEAM_HITS: it may be approved as it is);
+//   effect (soft)  a beam that starts inside the one who throws it; a beam drawn across an extra far behind it for >= 12 frames: it looks as if it went through him
 //   MOVE   (hard)  a beam or charge of a power move that starts away from every hand (> 0.35 m at body scale 1)
 //   move   (soft)  a framed person in a power move whose head, hand or stretched fist is outside the picture for >= 6 frames. The other gates and the
 //                  a hand of a posed person inside a box of SOLIDS for >= 3 frames, with or without EFFECTS. The other gates and the
@@ -26,7 +28,8 @@ import {applyCam, ASPECT, camAt, charPts, findPerson, framedWho, setupAt, storyF
 import {TOTAL} from '../core/clock';
 import {stage, velocities} from '../core/staging';
 import {effectOn} from '../lab/effect/flag';
-import {type Cue, env, lightsAt, live, MAX, pos} from '../lab/effect/cues';
+import {type Beam, type Cue, env, lightsAt, live, MAX, pos} from '../lab/effect/cues';
+import {actCues, beamsStop, casterOf, enters, lineOf, meets} from '../lab/effect/strike';
 import {LOOKS} from '../chars/charparts';
 import {same} from '../chars/costume';
 import {viewOf} from '../camera/camera';
@@ -108,14 +111,14 @@ export const actBlows = () => blowsIn((f) => stage(f).people, solidsAt, TOTAL);
 export function silentHits(): Issue[] {
   const p = `src/videos/${actId()}/sound.json`; if (!existsSync(p)) return [];
   const J = JSON.parse(readFileSync(p, 'utf8')) as {hits?: unknown; sfx?: [string, ...unknown[]][]}; if (J.hits !== undefined) return [];
-  const heard = new Set((J.sfx ?? []).map((s) => s[0])), at = hitSounds(effectOn() ? (STAGE as {EFFECTS?: Cue[]}).EFFECTS ?? [] : [], actBlows()).filter((s) => s.kind === 'impact'), mute = new Map<string, number>(); let i = 0;
+  const heard = new Set((J.sfx ?? []).map((s) => s[0])), at = hitSounds(effectOn() ? actCues() : [], actBlows()).filter((s) => s.kind === 'impact'), mute = new Map<string, number>(); let i = 0;
   for (let fr = 0; fr < TOTAL && i < at.length; fr++) while (i < at.length && storyF(fr / 30) >= at[i].f0) { const shot = setupAt(fr / 30).shot; if (!heard.has(shot) && !mute.has(shot)) mute.set(shot, fr); i++; }
   const list = [...mute.keys()]; if (!list.length) return [];
   return [{kind: 'effect', key: list[0], f: mute.get(list[0])!, msg: `blows without a sound in ${list.slice(0, 5).map((s) => `'${s}'`).join(', ')}${list.length > 5 ? ` and ${list.length - 5} more shots` : ''}: "hits": true in sound.json gives each its whoosh and its contact ("hits": false = meant; lab/sound/README.md)`}];
 }
 /** the other gates see a posed person upright, with his arms down. Here with the body he is drawn with: a hand inside something solid; a framed head that ducks or leans out of the picture (while no effect runs; effectIssues has those) */
 export function handIssues(): Issue[] {
-  const out: Issue[] = [], runs = new Map<string, {n: number; deep: number; i: Issue}>(); const heads = new Map<string, Issue[]>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), fx = effectOn() ? (STAGE as {EFFECTS?: Cue[]}).EFFECTS ?? [] : []; if (!labOn()) return out;
+  const out: Issue[] = [], runs = new Map<string, {n: number; deep: number; i: Issue}>(); const heads = new Map<string, Issue[]>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), fx = effectOn() ? actCues() : []; if (!labOn()) return out;
   const done = (k: string) => { const r = runs.get(k)!; if (r.n >= 3) out.push({...r.i, msg: `${r.i.msg} (${r.deep.toFixed(2)} m, ${r.n} frames): stop it there (target: on punchCombo), or let him stand further back`}); runs.delete(k); };
   for (let fr = 0; fr < TOTAL; fr++) { const f = Math.round(storyF(fr / 30)), now = new Set<string>(), S = solidsAt(f);
     for (const p of stage(f).people) { const l = (p as LabPerson).lab; if (p.extra || !l || l.k < 0.5 || l.hide) continue; const c = camAt(fr / 30), v = viewOf(p, c.p), q = labPts(p.who, l, p.p, v.view, v.dir, v.yaw);
@@ -128,14 +131,31 @@ export function handIssues(): Issue[] {
   for (const l of heads.values()) if (l.length >= 6) out.push(...l);
   return out;
 }
+const THROUGH = 2;   // frames a beam may be past the middle of a body: the contact itself
+/** beams that go through people and walls, or come out of the body of the one who throws them */
+function beamsThrough(E: Cue[]): Issue[] {
+  const out: Issue[] = [], stop = beamsStop(), runs = new Map<string, {n: number; i: Issue}>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), v = new THREE.Vector3(), scr = (p: number[]) => { v.set(p[0], p[1], p[2]).project(cam); return {x: v.x, y: v.y, on: v.z < 1}; };
+  const beams = E.filter((c): c is Beam => c.kind === 'beam'); if (!beams.length) return out; const note = (id: string, i: Issue) => { const r = runs.get(id); if (r) r.n++; else runs.set(id, {n: 1, i}); };
+  const fix = stop ? "somebody or something came into it after it had stopped further on: keep the way free, end it earlier, or pierce: true when it is meant" : "BEAM_HITS = 'stop' in format.ts lets every beam end at what it hits (lab/effect/README.md, \"What a beam hits\"); pierce: true on the move when it is meant";
+  for (let fr = 0; fr < TOTAL; fr++) { const f = Math.round(storyF(fr / 30)), on = beams.filter((c) => live(c, f)); if (!on.length) continue; const P = stage(f).people, key = setupAt(fr / 30).shot, cc = camAt(fr / 30); applyCam(cam, cc); cam.updateMatrixWorld();
+    for (const c of on) { const {a, u, L} = lineOf(c, f), H = L * Math.min(1, (f - c.f0 + 1) / (c.reach ?? 6)), T = c.tail === undefined ? 0 : Math.max(0, H - c.tail), R = c.width ?? 0.2, me = casterOf(c, P, f), id = `${E.indexOf(c)}|`;
+      if (!c.pierce) { for (const p of P) { if (p === me || p.inCar || p.bg || p.extra || (p as LabPerson).lab?.hide) continue; const m = meets(a, u, p.who, p.p, R); if (m && H > m.mid && T < m.mid) note(id + p.who, {kind: stop ? 'EFFECT' : 'effect', key, f: fr, msg: `a beam goes through ${p.who}: ${fix}`}); }
+        for (const b of solidsAt(f)) { const m = enters(a, u, b); if (m && H > m.s + 0.15 && T < m.s) note(id + b[6], {kind: stop ? 'EFFECT' : 'effect', key, f: fr, msg: `a beam goes through '${b[6]}': ${fix}`}); } }
+      if (me && !me.inCar && c.tail === undefined && f === Math.max(0, Math.ceil(c.f0) + 2)) { const h = Math.hypot(u[0], u[2]) || 1, ahead = ((a[0] - me.p[0]) * u[0] + (a[2] - me.p[2]) * u[2]) / h, min = 0.12 * (LOOKS[me.who].scale ?? 1); if (ahead < min) out.push({kind: 'effect', key, f: fr, msg: `a beam starts inside ${me.who} (${ahead.toFixed(2)} m in front of the middle of the body, min ${min.toFixed(2)}): start it at the hands, at: handAt(clip, 'both', [0.2, 0, 0.04]); beamMove does`}); }
+      if (stop && !c.pierce) for (const p of P) { if (!p.extra) continue; const q = charPts(p, f, cc.p), z = q.head.distanceTo(cc.p), l = scr(q.cheekL.toArray()), r = scr(q.cheekR.toArray()), w = Math.abs(r.x - l.x) * 0.35, x0 = (l.x + r.x) / 2, top = scr(q.top.toArray()).y, ft = scr(q.feet.toArray()).y; if (!l.on || Math.abs(x0) > 1) continue; let hit = false;
+        for (let i = 0; i <= 24 && !hit; i++) { const s = T + (H - T) * i / 24, w3 = [a[0] + u[0] * s, a[1] + u[1] * s, a[2] + u[2] * s], e = Math.hypot(w3[0] - cc.p.x, w3[1] - cc.p.y, w3[2] - cc.p.z); if (e > z) continue; const m = scr(w3), h = R * cam.projectionMatrix.elements[5] / e * 0.6; hit = m.on && Math.abs(m.x - x0) < w && m.y + h > ft && m.y - h < top; }
+        if (hit) note(id + p.who + '~', {kind: 'effect', key, f: fr, msg: `a beam is drawn across ${p.who}, who stands behind it: it looks as if it went through him. Let the crowd find his place (count instead of at), or put him on the side of the one who throws it`}); } } }
+  for (const [k, r] of runs) if (r.n > (k.endsWith('~') ? 11 : THROUGH)) out.push({...r.i, msg: `${r.i.msg} (${r.n} frames)`});
+  return out;
+}
 const WASH = 2.6;   // summed light strength on a face above which its drawing turns to flat colour
 export function effectIssues(): Issue[] {
-  const E = (STAGE as {EFFECTS?: Cue[]}).EFFECTS, out: Issue[] = []; if (!E?.length || !effectOn()) return out;
+  const E = actCues(), out: Issue[] = []; if (!E?.length || !effectOn()) return out;
   const hard = (f: number, msg: string) => out.push({kind: 'EFFECT', key: 'cue', f: Math.round(f), msg});
   for (const c of E) if (!(c.f1 > c.f0)) hard(c.f0, `${c.kind} ends (${c.f1}) before it starts (${c.f0})`);
   const hits = E.filter((c) => c.kind === 'shock' && c.impact).map((c) => c.f0).sort((a, b) => a - b);
   hits.forEach((f, i) => { if (i && f - hits[i - 1] < 10) hard(f, `impact frames ${Math.round(f - hits[i - 1])} frames apart (min 10): that strobes`); });
-  out.push(...brokenByCuts(E), ...silentPower(E), ...poweredWalk(E), ...decalSeats(E));
+  out.push(...brokenByCuts(E), ...silentPower(E), ...poweredWalk(E), ...decalSeats(E), ...beamsThrough(E));
   const cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), runs = new Map<string, Issue[]>(), full = new Set<string>(), eye = new THREE.Vector3();
   const soft = (key: string, f: number, id: string, msg: string, kind = 'effect') => { const k = key + id; if (!runs.has(k)) runs.set(k, []); runs.get(k)!.push({kind, key, f, msg}); };
   for (let fr = 0; fr < TOTAL; fr++) {

@@ -5,7 +5,7 @@
 //   extra (soft)  a row like an audience; a reaction that goes on too long; staged but never seen; background people without a reason in an older act
 //   SCRIPT / ACTION for what the narrator says about people: check_story.ts (PEOPLE, DOES in lexicon.ts)
 import * as THREE from 'three';
-import * as STAGE from '@story/stage';
+import {actCues} from '../lab/effect/strike';
 import {applyCam, ASPECT, camAt, charPts, setupAt, storyF} from '../camera/camera';
 import {TOTAL} from '../core/clock';
 import {mostExtras} from '../core/crowd';
@@ -23,7 +23,7 @@ type Box = [number, number, number, number];
 const hit = (a: Box, b: Box) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[2], b[2])), size = (a: Box) => (a[1] - a[0]) * (a[3] - a[2]), clip = (a: Box): Box => a.map((x) => Math.max(-1, Math.min(1, x))) as Box;
 export const extraStats: Record<string, number> = {people: 0, size: 0, share: 0, light: 0};
 export function extraIssues(): Issue[] {
-  const out: Issue[] = [], runs = new Map<string, Issue[]>(), once = new Set<string>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), wide = ASPECT > 1, E = effectOn() ? (STAGE as {EFFECTS?: Cue[]}).EFFECTS ?? [] : [];
+  const out: Issue[] = [], runs = new Map<string, Issue[]>(), once = new Set<string>(), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), wide = ASPECT > 1, E = effectOn() ? actCues() : [];
   const run = (kind: string, key: string, f: number, id: string, msg: string) => { const k = `${kind}|${key}|${id}`; if (!runs.has(k)) runs.set(k, []); runs.get(k)!.push({kind, key, f, msg}); };
   const lit = new Map<string, {hero: number; extras: Map<string, {i: number; f: number}>}>(), staged = new Map<string, {n: number; seen: number; f: number; wall?: string}>();
   let last: {shot: string; at: Map<string, {x: number; z: number; mood: string}>} | null = null; const busy = new Map<string, number>();

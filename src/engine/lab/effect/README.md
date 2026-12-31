@@ -122,6 +122,22 @@ export const EFFECTS: Cue[] = [
 - By hand: a decal cue takes `solid: DOOR` as well; `faceNear(DOOR, at)` gives the point and `n`.
 - Heard by itself with `"hits": true` (`../sound/README.md`).
 
+## What a beam hits
+In an act whose `format.ts` has `export const BEAM_HITS = 'stop'` (the template has it; an act without it keeps its picture) a beam and a flying shot end at the first body of the cast, box of `SOLIDS` or
+ground on their way (`strike.ts`). Nothing to time: at the frame the head arrives come the flash, rings, sparks and light of `impact()`, as hard as the beam is wide, then it keeps splashing until it ends.
+```ts
+const M = beamMove({who: HERO, p: P, f0: GO - 44, go: GO, dir: 1});                      // whoever stands in the way is thrown back and slides; the end of the beam stays on him
+beamMove({..., hit: {react: 'hold'}});                                                   // he braces himself and keeps his place
+beamMove({..., hit: {decal: 'crack', stay: TOTAL, force: 1.3}});                         // on a wall or the ground: the mark ('burn' by default, false = none) and how long it stays
+beamMove({..., pierce: true});                                                           // it goes through on purpose
+```
+- `hit: {react: false}`, or a lab pose of the act on him at that moment (`hitReact`, a guard): the act plays it. The beam still ends at him.
+- He stays where he was pushed until the next take, and not further than the next wall or person. Frame that ground (about 0.6 m) with a prop.
+- Same options on `spellMove` and on a `beam` cue. Own cue: `by: HERO` = who throws it, `at` in front of the hands: `handAt(CLIP, 'both', [0.2, 0, 0.04])`.
+- An extra on the line jumps out of the way just before; the crowd finds places the beam is not drawn across. No target in the way: as long as `aim` says.
+- Heard as a contact with `"hits": true`. Camera: `shake` on the key as before.
+- A target at 1.4 m or more shows some shaft; nearer it is a ball between two people.
+
 ## Through a cut: the flame belongs to him
 Somebody who powers up stays alight until the story puts it out. An aura that goes dark because the picture changes looks like a mistake, and it is one: the move ends with its pose, `go + 40` or `end + 20`, and stays where he stood.
 1. **Better no cut.** The power-up and what he does with it are one take: leave the next beat out of `TAKES` and move the camera with a key at its start. Follow (`move: 'dolly'` to him and his goal), orbit (`'arc'`), `truck`, `pushIn`, a whip with a `ramp`.
@@ -175,5 +191,6 @@ Simulations (`bake.ts`) are computed once with fixed seeds: no files, no depende
 
 ## Gate EFFECT
 Fails: a cue that ends before it starts, more decals / hazes / rings than can be drawn, impact frames closer than 10 frames (strobing), a mark with `solid` that is not on that solid or when it is not there.
+Also fails: a beam past the middle of somebody of the cast, or through a solid, for more than 2 frames without `pierce: true` (only a warning without `BEAM_HITS`).
 `MOVE` / `move`: see Power moves.
-Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more; an extra behind a thick aura; a hard cut that breaks an effect ("Through a cut"); a power in a shot without any sound (`../sound/README.md`); somebody who walks with the power on, a flash step without afterimages; a mark on no surface the gates know, or on a side the camera never sees.
+Warns (`effect`): a burst or charge over a framed face, or light that washes it out, for 12 frames or more; an extra behind a thick aura, or with a beam drawn across him; a beam that starts inside the one who throws it; a hard cut that breaks an effect ("Through a cut"); a power in a shot without any sound (`../sound/README.md`); somebody who walks with the power on, a flash step without afterimages; a mark on no surface the gates know, or on a side the camera never sees.

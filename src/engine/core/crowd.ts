@@ -4,6 +4,7 @@
 // or a slash, through the real camera of the take. The closer the camera, the fewer fit (`mostExtras`). Worked out once per take, the same in
 // renders and gates. The camera asks the staging where people are and the staging asks here: meanwhile stage() returns the cast alone.
 import * as THREE from 'three';
+import * as FORMAT from '@story/format';
 import * as STAGE from '@story/stage';
 import type {Solid} from '../check/solid';
 import {blocksIn, segHits, solidsAt} from './solids';
@@ -65,6 +66,9 @@ function placeCrowd(f: number, key: string, who: string[], want: number, times: 
     const {camAt, applyCam, charPts, storyF, setupAt, propBox, ASPECT} = CAM, [a, b] = [span(SH[run.from][0])?.[0] ?? 0, span(SH[run.to][0])?.[1] ?? 0], N = Math.max(3, Math.min(24, Math.ceil((b - a) / 0.3))), cam = new THREE.PerspectiveCamera(40, ASPECT, 0.05, 80), v = new THREE.Vector3(), eye = new THREE.Vector3();
     const cues = ((STAGE as {EFFECTS?: {kind: string; f0: number; f1: number; at: unknown; to?: unknown; radius?: number}[]}).EFFECTS ?? []).filter((c) => c.f0 >= none.start - 1 && c.f0 < run.f1 && !['dim', 'light', 'haze'].includes(c.kind));
     const at = (p: unknown, t: number): V3 => (typeof p === 'function' ? p(t) : p) as V3, paths = cues.map((c) => { const p = at(c.at, c.f0); return [p, c.to ? at(c.to, c.f0) : p] as [V3, V3]; });
+    // in an act where beams stop (BEAM_HITS) nobody stands where the picture would draw a beam across him either: far behind it he is not hit, but it looks as if it went through him
+    const shafts = (FORMAT as {BEAM_HITS?: string}).BEAM_HITS === 'stop' ? cues.flatMap((c, i) => (c.kind === 'beam' ? [{l: paths[i], r: ((c as {width?: number}).width ?? 0.2) * 1.2}] : [])) : [];
+    const crossed = (V: View, B: R) => shafts.some(({l: [p, q], r}) => { for (let i = 0; i <= 24; i++) { v.set(p[0] + (q[0] - p[0]) * i / 24, p[1] + (q[1] - p[1]) * i / 24, p[2] + (q[2] - p[2]) * i / 24); const z = v.clone().sub(V.at).dot(V.fw); if (z < 0.3) continue; v.applyMatrix4(V.m); if (Math.abs(v.x) < 1.1 && v.x > B[0] - r * V.kx / z && v.x < B[1] + r * V.kx / z && v.y > B[2] - r * V.ky / z && v.y < B[3] + r * V.ky / z) return true; } return false; });
     const pad = (z: number) => (cues.length ? 0.3 - 0.2 * cl((foc[1] / Math.max(1, nf) - z - 2) / 4) : 0.05);   // people who react lean and step: leave them room to the edge of the picture, the near ones more
     const views: View[] = [], foc = [0, 0], names = new Set<string>(), feet: [number, number][] = []; let nf = 0;
     for (let i = 0; i <= N; i++) { const rt = a + (b - a) * i / N, c = camAt(rt, false), s = setupAt(rt), st = STAGE.stage(storyF(rt)) as {people: PersonP[]; kota?: {cats?: {p: V3; s?: number}[]}};
@@ -98,6 +102,7 @@ function placeCrowd(f: number, key: string, who: string[], want: number, times: 
         const cover = V.walls.length && !gone ? [0, -hw * 0.8, hw * 0.8].filter((d) => { eye.set(p[0] - d * V.fw.z, hy, p[2] + d * V.fw.x); return V.walls.some((b) => segHits(V.at, eye, b)); }).length : 0;
         if (cover === 3) { face.push(null); body.push(null); on.push(0); continue; } if (cover && V.hold) return null;
         const F: R = [x - wx, x + wx, c, t], B: R = [x - wx * 0.8, x + wx * 0.8, y - hy * V.ky / z, c];
+        if (!gone && shafts.length && V.hold && crossed(V, [B[0], B[1], B[2], t])) return null;
         if (!gone && z < V.subj + 0.35 && x + wx * 1.5 > V.act[0] && x - wx * 1.5 < V.act[1]) return null;   // in front of what we came to see
         if (!ins) { face.push(null); body.push(null); on.push(0); continue; }
         let hid = 0; for (const q of V.cast) { const air = (q.face[1] - q.face[0]) * 0.18, Q: R = [q.face[0] - air, q.face[1] + air, q.face[2] - 0.02, q.face[3] + 0.12]; const o = over(F, ease ? q.face : Q) / area(F); if (V.hold && o > (ease ? 0.3 : 0)) return null; hid = Math.max(hid, (ease ? o : 0) + over(F, q.body) / area(F)); }   // air round every face of the cast
