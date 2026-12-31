@@ -13,6 +13,7 @@ value, a key the template does not know is a warning (it still works as a placeh
 is left unfilled, so a half-filled brief is never sent to a subagent. Warnings go to stderr.
 """
 import difflib
+import os
 import re
 import sys
 from pathlib import Path
@@ -97,7 +98,27 @@ def ask_voices(vals, root, brief):
     who = ', '.join(lack) or 'each character who talks'
     return (f'ASK THE USER, then run this again: "In SCENE mode every character has a voice of their own. Which TTS voice do these have: {who}? (the narrator keeps `voice`)"\n'
             f'  Write the answer into {PROFILE}:  voices: ' + (', '.join(f'{n}=<voice>' for n in lack) or '<name>=<voice>') + (' (after the ones that are there)' if has else '')
-            + '\n  Voices of the default TTS: https://ai.google.dev/gemini-api/docs/speech-generation#voices'), scene
+            + ('' if vals.get('tts_provider', '').strip('"\'').lower() == 'elevenlabs' else '\n  Voices of the default TTS: https://ai.google.dev/gemini-api/docs/speech-generation#voices')), scene
+
+
+def ask_elevenlabs(vals, brief):
+    """[(question to the user, stop?)] while tts_provider is elevenlabs and a voice id or the key is missing"""
+    if vals.get('tts_provider', '').strip('"\'').lower() != 'elevenlabs':
+        return []
+    out, none = [], lambda v: v.strip('"\' ').lower() in ('', 'none', '-') or v.startswith('<')
+    has = {} if none(vals.get('voices', '')) else dict(re.findall(r'([^,;={}:]+)[=:]\s*["\']?([^,;}"\']*)', vals['voices']))
+    who = {k.strip(): v.strip() for k, v in has.items()}
+    if not none(vals.get('voice', '')) or not who:
+        who['the narrator (voice)'] = vals.get('voice', '').strip('"\'')
+    lack = [k for k, v in who.items() if not re.fullmatch(r'[A-Za-z0-9]{16,40}', v)]      # an id, not a name like Kore
+    if lack:
+        out.append((f'ASK THE USER, then run this again: "Which ElevenLabs voice do these have: {", ".join(lack)}?" The profile says tts_provider: elevenlabs, so a voice is a voice id.\n'
+                    '  Show them some to listen to (project root):  python3 src/engine/tools/scene.py voices --lang <code> --search "<words that describe the voice>"      (--mine: the voices of their account)\n'
+                    f'  Write the ids into {PROFILE}:  voice: <id of the narrator>   and for SCENE mode   voices: <name>=<id>, ...', '{{voice' in brief))
+    if not os.environ.get('ELEVENLABS_API_KEY', '').strip():
+        out.append(('ELEVENLABS_API_KEY is not set here, and the voices need it: ASK THE USER to make a key at https://elevenlabs.io/app/settings/api-keys and to set it themselves:  export ELEVENLABS_API_KEY=<the key>\n'
+                    f'  Never write it into {PROFILE} or another file of the project.', False))
+    return out
 
 
 def find_profile(arg):
@@ -161,6 +182,11 @@ def main():
         bad.append(ask)
     elif ask:
         print(f'warning: {ask}', file=sys.stderr)
+    for ask, stop in ask_elevenlabs(vals, brief):
+        if stop:
+            bad.append(ask)
+        else:
+            print(f'warning: {ask}', file=sys.stderr)
     vals = {**vals, **{k: v for k, v in optional.items() if not vals.get(k)}}
     # A missing required key is reported above, not a second time as a placeholder. Test the brief, not the result: a value may hold braces.
     left = sorted(k for k in set(re.findall(r'\{\{(\w+)\}\}', brief)) if k not in vals and not any(f'  {k}: ' in b for b in bad))

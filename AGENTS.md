@@ -7,6 +7,7 @@ This repo is the shared engine + recipe; channels live in their own projects (`n
 - After an engine change: `npm run types`, `npm run gates`, both again with `VIDEO=_template` and `VIDEO=_lineup`, then look at stills.
 - Showcase acts (a `src/videos/_*` act that imports `core/showcase`) ship to every project: no cast ids in them, only `LEAD`, `PARTNER`, `CHILD` (`src/engine/core/showcase.ts`). Gate them after a change there. Which lab each belongs to: the lab map.
 - With both labs off (`--props='{"looklab":false,"motionlab":false}'`) the picture must equal the plain engine.
+- No account data in git: no key, no real voice id, no workspace or flow id, also not as an example (`<elevenlabs-voice-id>`). `python3 skill/rilsmotion/scripts/check_private.py` fails on them. Gemini is the default TTS; ElevenLabs only where a project's profile says so.
 - No media in git. Ask before `--approve`, golden approvals or publishing.
 - Customer projects (made with new_project.sh) are separate repos that use only the published skill. Never edit them from here: a gap they hit is fixed here, in skill/ or src/engine/, and reaches them through update_engine. Talk to them only the way a user of the skill would.
 
@@ -22,7 +23,7 @@ Paths are under `src/engine/` unless they start with `skill/`. "May use" is the 
 | kitlab | `kits/*` (sets, props, the asset library `kits/assets/`), `tools/catalogue.py`. Sets are 3D: no painted cards; `layer2d` is only for older projects and the comic balloon | look, character | `_assets` (every piece), `_template`, `demo_short`, plus an act that uses the kit | stills; `flicker.py` on a render; a new or changed piece: `catalogue.py` |
 | looklab | `look/`, `lab/look/` | nothing else | `demo_short`, `_lineup` | labs off = plain engine; `look_check.py`, `flicker.py`, `golden.py` |
 | effectlab | `lab/effect/`, `check/check_effect.ts` | motion, character, `core/solids.ts` (what a mark is on) | `_effectlab`, `_movelab` | gates EFFECT, MOVE |
-| soundlab | `lab/sound/`, `tools/tts.py`, `scene.py` (voices per character), `sound.py`, `sfx_lib.json`, `power_cues.ts`, `fw_transcribe.py` | effect (cues), motion (blows), the camera's clock | `demo_short`; power sounds: `_effectlab`; voices per character: `_scene` | `sound.py` on `demo_short` and `_effectlab`; the user judges by ear |
+| soundlab | `lab/sound/`, `tools/tts.py`, `eleven.py` (ElevenLabs), `scene.py` (voices per character), `test_eleven.py`, `sound.py`, `sfx_lib.json`, `power_cues.ts`, `fw_transcribe.py` | effect (cues), motion (blows), the camera's clock | `demo_short`; power sounds: `_effectlab`; voices per character: `_scene` | `test_eleven.py` (no network); `sound.py` on `demo_short` and `_effectlab`; the user judges by ear |
 | scriptlab | `check/check_script.ts`, `check/script_words.json`, `skill/rilsmotion/references/script.md` | nothing else | `demo_short`; SCENE mode: `_scene` | `check_script.ts` on the `script_marked.txt` of both |
 | qualitylab | `check/gates.ts` and the checks across areas (`check_story`, `check_framing`, `check_logic`, `check_life`, `check_style`, `check_livelook`, `check_flat2d`, `own`, `solid`, `lexicon`), `core/solids.ts`, `tools/golden.py`, `look_check.py`, `flicker.py`, `sheet.py`, `skill/rilsmotion/references/gates.md` | every lab | all | a changed gate still fails on a bad case |
 | engine (assembler) | `render/`, `core/clock.ts`, `core/staging.ts`, `core/showcase.ts`, `tools/episode.py`, `timeline.py`, `remote.py`, `src/index.ts`, `src/Root.tsx` | every lab | all | labs off = plain engine |
@@ -38,7 +39,7 @@ Couplings that are there today. Known, not to be fixed in passing; don't add mor
 ## Branches
 - `main` is what customers get. Only finished, checked work goes there, never work in progress.
 - Unfinished work lives on a short branch from `main`, `fix/<lab>-<topic>` or `feat/<lab>-<topic>`. Commit and push it at the end of every session: customers don't get it, and nothing is lost. Delete it after the merge. No long-lived lab branches.
-- Merge only when all of this is true: types and gates pass for `demo_short`, `_template`, `_lineup` and the touched showcases; the other checks `which_lab.py` prints are done; stills were looked at; a scratch project updates with `--ref <branch>` and its gates pass.
+- Merge only when all of this is true: `check_private.py` passes; types and gates pass for `demo_short`, `_template`, `_lineup` and the touched showcases; the other checks `which_lab.py` prints are done; stills were looked at; a scratch project updates with `--ref <branch>` and its gates pass.
 - A new feature is opt-in: an act that doesn't ask for it looks the same as before.
 - Tag every release on `main`: `vX.Y.Z` (annotated). A project can stay on one with `--ref vX.Y.Z`.
 - If `main` breaks: revert first, then fix it on a branch.

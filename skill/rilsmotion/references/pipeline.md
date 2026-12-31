@@ -23,10 +23,32 @@ python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/word
 - `episode.py pause`: the silence in the design is only a plan; a voice leaves 0.2 s there. This opens it to 1 s (or the seconds you add at the end) and moves the word times along, so do it before `timeline.py`, which prints what is there. Long: on the act with the reveal, after `split`.
 - `timeline.py` prints words/s. Compare it with craft.md, Pace, before anything is built on this voice. Too slow: trim pauses in the wav before whisper,
   or record again with a livelier `--style`. Too fast: cut words.
-- Any TTS works as long as you end with one wav; `tts.py` is the Gemini example. Send only the script text to it.
+- Any TTS works as long as you end with one wav; `tts.py` speaks with Gemini or ElevenLabs (below). Send only the script text to it.
 - `episode.py check --trim`: a TTS model sometimes reads its style instruction aloud first (about 6 s). This compares whisper's words with the script, cuts what comes before it out of the wav and the word times, and fails when words are added or a stretch of the script is missing. Every voice, also from another TTS; `fix` refuses to go on with a spoken instruction.
 - Whisper mishears names and writes digits: `episode.py fix` puts the script's words back (the script is right, whisper gives the times). Check its output before `timeline.py`.
 - Long: `episode.py split <voice.wav> <words.json> <outdir> <B1_marked.txt> ... <B5_marked.txt>`, then normalise and build a timeline per act; `--tail 4` on the last.
+
+### ElevenLabs instead of Gemini
+Only an option: Gemini is the default, and a project without the first line below never needs an ElevenLabs key. Don't switch by yourself. In `video-profile.md` (the user chooses the provider and every voice; it spends their credits):
+```
+tts_provider: elevenlabs
+voice: <elevenlabs-voice-id>
+voices: nara=<elevenlabs-voice-id>, tomo=<elevenlabs-voice-id>
+```
+Optional: `tts_model` (default `eleven_v4`), `tts_language: id` (else taken from `language`), `tts_settings: stability=0.4, similarity_boost=0.8`.
+```bash
+export ELEVENLABS_API_KEY=<key>                                                                          # set by the user; the environment is the only place it is read from
+python3 src/engine/tools/scene.py voices --lang id --search "calm old man"                                      # id, name, description, link to listen. ⏸ The user listens and picks. --mine: the account's own
+python3 src/engine/tools/tts.py <work>/voice_raw.wav <work>/script/<code>.txt --words <work>/words.json --dry-run      # NARRATOR: characters and credits, sends nothing. ⏸ OK of the user, then without --dry-run
+```
+- **NARRATOR**: `--words` writes the word times that come with the sound, so go straight on to `episode.py pause`, loudnorm and `timeline.py`. Whisper + `episode.py check` stay as a check of what was really said.
+- **SCENE**: the commands of the next section stay the same; `--dry-run` also prints the credits. The intent goes to the voice as an inline audio tag, as it is written: `TOMO (meremehkan): "..."` is sent as `[meremehkan] ...`.
+  The tag is not in the text, the word times or the captions. ElevenLabs' own examples are English (`whispers`, `sarcastic`); if a voice ignores an Indonesian one, write the intent in English.
+  Without whisper: `scene.py align <work>/voice --tts-times public/<id>/voice.wav`. It names lines with a long sound before the first word. Only whisper + `align <whisper.json>` finds a tag that was read aloud and cuts it out; the times still come from ElevenLabs then.
+- In a NARRATOR text a tag may stand anywhere (`[sighs]`, `[tertawa]`); in a SCENE only in the brackets after the name, because `[word]` is a beat there and `[jeda 2s]` a real silence.
+- Nothing is paid twice: a recording is kept by text, voice, model, language and settings (`tts_cache/`, `<work>/voice/lines/`). `--again` (tts.py) and `--redo 3` (scene.py) buy a new take.
+- Another language of the same video: `--lang <code>` on both tools. Older models (`eleven_multilingual_v2`, `eleven_flash_v2_5`) know no tags; they are left out.
+- HTTP 402: a free plan cannot use Voice Library voices over the API; `--mine` shows what it can use.
 
 ### SCENE mode: a voice for each character
 For a script with `Mode: SCENE` (`script.md`, section 7) these replace `tts.py`, `episode.py check / fix / pause / split` and loudnorm:
@@ -37,9 +59,9 @@ python3 src/engine/tools/fw_transcribe.py <work>/voice/voice_raw.wav <work>/voic
 python3 src/engine/tools/scene.py align <work>/voice <work>/voice.json public/<id>/voice.wav                    # words.json + the finished voice
 python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/voice/words.json public/<id>/voice.wav src/videos/<id>/timeline.ts --tail 4
 ```
-- **Voices** are set by the user in `video-profile.md`: `voices: nara=Kore, tomo=Puck` (names or ids of cast.ts) and `voice:` for the narrator. For one video: `--voices "..."`. A speaker without a voice stops the run before anything is sent.
+- **Voices** are set by the user in `video-profile.md`: `voices: nara=Kore, tomo=Puck` (names or ids of cast.ts; with ElevenLabs voice ids) and `voice:` for the narrator. For one video: `--voices "..."`. A speaker without a voice stops the run before anything is sent.
 - **One call per line**: a Short of 16 lines is 16 requests. If the free quota runs out in the middle, the lines so far are kept; the same command later goes on. A changed line, voice or intent records only that line. `--redo 3,7` = these again.
-- **The intent** (`NARA (whispering): ...`) is sent as the style instruction, never as text. If a voice reads it aloud anyway, `align` finds it and cuts it out of that line; then run whisper and `align` once more to be sure. It also sets the loudness of the line (-4 to +3 dB); a common intent in Indonesian is translated.
+- **The intent** (`NARA (whispering): ...`) is sent as the style instruction (ElevenLabs: as an audio tag), never as text. If a voice reads it aloud anyway, `align` finds it and cuts it out of that line; then run whisper and `align` once more to be sure. It also sets the loudness of the line (-4 to +3 dB); a common intent in Indonesian is translated.
 - `[silent 5s]` is real silence in the voice; between other lines there is 0.5 s; the pause before the reveal comes from `PULSE = {pause}` in DESIGN.md.
 - The voice gets one gain to -14 LUFS and a limiter, not loudnorm, which would make a whisper as loud as a shout. `sound.py` mixes it like any other.
 - `timeline.py` also writes who talks (`SPEAK`): with `SHORTS_UI` in set.tsx each speaker's captions have their own colour (`speakers: {nara: '#7fd8ff'}` sets them). Put music or effects into the wordless beats: they are silent otherwise.

@@ -8,7 +8,7 @@ channel: <channel name>
 language: <language of the scripts>
 report_language: <language of reports to the user>
 narrator: <e.g. third person, never "I">
-voice: <TTS voice name; the default tool uses Gemini TTS voices>
+voice: <TTS voice of the narrator: a Gemini voice name, or with tts_provider elevenlabs a voice id>
 hero_id: <id in src/cast/cast.ts, or "new" until the rig exists>
 hero_name: <how the narrator names the hero>
 hero_epithet: <a fixed phrase that describes the hero, word for word>
@@ -52,6 +52,15 @@ postiz_integration: none
 mode: the writer chooses
 # SCENE mode: a TTS voice for each speaking character, <name or id in cast.ts>=<voice>, comma separated. The narrator keeps `voice`. none = one narrator reads everything
 voices: none
+# who makes the voices: gemini (the default), or elevenlabs if the user wants that. With elevenlabs `voice` and `voices` hold voice ids (nara=<elevenlabs-voice-id>, ...): `python3 src/engine/tools/scene.py voices --lang <code> --search "<words>"` lists
+# some to listen to, the user picks. The key comes from the environment variable ELEVENLABS_API_KEY, never from this file. It spends the user's credits
+tts_provider: gemini
+# none = the default of the provider (gemini-3.8-flash-tts, eleven_v4)
+tts_model: none
+# elevenlabs: the two letters of the language, e.g. id. none = taken from `language`
+tts_language: none
+# elevenlabs: e.g. stability=0.4, similarity_boost=0.8 (lower stability = more feeling, less even). none = the settings saved with the voice
+tts_settings: none
 # short name of this profile, when you keep several
 profile: none
 ---

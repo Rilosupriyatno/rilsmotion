@@ -51,6 +51,12 @@ so an act mixed before it stays as it was. New acts with a fight: switch both on
 - A sound you already placed by hand in `sfx` for the same moment is heard twice: delete the hand-placed one.
 - Gate warning `effect` "powers without a sound": an aura or power move in a shot without any sound, and no `power` in sound.json.
 
+## Voices: Gemini or ElevenLabs
+`tools/tts.py` (one narrator) and `tools/scene.py` (a voice per character) speak with the provider the profile names: `tts_provider: gemini` (left out = this) or `elevenlabs`.
+ElevenLabs (`tools/eleven.py`): voice ids in `voice` and `voices`, the key only from `ELEVENLABS_API_KEY`, model `eleven_v4`, any language it knows. The intent of a line becomes an audio tag, `(meremehkan)` -> `[meremehkan]`,
+which is neither spoken nor in the word times. Its character times replace whisper's, whisper stays as the check. Every recording is kept, so it is paid once; `--dry-run` says what a run would cost.
+`scene.py voices --lang id --search "<words>"` lists voices with a link to listen: **the user picks**, an agent cannot hear. All commands: skill/rilsmotion/references/pipeline.md, "ElevenLabs instead of Gemini".
+
 ## Where the sounds come from
 `tools/sfx_lib.json` (rows `pw_*`, `hit_*`), made offline with `earshot` (MIT): its catalogue is synthesis and CC0 recordings, so free to publish and monetise. Nothing is taken from a show, a game or a sound pack.
 The wavs are media and not in git: sound.py builds the ones an act plays, once per project and machine, and says how to install earshot if it is missing.

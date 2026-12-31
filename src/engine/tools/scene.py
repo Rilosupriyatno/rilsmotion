@@ -1,20 +1,26 @@
 #!/usr/bin/env python3
 """ENGINE tool: the voices of a SCENE script (skill/rilsmotion/references/script.md, section 7): every character with a voice of their own, one recording per line.
 
-  voice <marked.txt> <workdir> [--profile video-profile.md] [--voices "nara=Kore, tomo=Puck"] [--voice <narrator>] [--model ...] [--cmd "..."] [--dry-run]
+  voice <marked.txt> <workdir> [--profile video-profile.md] [--voices "nara=Kore, tomo=Puck"] [--voice <narrator>] [--provider ...] [--model ...] [--lang id] [--cmd "..."] [--dry-run]
       Records each line and puts them together with the silences of the script. Writes <workdir>/lines/*.wav (the recordings), <workdir>/lines.json, <workdir>/voice_raw.wav.
       Voices: `voices:` and `voice:` (the narrator) in the profile. A line that was recorded before with the same words, voice and intent is not sent again: after a change, or when the
       free quota ran out in the middle, run the same command again. --redo 3,7 records these lines again. --dry-run: who says what with which voice; nothing is sent.
+      Which TTS: `tts_provider:` in the profile, gemini (left out) or elevenlabs (ELEVENLABS_API_KEY, voice ids, see eleven.py); --provider, --model, --lang for one video.
       --cmd: another TTS. A command that reads $TTS_TEXT, $TTS_VOICE, $TTS_STYLE and writes the wav file $TTS_OUT.
+  voices [--lang id] [--search "<words>"] [--gender female] [--limit 20] [--mine]
+      ElevenLabs: voices to choose from, with id, description and a link to listen. --mine: those of the account instead of the Voice Library. The user picks. Spends no credits.
+  align <workdir> --tts-times [<voice.wav>]
+      ElevenLabs: the word times that came with the recordings, no whisper. Nobody has listened then: a line with a long sound before its first word is named, the direction may have been read aloud.
   align <workdir> <whisper.json> [<voice.wav>]
       After whisper on voice_raw.wav (fw_transcribe.py or whisper --word_timestamps True --output_format json). Did each voice say its line, and only that? A spoken stage direction is cut
       out of its line. Writes <workdir>/words.json (the script's own words, one timeline, with who and line) for timeline.py, and with <voice.wav> the finished voice: 48 kHz, -14 LUFS, at most -1.5 dBTP.
       Exit 1: a line is not what the script says (the number for --redo is printed).
 
-The intent in the script, `NARA (whispering): "..."`, becomes the style instruction of that line and moves its loudness, by -4 to +3 dB. It is never part of the text that is read.
+The intent in the script, `NARA (whispering): "..."`, becomes the style instruction of that line (ElevenLabs: an inline audio tag as it is written, [whispering]) and moves its loudness, by -4 to +3 dB. It is never part of the text that is read.
 """
 import difflib, hashlib, json, os, re, subprocess, sys, wave
 import numpy as np
+import eleven, tts
 from shlex import quote as q
 from episode import FFMPEG, LINE_GAP, norm, parse_scene, plan_of
 
@@ -34,12 +40,6 @@ def style_of(intent):   # English and short: a long instruction is read aloud mo
     say = delivery(intent)[0]; return f'Say this line in character, {say}:' if say else 'Say this line in character, like real dialogue:'
 
 # ---------------- who has which voice
-def profile(path):
-    v = {}
-    for l in open(path, encoding='utf-8') if path and os.path.isfile(path) else []:
-        m = re.match(r'\s*(voice|voices)\s*:\s*(.*)$', l)
-        if m: v[m[1]] = '' if m[2].strip().lower() in ('', 'none', '-') or m[2].startswith('<') else m[2].strip()
-    return v
 def pairs(text):
     """'nara=Kore, tomo: Puck' (braces and quotes allowed) -> {'nara': 'Kore', 'tomo': 'Puck'}"""
     out = {}
@@ -107,7 +107,7 @@ def with_gaps(items, reveal, pause):
 def voice(marked, work, opt):
     items = parse_scene(open(marked, encoding='utf-8').read())
     if not items: sys.exit(f'{marked} has no line like  NARA (dry): "..."  : a NARRATOR script is recorded with tts.py')
-    P = profile(opt.get('profile', 'video-profile.md')); names = cast_names(opt.get('cast', 'src/cast/cast.ts')); voices = {**pairs(P.get('voices')), **pairs(opt.get('voices'))}
+    P = tts.profile(opt.get('profile', 'video-profile.md')); names = cast_names(opt.get('cast', 'src/cast/cast.ts')); voices = {**pairs(P.get('voices')), **pairs(opt.get('voices'))}
     teller = opt.get('voice') or voices.get('narrator') or voices.get('narator') or P.get('voice') or os.environ.get('TTS_VOICE', ''); lines = [x for x in items if 'text' in x]
     for n, x in enumerate(lines, 1): x['n'] = n; x['voice'] = voice_for(x['who'], voices, names) if x['who'] else teller
     need = list(dict.fromkeys(x['who'] or 'narrator' for x in lines if not x['voice']))
@@ -116,28 +116,41 @@ def voice(marked, work, opt):
     for x in lines: used.setdefault(x['voice'], []).append(x['who'] or 'narrator')
     for v, who in used.items():
         if len(set(who)) > 1: print(f'warning: {" and ".join(dict.fromkeys(who))} have the same voice ({v}): nobody can tell them apart')
-    plan, reveal, pause = plan_of(marked); model = opt.get('model', 'gemini-3.8-flash-tts'); redo = {int(x) for x in opt.get('redo', '').split(',') if x}
-    os.makedirs(f'{work}/lines', exist_ok=True); sent = 0; seen = {}
+    c = tts.choice(P, opt); model = c['model']; el = c['provider'] == 'elevenlabs' and not opt.get('cmd')
+    if el:
+        wrong = {x['who'] or 'narrator': x['voice'] for x in lines if not eleven.looks_like_id(x['voice'])}; odd = [x['n'] for x in lines if '[' in x['text']]
+        if wrong: sys.exit('not an ElevenLabs voice id: ' + ', '.join(f'{k}={v}' for k, v in wrong.items()) + f'. ASK THE USER to pick: python3 src/engine/tools/scene.py voices --lang {c["lang"] or "<code>"} --search "<words>"')
+        if odd: sys.exit(f'line {", ".join(map(str, odd))}: a direction inside the words. Put it into the brackets after the name, e.g.  NARA (laughing, out of breath): "..."')
+        print(f"elevenlabs {model}, language {c['lang'] or 'not given (tts_language: in the profile)'}" + ('' if eleven.has_tags(model) else f'. {model} knows no audio tags: the intents only set the loudness'))
+    plan, reveal, pause = plan_of(marked); redo = {int(x) for x in opt.get('redo', '').split(',') if x}
+    os.makedirs(f'{work}/lines', exist_ok=True); sent = 0; seen = {}; todo = []; paid = []
     for x in lines:
-        say, x['db'] = delivery(x['intent']); style = style_of(x['intent']); key = hashlib.sha1(json.dumps([x['text'], x['voice'], style, opt.get('cmd') or model]).encode()).hexdigest()[:10]; seen[key] = k = seen.get(key, 0) + 1
-        x.update(style=style, file=f'lines/{key}{f"-{k}" if k > 1 else ""}.wav'); f = f"{work}/{x['file']}"; have = os.path.exists(f) and x['n'] not in redo
-        print(f"{x['n']:3} {(x['who'] or 'narrator'):10} {x['voice']:12} {x['db']:+4.1f} dB  {'have it' if have else 'record '}  {x['text']}   [{say or '-'}]")
-        if have or 'dry-run' in opt: continue
+        say, x['db'] = delivery(x['intent']); style = eleven.tag_of(x['intent'], model) if el else style_of(x['intent'])
+        key = hashlib.sha1(json.dumps([x['text'], x['voice'], style, opt.get('cmd') or model] + ([c['lang'], c['sets']] if el else []), sort_keys=True).encode()).hexdigest()[:10]; seen[key] = k = seen.get(key, 0) + 1
+        x.update(style=style, file=f'lines/{key}{f"-{k}" if k > 1 else ""}.wav'); have = os.path.exists(f"{work}/{x['file']}") and x['n'] not in redo
+        print(f"{x['n']:3} {(x['who'] or 'narrator'):10} {x['voice']:12} {x['db']:+4.1f} dB  {'have it' if have else 'record '}  {x['text']}   {(style if el else say and f'[{say}]') or '[-]'}")
+        if not have: todo.append(x)
+    if el: print(f"to record: {len(todo)} of {len(lines)} lines, " + eleven.cost([f"{x['style']} {x['text']}".strip() for x in todo], model))
+    if 'dry-run' in opt: print(f'{len(lines)} lines, one call each (nothing sent)'); return
+    for x in todo:
+        f, style = f"{work}/{x['file']}", x['style']; times_ = None
         tmp = f + '.part.wav'
         try:
             if opt.get('cmd'): subprocess.run(opt['cmd'], shell=True, check=True, env={**os.environ, 'TTS_TEXT': x['text'], 'TTS_VOICE': x['voice'], 'TTS_STYLE': style, 'TTS_OUT': tmp})
+            elif el: mime, data, times_, n = eleven.speak(f"{style} {x['text']}".strip(), x['voice'], model, c['lang'], c['sets']); tts.write_wav(tmp, mime, data); paid.append(n)
             else:
-                import tts
                 mime, data = tts.tts(x['text'], x['voice'], model, style); tts.write_wav(tmp, mime, data)
         except (SystemExit, subprocess.CalledProcessError) as e: sys.exit(f"{e}\nstopped at line {x['n']} of {len(lines)}. What is recorded is kept: run the same command again to go on")
         subprocess.run([FFMPEG, '-y', '-v', 'error', '-i', tmp, '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', f], check=True); os.remove(tmp); sent += 1
-    if 'dry-run' in opt: print(f'{len(lines)} lines, one call each (nothing sent)'); return
+        if el: json.dump(times_, open(f[:-4] + '.json', 'w', encoding='utf-8'), ensure_ascii=False)
+    if any(paid): print(f'the server counted {sum(n or 0 for n in paid)} for {len(paid)} lines')
     old = json.load(open(f'{work}/lines.json')) if os.path.exists(f'{work}/lines.json') else {'items': []}
     cut = {x['file']: x['cut'] for x in old['items'] if x.get('cut')}   # a direction that was cut out of a recording stays out
     for x in lines:
         if x['file'] in cut and x['n'] not in redo: x['cut'] = cut[x['file']]
     json.dump({'script': os.path.abspath(marked), 'items': with_gaps(items, reveal, pause)}, open(f'{work}/lines.json', 'w'), ensure_ascii=False); J = build(work); end = [x for x in J['items'] if 'text' in x][-1]['e']
-    print(f'{work}/voice_raw.wav: {end:.1f} s, {len(lines)} lines ({sent} recorded now), {sum(len(x["text"].split()) for x in lines) / end:.2f} words/s in all\nnext: whisper on it, then  scene.py align {q(work)} <whisper.json> <voice.wav>')
+    print(f'{work}/voice_raw.wav: {end:.1f} s, {len(lines)} lines ({sent} recorded now), {sum(len(x["text"].split()) for x in lines) / end:.2f} words/s in all\nnext: '
+          + (f'scene.py align {q(work)} --tts-times <voice.wav>, or as a check of what was said: ' if all(own_times(work, x) for x in lines) else '') + f'whisper on it, then  scene.py align {q(work)} <whisper.json> <voice.wav>')
 
 # ---------------- word times
 def heard_in(J, H):
@@ -179,6 +192,22 @@ def quietest(path, lo, hi):
         i = j + 1
     return lo + best[1] * .01
 
+def own_times(work, x):
+    """the word times that came with this recording, in its seconds, or None. Only when they are the words of the line, one by one"""
+    p = f"{work}/{x['file'][:-4]}.json"; W = json.load(open(p, encoding='utf-8')) if os.path.exists(p) else None
+    return W if W and [w[0] for w in W] == x['text'].split() else None
+
+def placed(x, W):
+    """own_times on the timeline of voice_raw.wav"""
+    off, lo, hi, out = x['s'] - x['from'], x['s'], x['e'], []
+    for _, s, e in W: s = max(lo, min(s + off, hi - .04)); e = max(s + .04, min(e + off, hi)); out.append((s, e)); lo = s
+    return out
+
+def before(work, x, W):
+    """seconds of sound before the first word"""
+    y, r = read(f"{work}/{x['file']}"); n = int(r * .02); a = int(x['from'] * r); y = y[a:max(a, int(W[0][1] * r))]; m = len(y) // n
+    return float((10 * np.log10((y[:m * n].reshape(m, n) ** 2).mean(1) + 1e-12) > loud(*read(f"{work}/{x['file']}"))[2] - 25).sum() * .02) if m else 0
+
 def times(x, H):
     """a time for every word of the script in this line: the heard ones where they match, the others spread between them. Start and end are those of the recording"""
     toks = x['text'].split(); a, b = [norm(t) for t in toks], [norm(h[0]) for h in H]; off = x['s'] - x['from']; at = {}
@@ -195,7 +224,14 @@ def times(x, H):
     return out
 
 def align(work, heard, wav=None):
-    J = json.load(open(f'{work}/lines.json')); src = json.load(open(heard))
+    """heard: whisper's json, or None = only the times of the TTS"""
+    J = json.load(open(f'{work}/lines.json')); src = json.load(open(heard)) if heard else []
+    if not heard:
+        L = [x for x in J['items'] if 'text' in x]; lack = [x['n'] for x in L if not own_times(work, x)]
+        if lack: sys.exit(f'line {", ".join(map(str, lack))}: no word times came with the recording. Run whisper on {q(work)}/voice_raw.wav, then scene.py align {q(work)} <whisper.json> <voice.wav>')
+        for x in L:
+            t = before(work, x, own_times(work, x)) if x['style'] else 0
+            if t > .5: print(f"note: line {x['n']} \"{x['text']}\": {t:.1f} s of sound before the first word. A laugh or a breath is fine; if {x['style']} was read aloud: whisper + align <whisper.json> cuts it out, or --redo {x['n']}")
     H = [(w['word'].strip(), w['start'], w['end']) for g in src['segments'] for w in g.get('words', [])] if isinstance(src, dict) else [(x['w'], x['s'], x['e']) for x in src]
     got = heard_in(J, H); bad = []; cuts = 0
     for x in J['items']:
@@ -203,9 +239,9 @@ def align(work, heard, wav=None):
         cut, why = judge(x, got.get(x['n'], []))
         if cut: cut = quietest(f"{work}/{x['file']}", *cut); x['cut'] = round(cut, 3); cuts += 1; got[x['n']] = [h for h in got[x['n']] if (h[1] + h[2]) / 2 >= cut]; print(f"line {x['n']}: the voice read its direction aloud first, {cut - x['from']:.1f} s cut out")
         if why: bad.append(x['n']); print(f"line {x['n']} ({x['who'] or 'narrator'}) should be \"{x['text']}\": {why}")
-        if not got.get(x['n']): print(f"note: line {x['n']} \"{x['text']}\": whisper heard nothing there; its words get the times of the recording. Listen to it")
+        if heard and not got.get(x['n']): print(f"note: line {x['n']} \"{x['text']}\": whisper heard nothing there; its words get the times of the recording. Listen to it")
     if cuts: json.dump(J, open(f'{work}/lines.json', 'w'), ensure_ascii=False); J = build(work)
-    W = [{'w': w, 's': round(s, 3), 'e': round(e, 3), 'who': x['who'] or '', 'line': x['n']} for x in J['items'] if 'text' in x for w, (s, e) in zip(x['text'].split(), times(x, got.get(x['n'], [])))]
+    W = [{'w': w, 's': round(s, 3), 'e': round(e, 3), 'who': x['who'] or '', 'line': x['n']} for x in J['items'] if 'text' in x for w, (s, e) in zip(x['text'].split(), placed(x, own_times(work, x)) if own_times(work, x) else times(x, got.get(x['n'], [])))]
     json.dump(W, open(f'{work}/words.json', 'w'), ensure_ascii=False); print(f'{len(W)} words, {len({w["line"] for w in W})} lines -> {work}/words.json')
     if bad: sys.exit(f'FAIL: {len(bad)} line(s) are not the script: scene.py voice <marked.txt> {q(work)} --redo {",".join(map(str, bad))}, then whisper and align again')
     if wav: master(f'{work}/voice_raw.wav', wav)
@@ -223,13 +259,15 @@ def master(src, out, want=-14.0, top=-1.5):
 
 if __name__ == '__main__':
     a = sys.argv[1:]; opt, files, i = {}, [], 1
-    if len(a) < 3 or a[0] not in ('voice', 'align'): sys.exit(__doc__)
+    if len(a) < 3 and a[:1] != ['voices'] or a[0] not in ('voice', 'align', 'voices'): sys.exit(__doc__)
     while i < len(a):
         k = a[i][2:]
         if not a[i].startswith('--'): files.append(a[i])
-        elif k == 'dry-run': opt[k] = '1'
-        elif k in ('profile', 'voices', 'voice', 'model', 'cmd', 'redo', 'cast') and i + 1 < len(a): opt[k] = a[i + 1]; i += 1
+        elif k in ('dry-run', 'tts-times', 'mine'): opt[k] = '1'
+        elif k in ('profile', 'voices', 'voice', 'model', 'cmd', 'redo', 'cast', 'provider', 'lang', 'search', 'gender', 'limit') and i + 1 < len(a): opt[k] = a[i + 1]; i += 1
         else: sys.exit(f'unknown or incomplete option {a[i]}')
         i += 1
+    if a[0] == 'voices': eleven.voices(opt); sys.exit()
+    if a[0] == 'align' and 'tts-times' in opt: files.insert(1, None)
     if len(files) < 2: sys.exit(__doc__)
     voice(files[0], files[1], opt) if a[0] == 'voice' else align(*files[:3])

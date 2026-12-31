@@ -25,8 +25,8 @@ LABS = {
     'kitlab': ([E + 'kits/', D + 'catalogue.py'], SHOWCASES, ['stills of every act that uses the kit; flicker.py on a render (z-fighting)', 'a changed or new asset: python3 src/engine/tools/catalogue.py']),
     'looklab': ([E + 'look/', E + 'lab/look/'], SHOWCASES, [PLAIN, 'look_check.py and flicker.py on a render', GOLDEN]),
     'effectlab': ([E + 'lab/effect/', C + 'check_effect'], ['_effectlab', '_movelab'], []),
-    'soundlab': ([E + 'lab/sound/', D + 'tts.py', D + 'scene.py', D + 'sound.py', D + 'sfx_lib.json', D + 'power_cues.ts', D + 'fw_transcribe.py'], ['_effectlab', '_scene'],
-                 ['python3 src/engine/tools/sound.py demo_short out/demo_sound, and _effectlab out/effectlab_sound (power sounds); the user judges by ear']),
+    'soundlab': ([E + 'lab/sound/', D + 'tts.py', D + 'eleven.py', D + 'test_eleven.py', D + 'scene.py', D + 'sound.py', D + 'sfx_lib.json', D + 'power_cues.ts', D + 'fw_transcribe.py'], ['_effectlab', '_scene'],
+                 ['python3 src/engine/tools/test_eleven.py (the voice tools, no network)', 'python3 src/engine/tools/sound.py demo_short out/demo_sound, and _effectlab out/effectlab_sound (power sounds); the user judges by ear']),
     'scriptlab': ([C + 'check_script', C + 'script_words.json', S + 'references/script.md'], ['_scene'],
                   ['npx tsx src/engine/check/check_script.ts src/videos/demo_short/script_marked.txt, and src/videos/_scene/script_marked.txt (SCENE mode): both PASS']),
     'qualitylab': ([C, E + 'core/solids', D + 'golden.py', D + 'look_check.py', D + 'flicker.py', D + 'sheet.py', S + 'references/gates.md', 'references/'], SHOWCASES,
@@ -78,6 +78,7 @@ def main():
         checks += LABS[lab][2]
     acts = [x for x in dict.fromkeys(acts) if (ROOT / 'src/videos' / x).is_dir()]
     print('required before main:')
+    print('  python3 skill/rilsmotion/scripts/check_private.py --self-test && python3 skill/rilsmotion/scripts/check_private.py (no key, voice id or account id of anybody)')
     for x in acts: print(f'  VIDEO={x} npm run types && VIDEO={x} npm run gates')
     if acts: print('  stills of these acts, looked at')
     for c in dict.fromkeys(checks): print('  ' + c)

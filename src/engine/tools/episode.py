@@ -70,7 +70,7 @@ def parse_scene(text):
 
 def script_words(p):
     text = open(p, encoding='utf-8').read(); scene = parse_scene(text)
-    return [t for x in scene for t in x.get('text', '').split()] if scene else [t for t in text.split() if not re.fullmatch(r'\[\w+\]', t)]
+    return [t for x in scene for t in x.get('text', '').split()] if scene else re.sub(r'\[[^\[\]]*\]', ' ', text).split()   # [beat] markers and audio tags are not spoken
 
 def plan_of(script):
     """the DESIGN.md next to a script, or one folder up ('' = none), and its PULSE: (text, reveal beat, pause)"""
