@@ -14,8 +14,9 @@ import {labOn} from '../motion/flag';
 import {type Seal, SEALS} from '../motion/hands';
 import {handTo, labPts, pokeTo} from '../motion/joints';
 import {effectOn} from './flag';
-import {cl, type Cue, sm} from './cues';
+import {type BeamHit, cl, type Cue, sm} from './cues';
 import {onWho} from './follow';
+import {beamsStop} from './strike';
 import {impact, type ImpactO} from './impact';
 
 export type Body = Partial<Pick<PersonP, 'view' | 'dir' | 'act' | 'from' | 'expr' | 'gaze'>> & {lab?: LabPerson['lab']};
@@ -145,14 +146,16 @@ const lit = (cues: Cue[]): Cue[] => cues.map((c) => ({...c, body: true})), size 
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
 const aimOf = (o: MoveO, side: V3, fr: V3): V3 => { const d = o.dir ?? 1, a = o.aim ?? (o.view === 'front' ? fr : side); return o.aim ? a : [a[0] * d, a[1] * size(o.who), a[2]]; };   // the drop follows the body, or a child's shot ends in the ground
 
-/** `light`: how much the beam lights the caster, the target and the set (1). The default stays under the gate's limit for a face, also with an aura of power 2 */
-export function beamMove(o: MoveO & {end?: number; light?: number}): Move {
+/** `light`: how much the beam lights the caster, the target and the set (1). The default stays under the gate's limit for a face, also with an aura of power 2.
+ *  In an act with BEAM_HITS = 'stop' the ball sits in front of the palms and goes with them, and the shaft ends at the first body or solid on its way: `hit` = what happens there, `pierce` = it goes through (strike.ts) */
+export function beamMove(o: MoveO & {end?: number; light?: number; pierce?: boolean; hit?: BeamHit}): Move {
   const {who, p, f0, go, color = '#3f9dff'} = o, F = o.view === 'front', end = o.end ?? go + 46, S = size(who), d = o.dir ?? 1, b = (f: number) => castBeam(f, f0, go, end, o), palm = handOf(b(go + 6), p, 'R', who), 
-    kid = cl((0.9 - S) / 0.2), at: V3 = F ? add(palm, [-0.04 * d * S, 0, 0.12]) : add(palm, [(0.08 + 0.12 * kid) * d * S, -0.05 * kid * S, 0.02]);   // kid: a child's arms are short beside his big head, so the ball is smaller and further out
+    kid = cl((0.9 - S) / 0.2), at: V3 = F ? add(palm, [-0.04 * d * S, 0, 0.12]) : add(palm, [(0.08 + 0.12 * kid) * d * S, -0.05 * kid * S, 0.02]), wide = (F ? 0.13 : 0.2 - 0.05 * kid) * S,
+    held: V3 = F ? [-0.04 * d * S, 0, 0.1 + wide] : [Math.max((0.08 + 0.12 * kid) * S, wide * 1.15 + 0.01) * d, -0.05 * kid * S, 0.03], tip = add(palm, held), from = beamsStop() ? (f: number) => add(handOf(b(Math.max(f, go + 3)), p, 'R', who), held) : at, aim = aimOf(o, [5, 0.05, 0], [1.5, -0.12, 4]);   // kid: a child's arms are short beside his big head, so the ball is smaller and further out
   return {body: b, cues: lit([
     {kind: 'dim', f0, f1: end + 12, at: p, k: o.dim ?? 0.75, attack: 36},
     {kind: 'charge', f0: f0 + 6, f1: go, at: (f) => add(handOf(b(f), p, 'R', who), [0, 0, F ? 0.1 : 0]), color, still: 8, radius: 0.9 * S, core: 0.085 * S},
-    {kind: 'beam', f0: go + 2, f1: end + 2, at, to: add(at, aimOf(o, [5, 0.05, 0], [1.5, -0.12, 4])), color, width: (F ? 0.13 : 0.2 - 0.05 * kid) * S, light: o.light},
+    {kind: 'beam', f0: go + 2, f1: end + 2, at: from, to: beamsStop() ? add(tip, aim) : add(at, aim), color, width: wide, light: o.light, by: who, ...(o.pierce ? {pierce: true} : {}), ...(o.hit ? {hit: o.hit} : {})},
     {kind: 'shock', f0: go + 2, f1: go + 24, at: palm, color, radius: 2.6 * S, amp: 24}])};
 }
 export function slashMove(o: MoveO): Move {
@@ -177,13 +180,14 @@ export function powerMove(o: MoveO & {end: number; keep?: number; clear?: number
     {kind: 'aura', f0: go, f1: Math.max(end + 20, o.keep ?? 0), at: o.keep ? onWho(who) : p, color, power: 2, w: 1.9 * a, h: 2.5 * a, attack: 3, release: 10, clear: o.clear, ...(o.travel === 'walk' ? {walk: 'ok' as const} : {})},
     {kind: 'shock', f0: go, f1: go + 26, at: add(p, [0, 0.5 * S, 0]), color, radius: 4 * a, amp: 36, impact: true}]};
 }
-export function spellMove(o: MoveO & {shot?: string}): Move {
+/** `hit`, `pierce`: as in beamMove, for the three shots */
+export function spellMove(o: MoveO & {shot?: string; pierce?: boolean; hit?: BeamHit}): Move {
   const {who, p, f0, go, color = '#9fd8ff'} = o, F = o.view === 'front', S = size(who), d = o.dir ?? 1, b = (f: number) => castSpell(f, f0, go, o), palm = handOf(b(go + 1), p, 'R', who), at = add(palm, F ? [0.05 * d * S, -0.02 * S, 0.14] : [0.2 * d * S, 0, 0.02]), to = aimOf(o, [3.6, 0.12, 0], [0.5, 0.3, 3.6]);
   return {body: b, cues: lit([
     {kind: 'dim', f0, f1: go + 34, at: p, k: o.dim ?? 0.8, attack: 30},
     {kind: 'circle', f0: f0 + 8, f1: go + 26, at: add(p, [0, 0.03, 0]), color, radius: 0.95 * S, grow: 34},
     {kind: 'circle', f0: go - 12, f1: go + 22, at: add(at, [-0.04 * d * S, 0, 0]), n: F ? [0.25 * d, 0, 1] : [0.75 * d, 0, 0.66], color, radius: (F ? 0.36 : 0.45) * S, grow: 12, spin: 0.09},
-    ...[0, 7, 14].map((q): Cue => ({kind: 'beam', f0: go + 2 + q, f1: go + (F ? 22 : 24) + q, at, to: add(at, [to[0], to[1] - 0.012 * q, to[2]]), color: o.shot ?? '#4fb0ff', width: 0.11 * S, reach: F ? 20 : 22, tail: 0.6, attack: 1, release: 2, seed: q}))])};
+    ...[0, 7, 14].map((q): Cue => ({kind: 'beam', f0: go + 2 + q, f1: go + (F ? 22 : 24) + q, at, to: add(at, [to[0], to[1] - 0.012 * q, to[2]]), color: o.shot ?? '#4fb0ff', width: 0.11 * S, reach: F ? 20 : 22, tail: 0.6, attack: 1, release: 2, seed: q, by: who, ...(o.pierce ? {pierce: true} : {}), ...(o.hit ? {hit: o.hit} : {})}))])};
 }
 /** `impact`: the fist hits something: the layers and the mark of impact() (impact.ts) in place of the plain burst, e.g. {on: DOOR, decal: 'crack'} */
 export function punchMove(o: MoveO & {len?: number; hold?: number; impact?: Omit<Partial<ImpactO>, 'f' | 'at'>}): Move {

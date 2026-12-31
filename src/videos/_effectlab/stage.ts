@@ -29,7 +29,7 @@ export const GO = {antic: S.antic + 76, shock: S.shock + 24, flip: S.flip + 14, 
 const B = LEAD, A = PARTNER;
 const M = {
   beam: beamMove({who: B, p: [-0.75, 0, 5], f0: S.beam + 8, go: GO.beam, color: BLUE}), slash: slashMove({who: B, p: [-0.5, 0, 5], f0: S.slash + 6, go: GO.slash, color: VIOLET}),
-  power: powerMove({who: B, p: [0, 0, 5], f0: S.power + 8, go: GO.power, end: S.spell - 20, color: FIRE}), spell: spellMove({who: B, p: [-0.6, 0, 5], f0: S.spell + 6, go: GO.spell, color: ICE}),
+  power: powerMove({who: B, p: [0, 0, 5], f0: S.power + 8, go: GO.power, end: S.spell - 20, color: FIRE}), spell: spellMove({who: B, p: [-0.6, 0, 5], f0: S.spell + 6, go: GO.spell, color: ICE, hit: {decal: 'burn', stay: S.punch}}),
   punch: punchMove({who: B, p: [-0.6, 0, 5], f0: S.punch + 6, go: GO.punch, color: FIRE, impact: {}}), flash: flashMove({who: B, from: [-0.65, 0, 5], to: [0.6, 0, 5], go: GO.flash, color: VIOLET}),
   beam2: beamMove({who: A, view: 'front', p: [-0.3, 0, 5], f0: S.beam2 + 6, go: GO.beam2, color: FIRE}), slash2: slashMove({who: A, view: 'front', p: [-0.2, 0, 5], f0: S.slash2 + 6, go: GO.slash2, color: ICE}),
   power2: powerMove({who: A, view: 'side', p: [0, 0, 5], f0: S.power2 + 6, go: GO.power2, end: S.spell2 - 20, clear: 0.8, color: BLUE}), spell2: spellMove({who: A, view: 'front', p: [-0.2, 0, 5], f0: S.spell2 + 6, go: GO.spell2, color: VIOLET, shot: '#8a3cff'}),
@@ -108,6 +108,7 @@ export function stage(f: number): Stage {
   const s = shotAt(f), lf = s.lf, P: PersonP[] = [], kota: KotaProps = {scene: 'gang', crowd: 'rig'}, C: V = [0, 0, 5];
   const power = (who: PersonP['who'], go: number, from: number, p: V = C): PersonP => ({who, p, ...seq(lf, [[0, 'idle', 'neutral'], [Math.max(1, from), 'flex', 'worried'], [go - f + lf, 'cheer', 'happy']]), gaze: 'cam', over: windUp(f, f - lf + from, go)} as PersonP);
   const move = M[s.name as MoveName] as (typeof M)[MoveName] | undefined, side = !/2$/.test(s.name);
+  if (s.name === 'beam') P.push({who: A, p: [0.62, 0, 5], view: 'side', dir: -1, act: 'cross', expr: f < GO.beam - 14 ? 'smirk' : 'surprised'});   // the one it is meant for: the shaft ends at him and throws him back, all by itself (BEAM_HITS in format.ts)
   if (move) P.push({who: side ? B : A, p: PLACE[s.name as MoveName] ?? C, act: 'idle', ...(/^(power|seals)/.test(s.name) ? {view: side ? 'front' : 'side'} : {view: side ? 'side' : 'front'}), dir: 1, ...move.body(f)} as PersonP);
   else switch (s.name) {
     case 'dash': P.push(f < RUN.f1 ? (RUN.at(f) as PersonP) : ({who: LEAD, act: 'idle', view: 'side', dir: 1, ...STEP.body(f)} as PersonP)); break;

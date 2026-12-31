@@ -5,13 +5,13 @@ import {LEAD, PARTNER} from '../../engine/core/showcase';
 import {SHOT_REAL as R} from './timeline';
 import {GO, CLIPS} from './stage';
 /** the ground a move covers: the camera holds this, so a stretched arm and both ends of a dash are in the picture from the start */
-export const PROPS: Props = {lane: [[0.05, 0.7, 5], [1.2, 0.7, 0.2]], reach: [[0.05, 0.7, 5], [0.8, 0.7, 0.2]], wide: [[-0.1, 0.7, 5], [1.5, 0.7, 0.2]], aim: [[0, 0.85, 5], [1.1, 0.85, 0.2]]};
+export const PROPS: Props = {target: [[0.3, 0.7, 5], [1.5, 0.7, 0.2]], lane: [[0.05, 0.7, 5], [1.2, 0.7, 0.2]], reach: [[0.05, 0.7, 5], [0.8, 0.7, 0.2]], wide: [[-0.1, 0.7, 5], [1.5, 0.7, 0.2]], aim: [[0, 0.85, 5], [1.1, 0.85, 0.2]]};
 const hit = (go: number, amp: number) => ({t: go / 30, amp});
 export const TAKES: Take[] = [
   {name: 'poses', why: 'the side-view lookbook', keys: [K(R.poses, LEAD, 'WS', 0, 4, 36, {track: 60}), K(R.poses + 6, LEAD, 'WS', 12, 3, 36, {track: 60}), K(R.poses + 12, LEAD, 'WS', -10, 5, 36, {track: 60})]},
   {name: 'front', why: 'the front-view lookbook', keys: [K(R.front, LEAD, 'WS', 0, 4, 36), K(R.front + 6, LEAD, 'WS', 25, 4, 36)]},
   {name: 'talk', why: 'gestures while talking', keys: [K(R.talk, LEAD, 'MS', 0, 2, 38)]},
-  {name: 'beam', why: 'gather, hold, release', keys: [K(R.beam, [LEAD, 'prop:reach'], 'FS', 0, 5, 40, {shake: hit(GO.beam, 30)})]},
+  {name: 'beam', why: 'gather, hold, release', keys: [K(R.beam, 'prop:target', 'FS', 0, 5, 40, {shake: hit(GO.beam, 30)})]},
   {name: 'power', why: 'crouch, tremble, scream', keys: [K(R.power, LEAD, 'FS', 0, 8, 36, {push: 1.06, shake: hit(GO.power, 36)})]},
   {name: 'combo', why: 'snap, snap, late hold', keys: [K(R.combo, LEAD, 'FS', 0, 5, 38, {shake: hit(GO.combo, 22)})]},
   {name: 'seals', why: 'five signs, then the palm', keys: [K(R.seals, [LEAD, 'prop:reach'], 'FS', 0, 3, 40, {shake: hit(GO.seals, 20)})]},

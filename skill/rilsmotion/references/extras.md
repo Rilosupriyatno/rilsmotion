@@ -68,7 +68,7 @@ Counted in the picture, from how tall the biggest cast member stands in the fram
 - **Sides**: beside the action, with air round every face of the cast. Whole faces: not cut by the edge, not half behind somebody.
 - **Empty space stays empty** round the action and where it is going.
 - **No line-up**: not on one depth, not one head above the other, not evenly spaced, no steps or stands.
-- **Out of the way**: 1.25 m from the path of a beam, a shot or a slash (the gate fails under 0.8 m). People who will flee need a free way out.
+- **Out of the way**: 1.25 m from the path of a beam, a shot or a slash (the gate fails under 0.8 m), and not behind it in the picture either: it would look as if it went through them. With `BEAM_HITS = 'stop'` the crowd is placed that way, and somebody you put there yourself jumps aside. People who will flee need a free way out.
 - **Not behind the flame**: a full aura fills a 9:16 frame and hides everybody. A reaction that matters goes beside it, before it, after it, or into a wider shot; or `clear: 0.8` on the move lets them show through. The gate warns (`effect`).
 - **One take, one crowd**: they keep their places while the take runs, also across two story beats, and nobody appears or vanishes in it. A cut may move or change
   them; people the story knows keep their side of the hero.

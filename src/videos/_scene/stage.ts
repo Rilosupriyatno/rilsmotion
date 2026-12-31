@@ -13,17 +13,17 @@ import {beamMove, powerMove, punchMove} from '../../engine/lab/effect/moves';
 import {SHOT_START as S} from './timeline';
 export {TOTAL, shotAt};
 export type Stage = {people: PersonP[]; carts: CartP[]; extra: string[]; cars: CarP[]; meters: MeterP[]; things: Things; kota: KotaProps; clock: number; nStoryCars: number};
-const A: V3 = [-0.62, 0, 5], B: V3 = [0.62, 0, 5], KID: V3 = [0.02, 0, 4.55];
+const A: V3 = [-0.74, 0, 5], B: V3 = [0.74, 0, 5], KID: V3 = [0.02, 0, 4.55];
 /** the chalk drawing they stand on, in sight from the first frame */
 export const DRAWING: V3 = [0, 0, 5.3];
 /** frames of the three hits: the partner's blow, the lead's power, the lead's beam */
 export const GO = {punch: S.hit + 32, power: S.clash + 58, beam: S.clash + 120};
 const STEP = S.back + 14, BACK = 0.34, FIRE = '#ff7a1f', VIOLET = '#a45cff';
-const PUNCH = punchMove({who: PARTNER, p: B, f0: S.hit + 4, go: GO.punch, dir: -1, color: VIOLET, len: 1.3});
+const PUNCH = punchMove({who: PARTNER, p: B, f0: S.hit + 4, go: GO.punch, dir: -1, color: VIOLET, len: 1.6});
 const POWER = powerMove({who: LEAD, p: A, f0: S.clash + 6, go: GO.power, end: S.clash + 82, keep: S.truth - 28, color: FIRE});
-const BEAM = beamMove({who: LEAD, p: A, f0: S.clash + 84, go: GO.beam, end: GO.beam + 34, dir: 1, color: FIRE, dim: 0.3});
+const BEAM = beamMove({who: LEAD, p: A, f0: S.clash + 84, go: GO.beam, end: GO.beam + 34, dir: 1, color: FIRE, dim: 0.3, hit: {react: 'hold'}})   // it stops at him, and he keeps his place: 'Same spot.';
 export const EFFECTS: Cue[] = [...PUNCH.cues, ...POWER.cues, ...BEAM.cues,
-  {kind: 'burn', f0: GO.beam + 8, f1: S.truth + 30, at: [B[0] + 0.5, 0, 5.1], radius: 0.7, color: FIRE, hot: 60, seed: 4, cut: 'ok'}];
+  {kind: 'burn', f0: GO.beam + 8, f1: S.truth + 30, at: [B[0] - 0.1, 0, 5.15], radius: 0.6, color: FIRE, hot: 60, seed: 4, cut: 'ok'}];
 export function stage(f: number): Stage {
   const s = shotAt(f), lf = s.lf, n = s.name, P: PersonP[] = [], w = (word: string, k = 1) => Math.round((T(n, word, k) - SHOT_REAL[n]) * 30);
   const lead = (rows: Parameters<typeof seq>[1], x: Partial<PersonP> = {}) => P.push({who: LEAD, p: A, ...seq(lf, rows), gaze: [B[0], PARTNER_K, B[2]], ...x} as PersonP);

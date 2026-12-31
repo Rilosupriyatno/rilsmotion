@@ -43,7 +43,7 @@ const LK = resolveLookLab(LL === false ? undefined : LL ?? LOOK_LAB_DEFAULT);
 type Ao = {strength?: number; radius?: number};
 const AO = (STORY_SET as {AO?: Ao | ((f: number) => Ao)}).AO, aoAt = (f: number): Ao => ({...LOOK_PREM.ao, ...(typeof AO === 'function' ? AO(f) : AO)});
 /** EFFECT LAB (engine/lab/effect): only for an act whose stage.ts exports EFFECTS; --props='{"effectlab":false}' = off for one render */
-const EF = effectOn() ? (STORY_STAGE as {EFFECTS?: Cue[]}).EFFECTS : undefined;
+const EF = effectOn() && (STORY_STAGE as {EFFECTS?: Cue[]}).EFFECTS ? actCues() : undefined;
 const groundAt = (x: number, z: number) => SX.GROUND_AT ? SX.GROUND_AT(x, z) : 0;
 import {FORMAT} from '@story/format';
 import {LookLab, labPostDispose, labPostFrame, labPostInit, labTone, resolveLookLab, type LookLabConf} from '../lab/look';
@@ -52,6 +52,7 @@ import {labOn} from '../lab/motion/flag';
 import {rampShutter} from '../lab/camera/shutter';
 import {EffectLabPass} from '../lab/effect/pass';
 import {effectOn} from '../lab/effect/flag';
+import {actCues} from '../lab/effect/strike';
 import type {Cue} from '../lab/effect/cues';
 import * as STORY_STAGE from '@story/stage';
 import {glMeter, glMeterLog} from './glmeter';

@@ -13,6 +13,7 @@ import type {HudP} from '../render/hud';
 import type {ShortsUIP} from '../render/shortsui';
 import {stage as storyStage} from '@story/stage';
 import {placing} from './crowd';
+import {struck} from '../lab/effect/strike';
 
 /** car path: list of [frame, x, z] keys, smooth-stepped between keys; yaw follows the path tangent (front = (cos ry, -sin ry)) */
 export type Key = [number, number, number];
@@ -59,7 +60,8 @@ const MEMO = new Map<number, Stage>(), CAST_ONLY = new Map<number, Stage>();
 export function stage(f: number): Stage {
   const M = placing() ? CAST_ONLY : MEMO; let s = M.get(f); if (s) return s;   // while the crowd is being placed only the cast is on stage
   if (M.size > 9000) M.clear();
-  s = storyStage(f) as Stage; M.set(f, s); return s;
+  s = storyStage(f) as Stage; const P = struck(s.people as PersonP[], f); if (P !== s.people) s = {...s, people: P as Stage['people']};   // what a beam hits is knocked back (BEAM_HITS)
+  M.set(f, s); return s;
 }
 /** per-person velocity (m/frame) from the neighbouring frame of the same shot -> walk direction / view choice */
 export function velocities(f: number, st: Stage) {

@@ -57,7 +57,7 @@ const K = LEAD_K, at = (c: MoveClip): V => { const p = c.pos(c.f0); return [p[0]
 export const EFFECTS: Cue[] = ([
   {kind: 'dim', f0: M.beam.marks.charge - 10, f1: M.beam.f1 - 6, at: C, k: 0.7, attack: 20, release: 8},
   {kind: 'charge', f0: M.beam.marks.charge, f1: GO.beam, at: handAt(M.beam, 'both', [-0.04 * K, 0, 0.12]), color: BLUE, still: 8, radius: 0.9 * K, core: 0.08 * K},
-  {kind: 'light', f0: GO.beam, f1: GO.beam + 40, at: handAt(M.beam, 'both', [0.12 * K, 0, 0.1]), color: BLUE, i: 2, orb: 0.09 * K, attack: 1, release: 14},
+  {kind: 'beam', f0: GO.beam + 1, f1: GO.beam + 40, at: (f) => handAt(M.beam, 'both', [0.2 * K, 0, 0.04])(Math.max(f, GO.beam + 3)), to: (f) => { const h = handAt(M.beam, 'both')(Math.max(f, GO.beam + 3)); return [h[0] + 4, h[1], h[2]]; }, color: BLUE, width: 0.16 * K, by: LEAD},   // it stops at the partner (BEAM_HITS in format.ts)
   {kind: 'shock', f0: GO.beam, f1: GO.beam + 24, at: handAt(M.beam, 'both'), color: BLUE, radius: 3 * K, amp: 30, impact: true},
   {kind: 'dim', f0: M.power.marks.gather, f1: M.power.f1 - 4, at: C, k: 0.72, attack: 24, release: 8},
   {kind: 'aura', f0: M.power.marks.gather + 10, f1: M.power.f1 - 6, at: C, color: GOLD, w: 1.9 * K, h: 2.6 * K, attack: 30, strands: 7},
@@ -78,7 +78,7 @@ export function stage(f: number): Stage {
     case 'poses': P.push(...live(M.poses, f, 0, end('poses'))); break;
     case 'front': P.push(...live(M.front, f, 0, end('front'))); break;
     case 'talk': { const c = M.talk.find((g, i) => f < (M.talk[i + 1]?.f0 ?? 1e9)) ?? M.talk[0]; P.push({...(c.at(f) as PersonP), gaze: 'cam'}); break; }
-    case 'beam': P.push(M.beam.at(f)); break;
+    case 'beam': P.push(M.beam.at(f), {who: PARTNER, p: [0.7, 0, 5], view: 'side', dir: -1, act: 'cross', expr: f < GO.beam ? 'smirk' : 'surprised'}); break;
     case 'power': P.push(M.power.at(f)); break;
     case 'combo': P.push(M.combo.at(f)); break;
     case 'seals': P.push(M.seals.at(f)); break;

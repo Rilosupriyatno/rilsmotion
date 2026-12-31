@@ -2,6 +2,7 @@
 // the sound starts, peaks and ends on the frames the picture does, and an aura that is kept through walks and cuts is one sound, too.
 // Pure data. The kinds are made in tools/sound.py (POWER) from the sound library; what they sound like and how to switch them off: README.md.
 import {type Cue, pos} from '../effect/cues';
+import type {V3} from '../../core/clock';
 import type {Landed} from '../motion/blows';
 
 /** loop kinds last from f0 to f1; the others are struck at f0. k = how strong (1 = as made), i = which one of a row (hand signs climb a little) */
@@ -48,13 +49,13 @@ const dist = (a: number[], b: number[]) => Math.hypot(a[0] - b[0], a[2] - b[2]);
 /** every blow of the act: a whoosh that ends in the contact, and the contact itself. blows: the fists of the motion lab (lab/motion/blows.ts); a cue that says where a blow lands (`force`, or a shock ring
  *  with `n`) is the same blow when it comes within 5 frames, or one of its own. A blow while a flame of power > 1 burns round the one who strikes rings */
 export function hitSounds(cues: Cue[], blows: Landed[]): PowerSound[] {
-  const all = blows.filter((b) => b.sound !== false).map((b) => ({f: b.f, k: b.force, on: b.against, p: b.pos})), quiet = blows.filter((b) => b.sound === false);
+  const all: {f: number; k: number; on: Landed['against']; p: V3; beam?: boolean}[] = blows.filter((b) => b.sound !== false).map((b) => ({f: b.f, k: b.force, on: b.against, p: b.pos})), quiet = blows.filter((b) => b.sound === false);
   for (const c of [...cues].sort((a, b) => a.f0 - b.f0)) { if (typeof c.sound === 'string' || c.force === undefined && !(c.kind === 'shock' && c.n)) continue;
-    const i = all.findIndex((b) => Math.abs(b.f - c.f0) <= 5), k = c.force ?? 0.8, on = c.kind === 'shock' && c.n ? 'solid' as const : 'body' as const;
+    const i = all.findIndex((b) => Math.abs(b.f - c.f0) <= 5), k = c.force ?? 0.8, on = c.landed ?? (c.kind === 'shock' && c.n ? 'solid' as const : 'body' as const);
     if (c.sound === false) { if (i >= 0 && c.force !== undefined) all.splice(i, 1); continue; }
     if (quiet.some((b) => Math.abs(b.f - c.f0) <= 5)) continue;
-    if (i >= 0) { all[i].k = Math.max(all[i].k, k); if (all[i].on === 'air') all[i].on = on; } else all.push({f: c.f0, k, on, p: pos(c.at, c.f0)}); }
-  return all.sort((a, b) => a.f - b.f).flatMap((b, i): PowerSound[] => { const ring = cues.some((c) => c.kind === 'aura' && (c.power ?? 1) > 1 && b.f >= c.f0 && b.f < c.f1 && dist(pos(c.at, b.f), b.p) < 1.6), s = {f0: b.f, k: b.k, i, on: b.on, ...(ring ? {ring} : {})}; return [{kind: 'whiff', ...s}, {kind: 'impact', ...s}]; });
+    if (i >= 0) { all[i].k = Math.max(all[i].k, k); if (all[i].on === 'air') all[i].on = on; } else all.push({f: c.f0, k, on, p: pos(c.at, c.f0), beam: !!c.landed}); }
+  return all.sort((a, b) => a.f - b.f).flatMap((b, i): PowerSound[] => { const ring = cues.some((c) => c.kind === 'aura' && (c.power ?? 1) > 1 && b.f >= c.f0 && b.f < c.f1 && dist(pos(c.at, b.f), b.p) < 1.6), s = {f0: b.f, k: b.k, i, on: b.on, ...(ring ? {ring} : {})}; return b.beam ? [{kind: 'impact', ...s}] : [{kind: 'whiff', ...s}, {kind: 'impact', ...s}]; });
 }
 /** what the act plays: powers, hits or both. A contact that sounds by itself takes the place of the plain blows and rings around it */
 export function actSounds(cues: Cue[], clips: Clipish[], blows: Landed[], on: {power: boolean; hits: boolean}): PowerSound[] {
