@@ -89,6 +89,9 @@ class Eleven(unittest.TestCase):
     def test_gemini_is_as_before(self):
         self.file('p.md', 'voice: Kore\nvoices: lead=Puck, partner=Zephyr\n'); o = self.record(**{'dry-run': '1'}); self.assertNotIn('credits', o); self.assertNotIn('elevenlabs', o)
         self.assertEqual(tts.choice(tts.profile(f'{self.d}/p.md'), {}), {'provider': 'gemini', 'model': 'gemini-3.8-flash-tts', 'lang': '', 'sets': {}})
+    def test_only_when_the_profile_says_so(self):
+        """a key in the environment changes nothing (setUp puts one there)"""
+        for text in ('', 'tts_provider: none', 'tts_provider: gemini', 'tts_provider: <gemini or elevenlabs>'): self.assertEqual(tts.choice(tts.profile(self.file('d.md', text)), {})['provider'], 'gemini')
     def test_narrator(self):
         out, wj, s = f'{self.d}/v.wav', f'{self.d}/words.json', self.file('n.txt', 'Dia datang. [tertawa] Lalu pergi.'); P = tts.profile(f'{self.d}/p.md'); c = tts.choice(P, {}); text = open(s).read()
         self.run_(tts.narrate_eleven, out, text, N, c, {'dry-run': '1'}); self.assertFalse(self.sent)

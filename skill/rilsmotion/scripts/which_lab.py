@@ -78,6 +78,7 @@ def main():
         checks += LABS[lab][2]
     acts = [x for x in dict.fromkeys(acts) if (ROOT / 'src/videos' / x).is_dir()]
     print('required before main:')
+    print('  python3 skill/rilsmotion/scripts/check_private.py --self-test && python3 skill/rilsmotion/scripts/check_private.py (no key, voice id or account id of anybody)')
     for x in acts: print(f'  VIDEO={x} npm run types && VIDEO={x} npm run gates')
     if acts: print('  stills of these acts, looked at')
     for c in dict.fromkeys(checks): print('  ' + c)

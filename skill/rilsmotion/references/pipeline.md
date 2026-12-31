@@ -29,11 +29,11 @@ python3 src/engine/tools/timeline.py <work>/script/<code>_marked.txt <work>/word
 - Long: `episode.py split <voice.wav> <words.json> <outdir> <B1_marked.txt> ... <B5_marked.txt>`, then normalise and build a timeline per act; `--tail 4` on the last.
 
 ### ElevenLabs instead of Gemini
-In `video-profile.md` (the user chooses the provider and every voice; it spends their credits):
+Only an option: Gemini is the default, and a project without the first line below never needs an ElevenLabs key. Don't switch by yourself. In `video-profile.md` (the user chooses the provider and every voice; it spends their credits):
 ```
 tts_provider: elevenlabs
-voice: <voice id of the narrator>
-voices: nara=<voice id>, tomo=<voice id>
+voice: <elevenlabs-voice-id>
+voices: nara=<elevenlabs-voice-id>, tomo=<elevenlabs-voice-id>
 ```
 Optional: `tts_model` (default `eleven_v4`), `tts_language: id` (else taken from `language`), `tts_settings: stability=0.4, similarity_boost=0.8`.
 ```bash

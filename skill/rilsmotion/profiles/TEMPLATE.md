@@ -52,7 +52,7 @@ postiz_integration: none
 mode: the writer chooses
 # SCENE mode: a TTS voice for each speaking character, <name or id in cast.ts>=<voice>, comma separated. The narrator keeps `voice`. none = one narrator reads everything
 voices: none
-# who makes the voices: gemini, or elevenlabs. With elevenlabs `voice` and `voices` hold voice ids (nara=<id>, tomo=<id>): `python3 src/engine/tools/scene.py voices --lang <code> --search "<words>"` lists
+# who makes the voices: gemini (the default), or elevenlabs if the user wants that. With elevenlabs `voice` and `voices` hold voice ids (nara=<elevenlabs-voice-id>, ...): `python3 src/engine/tools/scene.py voices --lang <code> --search "<words>"` lists
 # some to listen to, the user picks. The key comes from the environment variable ELEVENLABS_API_KEY, never from this file. It spends the user's credits
 tts_provider: gemini
 # none = the default of the provider (gemini-3.8-flash-tts, eleven_v4)
